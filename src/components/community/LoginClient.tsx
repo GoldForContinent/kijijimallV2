@@ -1,0 +1,245 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { User2, Store, ShieldCheck, Bike, Home, Loader2, ArrowRight, Sparkles, CheckCircle2, Eye, EyeOff, AtSign, Lock } from "lucide-react";
+import Link from "next/link";
+import { Button, Notice } from "@/components/ui";
+
+interface Account {
+  id: number;
+  name: string;
+  phone: string;
+  role: string;
+  storeName?: string;
+}
+
+const ROLE_INFO: Record<string, { title: string; sub: string; icon: React.ReactNode; go: string }> = {
+  customer: {
+    title: "Customer",
+    sub: "Shop, order food, track deliveries, order again",
+    icon: <User2 className="h-5 w-5" />,
+    go: "/account",
+  },
+  vendor: {
+    title: "Vendor",
+    sub: "Live orders, products, deals, payouts",
+    icon: <Store className="h-5 w-5" />,
+    go: "/vendor",
+  },
+  rider: {
+    title: "Rider",
+    sub: "Your drop-offs, route, OTP handoff, COD cash",
+    icon: <Bike className="h-5 w-5" />,
+    go: "/rider",
+  },
+  admin: {
+    title: "Admin",
+    sub: "Theme, banners, verification, operations",
+    icon: <ShieldCheck className="h-5 w-5" />,
+    go: "/admin",
+  },
+  landlord: {
+    title: "Landlord",
+    sub: "Your properties, viewings and photo tours",
+    icon: <Home className="h-5 w-5" />,
+    go: "/account",
+  },
+};
+
+export function LoginClient({ accounts }: { accounts: Account[] }) {
+  const router = useRouter();
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [showPw, setShowPw] = useState(false);
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login", identifier, password }),
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        setError(json.error ?? "Could not sign you in.");
+        return;
+      }
+      const role: string = json.data.user.role;
+      router.push(ROLE_INFO[role]?.go ?? "/");
+      router.refresh();
+    } catch {
+      setError("Network problem — check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const enter = async (a: Account) => {
+    setBusyId(a.id);
+    const res = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "login", userId: a.id }),
+    });
+    setBusyId(null);
+    if (res.ok) router.push(ROLE_INFO[a.role]?.go ?? "/");
+  };
+
+  return (
+    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center py-10">
+      <div className="grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-(--radius-xl) border border-edge bg-surface shadow-2xl md:grid-cols-2">
+        {/* left: intro */}
+        <div className="hidden flex-col justify-between bg-ink p-10 text-white md:flex">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/80 ring-1 ring-inset ring-white/15">
+              <Sparkles className="h-3 w-3" style={{ color: "var(--km-accent)" }} /> Karibu KijijiMall
+            </span>
+            <h1 className="font-display mt-6 text-4xl font-extrabold leading-tight tracking-tight">
+              Your village market,<br />
+              <span style={{ color: "var(--km-accent)" }}>delivered.</span>
+            </h1>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-white/60">
+              Verified shops, hot food, water, neighbours selling nearby — delivered across your zone by trusted boda riders.
+            </p>
+            <ul className="mt-8 space-y-3">
+              {[
+                { icon: <CheckCircle2 className="h-4 w-4" />, label: "Verified vendors & homes" },
+                { icon: <CheckCircle2 className="h-4 w-4" />, label: "Live order tracking & delivery OTP" },
+                { icon: <CheckCircle2 className="h-4 w-4" />, label: "M-Pesa & pay on delivery" },
+              ].map((f, i) => (
+                <li key={i} className="flex items-center gap-3 text-sm font-semibold text-white/80">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10" style={{ color: "var(--km-accent)" }}>
+                    {f.icon}
+                  </span>
+                  {f.label}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { value: "60+", label: "verified stores" },
+              { value: "30min", label: "avg delivery" },
+              { value: "0", label: "agent fees" },
+            ].map((s, i) => (
+              <div key={i} className="rounded-(--radius-md) bg-white/5 p-3 ring-1 ring-inset ring-white/10">
+                <div className="font-display text-xl font-extrabold">{s.value}</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">{s.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* right: card */}
+        <div className="flex flex-col justify-center p-8 md:p-10">
+          <div className="mx-auto w-full max-w-sm">
+            <div className="mb-6 flex flex-col items-center text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full text-white shadow-sm" style={{ background: "var(--km-primary)" }}>
+                <Store className="h-6 w-6" />
+              </div>
+              <h2 className="font-display mt-4 text-2xl font-extrabold tracking-tight">Welcome back</h2>
+              <p className="mt-1 text-sm text-quiet">Sign in to your KijijiMall account</p>
+            </div>
+
+            <form className="space-y-4" onSubmit={submit}>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-bold text-quiet">Phone or email</span>
+                <div className="relative">
+                  <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+                  <input
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    className="w-full rounded-(--radius-md) border border-edge bg-surface py-2.5 pl-10 pr-3 text-sm outline-none focus:border-(--km-primary)"
+                    placeholder="0722 123 456 or you@example.com"
+                    autoComplete="username"
+                    required
+                  />
+                </div>
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-bold text-quiet">Password</span>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+                  <input
+                    type={showPw ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-(--radius-md) border border-edge bg-surface py-2.5 pl-10 pr-10 text-sm outline-none focus:border-(--km-primary)"
+                    placeholder="••••••••"
+                    autoComplete="current-password"
+                    required
+                  />
+                  <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-faint">
+                    {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </label>
+              <div className="flex items-center justify-between text-xs">
+                <label className="flex items-center gap-2 font-semibold text-quiet">
+                  <input type="checkbox" style={{ accentColor: "var(--km-primary)" }} /> Remember me
+                </label>
+                <a href="#" className="font-bold" style={{ color: "var(--km-accent)" }}>Forgot password?</a>
+              </div>
+              {error && <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>}
+              <Button type="submit" size="lg" full disabled={busy}>
+                {busy ? (
+                  <>
+                    <Loader2 className="anim-spin h-4 w-4" /> Signing in…
+                  </>
+                ) : (
+                  "Sign in"
+                )}
+              </Button>
+              <p className="text-center text-[11px] text-faint">
+                Sign in with either your phone number or your email — same password.
+              </p>
+            </form>
+
+            <p className="mt-5 text-center text-xs text-quiet">
+              No account?{" "}
+              <Link href="/signup" className="font-bold" style={{ color: "var(--km-accent)" }}>Create one</Link>
+            </p>
+
+            {/* demo users */}
+            <div className="mt-7 border-t border-edge pt-5">
+              <p className="mb-3 text-[10px] font-extrabold uppercase tracking-wider text-faint">Demo accounts — click to explore</p>
+              <div className="space-y-2">
+                {accounts.map((a) => {
+                  const info = ROLE_INFO[a.role] ?? ROLE_INFO.customer;
+                  return (
+                    <button
+                      key={a.id}
+                      onClick={() => enter(a)}
+                      disabled={busyId === a.id}
+                      className="card card-hover tap flex w-full items-center gap-3 p-3 text-left disabled:opacity-60"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm" style={{ background: "var(--km-primary)" }}>
+                        {busyId === a.id ? <Loader2 className="anim-spin h-4 w-4" /> : info.icon}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="font-display block text-sm font-extrabold">{a.name}</span>
+                        <span className="block text-[11px] text-quiet">
+                          {a.role === "vendor" && a.storeName ? `Vendor · ${a.storeName}` : a.role === "rider" ? "Rider · Boda delivery" : info.title} · {a.phone}
+                        </span>
+                      </span>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-faint" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <p className="mt-4 text-center text-[10px] text-faint">Auth endpoint: /api/login · secured connection</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

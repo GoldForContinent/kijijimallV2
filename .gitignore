@@ -1,0 +1,35 @@
+# deps / build
+/node_modules
+/.next/
+/build
+/out
+*.tsbuildinfo
+next-env.d.ts
+
+# env (never commit secrets)
+.env
+.env*.local
+.vercel
+.supabase
+
+# local database (SQLite prototype — replaced by Supabase Postgres)
+kijiji.db
+kijiji.db-shm
+kijiji.db-wal
+*.db
+*.sqlite
+
+# logs / session dumps
+*.log
+*output*.txt
+typecheck-*.txt
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+lint-*.txt
+typecheck-*.txt
+

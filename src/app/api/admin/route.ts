@@ -1,0 +1,1001 @@
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import {
+  stores,
+  orders,
+  listings,
+  housing,
+  housingPhotos,
+  banners,
+  homepageSections,
+  businessTypes,
+  zones,
+  deals,
+  products,
+  settings,
+  riders,
+  consultations,
+  users,
+  viewingRequests,
+  type StatusEntry,
+} from "@/db/schema";
+import { and, asc, desc, eq, gt } from "drizzle-orm";
+import { getSessionUser } from "@/lib/session";
+import { DEFAULT_SETTINGS, type SiteSettings } from "@/lib/settings";
+import { slugify } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+async function requireAdmin() {
+  const user = await getSessionUser();
+  if (!user || user.role !== "admin") return null;
+  return user;
+}
+
+/* ================= GET — dashboard data ================= */
+
+export async function GET(req: Request) {
+  const admin = await requireAdmin();
+  if (!admin) return NextResponse.json({ ok: false, error: "Admins only" }, { status: 403 });
+
+  const { searchParams } = new URL(req.url);
+  const page = Math.max(1, Number(searchParams.get("page") ?? 1));
+  const pageSize = Math.min(100, Math.max(1, Number(searchParams.get("pageSize") ?? 50)));
+  const dateFrom = searchParams.get("dateFrom") ?? undefined;
+  const dateTo = searchParams.get("dateTo") ?? undefined;
+
+  const now = new Date();
+
+  const [
+    storeRows,
+    orderRows,
+    listingRows,
+    houseRows,
+    bannerRows,
+    sectionRows,
+    typeRows,
+    zoneRows,
+    dealRows,
+    productRows,
+    settingRows,
+    riderRows,
+    consultRows,
+    userRows,
+    viewingRows,
+    photoRows,
+  ] = await Promise.all([
+    db.select().from(stores).$dynamic(),
+    db.select().from(orders).orderBy(desc(orders.createdAt)).$dynamic(),
+    db.select().from(listings).orderBy(desc(listings.createdAt)).$dynamic(),
+    db.select().from(housing).orderBy(desc(housing.createdAt)).$dynamic(),
+    db.select().from(banners).orderBy(asc(banners.sortOrder)).$dynamic(),
+    db.select().from(homepageSections).orderBy(asc(homepageSections.sortOrder)).$dynamic(),
+    db.select().from(businessTypes).$dynamic(),
+    db.select().from(zones).$dynamic(),
+    db
+      .select()
+      .from(deals)
+      .where(and(gt(deals.endsAt, now), eq(deals.isApproved, true)))
+      .$dynamic(),
+    db.select().from(products).$dynamic(),
+    db.select().from(settings),
+    db.select().from(riders).$dynamic(),
+    db.select().from(consultations).orderBy(desc(consultations.createdAt)).$dynamic(),
+    db.select().from(users).$dynamic(),
+    db.select().from(viewingRequests).orderBy(desc(viewingRequests.createdAt)).$dynamic(),
+    db
+      .select()
+      .from(housingPhotos)
+      .orderBy(asc(housingPhotos.sortOrder), asc(housingPhotos.id))
+      .$dynamic(),
+  ]);
+
+  let filteredOrderRows = orderRows;
+  if (dateFrom) {
+    const from = new Date(dateFrom);
+    from.setHours(0, 0, 0, 0);
+    filteredOrderRows = filteredOrderRows.filter((o) => new Date(o.createdAt) >= from);
+  }
+  if (dateTo) {
+    const to = new Date(dateTo);
+    to.setHours(23, 59, 59, 999);
+    filteredOrderRows = filteredOrderRows.filter((o) => new Date(o.createdAt) <= to);
+  }
+
+  const btName = new Map(typeRows.map((t) => [t.id, t.name]));
+  const btFlow = new Map(typeRows.map((t) => [t.id, t.flowType]));
+  const storeMap = new Map(storeRows.map((s) => [s.id, s]));
+  const storeName = new Map(storeRows.map((s) => [s.id, s.name]));
+  const prodName = new Map(productRows.map((p) => [p.id, p.name]));
+  const zoneNameMap = new Map(zoneRows.map((z) => [z.id, z.name]));
+  const riderNameMap = new Map(riderRows.map((r) => [r.id, r.name]));
+  const riderPhoneMap = new Map(riderRows.map((r) => [r.id, r.phone]));
+
+  /* CSV export: return all (date-filtered) orders as a downloadable file */
+  if (searchParams.get("export") === "csv") {
+    const esc = (v: unknown) => {
+      const s = String(v ?? "");
+      return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const headers = ["Order #", "Store", "Customer", "Phone", "Flow", "Status", "Zone", "Rider", "Total", "Payment Status", "Created At"];
+    const rows = filteredOrderRows.map((o) => [
+      o.orderNo,
+      storeName.get(o.storeId) ?? "Store",
+      o.customerName,
+      o.customerPhone,
+      o.flowType,
+      o.status,
+      o.zoneId,
+      riderNameMap.get(o.riderId ?? 0) ?? "",
+      o.total,
+      o.paymentStatus,
+      new Date(o.createdAt).toISOString(),
+    ]);
+    const csv = [headers, ...rows.map((r) => r.map(esc).join(","))].join("\n");
+    return new Response(csv, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="kijiji-orders-${new Date().toISOString().slice(0, 10)}.csv"`,
+      },
+    });
+  }
+
+  const userNameMap = new Map(userRows.map((u) => [u.id, u.name]));
+  const userPhoneMap = new Map(userRows.map((u) => [u.id, u.phone]));
+  const houseMap = new Map(houseRows.map((h) => [h.id, h]));
+
+  const typeCount = new Map<number, number>();
+  for (const s of storeRows) typeCount.set(s.businessTypeId, (typeCount.get(s.businessTypeId) ?? 0) + 1);
+
+  const sMap: Record<string, string> = {};
+  for (const r of settingRows) sMap[r.key] = r.value;
+  const s: SiteSettings = { ...DEFAULT_SETTINGS };
+  s.siteName = sMap.site_name ?? s.siteName;
+  s.tagline = sMap.tagline ?? s.tagline;
+  s.whatsapp = sMap.whatsapp ?? s.whatsapp;
+  s.primary = sMap.primary ?? s.primary;
+  s.accent = sMap.accent ?? s.accent;
+  s.radius = sMap.radius ?? s.radius;
+  s.commission = sMap.commission ? Number(sMap.commission) : s.commission;
+  s.mpesaTill = sMap.mpesa_till ?? s.mpesaTill;
+  s.footerNote = sMap.footer_note ?? s.footerNote;
+
+  const validOrders = filteredOrderRows.filter((o) => o.status !== "cancelled" && o.status !== "rejected");
+  const deliveredOrders = filteredOrderRows.filter((o) => o.status === "delivered");
+  const revenue = validOrders.reduce((a, o) => a + o.total, 0);
+
+  const pendingStores = storeRows.filter((x) => !x.isVerified || x.status === "pending");
+  const pendingHouses = houseRows.filter((x) => x.status === "pending");
+  const pendingConsults = consultRows.filter((x) => x.status === "pending");
+  const pendingViewings = viewingRows.filter((v) => v.status === "new");
+
+  const activeOrdersCount = filteredOrderRows.filter((x) =>
+    ["placed", "accepted", "preparing", "ready", "on_the_way"].includes(x.status)
+  ).length;
+
+  /* Phase 3: Kitchen SLA order calculations */
+  const kitchenOrders = orderRows
+    .filter((o) => o.flowType === "menu" && ["placed", "accepted", "preparing"].includes(o.status))
+    .map((o) => {
+      const store = storeMap.get(o.storeId);
+      const prepMinutes = store?.prepMinutes ?? 20;
+      const elapsedMinutes = Math.max(0, Math.floor((now.getTime() - new Date(o.createdAt).getTime()) / 60000));
+      const isDelayed = elapsedMinutes > prepMinutes;
+      const delayedMinutes = Math.max(0, elapsedMinutes - prepMinutes);
+      return {
+        id: o.id,
+        orderNo: o.orderNo,
+        storeId: o.storeId,
+        storeName: store?.name ?? "Restaurant",
+        storeIsOpen: store?.isOpen ?? true,
+        customerName: o.customerName,
+        customerPhone: o.customerPhone,
+        items: o.items,
+        total: o.total,
+        status: o.status,
+        prepMinutes,
+        elapsedMinutes,
+        isDelayed,
+        delayedMinutes,
+        createdAt: o.createdAt.toISOString(),
+      };
+    });
+
+  const delayedKitchenCount = kitchenOrders.filter((k) => k.isDelayed).length;
+
+  const orderCount = filteredOrderRows.length;
+  const totalPages = Math.max(1, Math.ceil(orderCount / pageSize));
+  const paginatedOrders = filteredOrderRows.slice((page - 1) * pageSize, page * pageSize);
+
+  return NextResponse.json({
+    ok: true,
+    data: {
+      stats: {
+        stores: storeRows.length,
+        pending: pendingStores.length + pendingHouses.length,
+        pendingStores: pendingStores.length,
+        pendingHouses: pendingHouses.length,
+        pendingConsults: pendingConsults.length,
+        pendingViewings: pendingViewings.length,
+        delayedKitchenOrders: delayedKitchenCount,
+        activeOrders: activeOrdersCount,
+        orders: filteredOrderRows.length,
+        revenue,
+        listings: listingRows.length,
+        houses: houseRows.length,
+        riders: riderRows.filter((r) => r.isActive).length,
+      },
+      settings: {
+        siteName: s.siteName,
+        tagline: s.tagline,
+        whatsapp: s.whatsapp,
+        primary: s.primary,
+        accent: s.accent,
+        radius: s.radius,
+        commission: s.commission,
+        mpesaTill: s.mpesaTill,
+        footerNote: s.footerNote,
+      },
+      auditLogs: (() => {
+        try {
+          const rows = settingRows.filter((x) => x.key === "audit_log");
+          if (!rows[0]?.value) return [];
+          return JSON.parse(rows[0].value);
+        } catch {
+          return [];
+        }
+      })(),
+      banners: bannerRows.map((b) => ({
+        id: b.id,
+        title: b.title,
+        subtitle: b.subtitle ?? "",
+        ctaText: b.ctaText ?? "",
+        ctaLink: b.ctaLink ?? "/",
+        image: b.image,
+        isActive: b.isActive,
+        endsAt: b.endsAt?.toISOString() ?? "",
+      })),
+      sections: sectionRows.map((x) => ({ key: x.key, label: x.label, isEnabled: x.isEnabled, sortOrder: x.sortOrder })),
+
+      /* Detailed stores list for verification & directory */
+      stores: storeRows.map((x) => ({
+        id: x.id,
+        name: x.name,
+        slug: x.slug,
+        tagline: x.tagline ?? "",
+        description: x.description ?? "",
+        cover: x.cover ?? "",
+        phone: x.phone ?? "",
+        isVerified: x.isVerified,
+        status: x.status,
+        badge: x.badge ?? "",
+        businessTypeId: x.businessTypeId,
+        typeName: btName.get(x.businessTypeId) ?? "Store",
+        flowType: btFlow.get(x.businessTypeId) ?? "shop",
+        zoneId: x.zoneId,
+        zoneName: zoneNameMap.get(x.zoneId) ?? "Zone",
+        deliveryFee: x.deliveryFee,
+        minOrder: x.minOrder,
+        prepMinutes: x.prepMinutes,
+        rating: x.rating,
+        reviewCount: x.reviewCount,
+        isOpen: x.isOpen,
+        ownerName: x.ownerId ? (userNameMap.get(x.ownerId) ?? "") : "",
+        ownerPhone: x.ownerId ? (userPhoneMap.get(x.ownerId) ?? "") : "",
+        createdAt: x.createdAt.toISOString(),
+        monetization: {
+          plan: x.monetizationPlan ?? "markup",
+          markupPercent: x.markupPercent ?? 5,
+          markupFloorKes: x.markupFloorKes ?? 5,
+          markupCapKes: x.markupCapKes ?? 50,
+          commissionPercent: x.commissionPercent ?? 3,
+          subscriptionKes: x.subscriptionKes ?? 1500,
+          subscriptionItemLimit: x.subscriptionItemLimit ?? 200,
+          bookingFeeKes: x.bookingFeeKes ?? 80,
+          planActiveFrom: x.planActiveFrom?.toISOString() ?? null,
+          planActiveUntil: x.planActiveUntil?.toISOString() ?? null,
+          planNotes: x.planNotes ?? "",
+        },
+      })),
+
+      pendingStores: pendingStores.map((x) => ({
+        id: x.id,
+        name: x.name,
+        tagline: x.tagline ?? "",
+        phone: x.phone ?? "",
+        typeName: btName.get(x.businessTypeId) ?? "Store",
+        flowType: btFlow.get(x.businessTypeId) ?? "shop",
+        createdAt: x.createdAt.toISOString(),
+      })),
+      pendingHouses: pendingHouses.map((x) => ({
+        id: x.id,
+        title: x.title,
+        rent: x.rent,
+        landlordName: x.landlordName,
+        landlordPhone: x.landlordPhone,
+        address: x.address,
+        createdAt: x.createdAt.toISOString(),
+      })),
+
+      housing: houseRows.map((h) => ({
+        id: h.id,
+        title: h.title,
+        description: h.description ?? "",
+        image: h.image ?? "",
+        photos: photoRows
+          .filter((p) => p.housingId === h.id)
+          .map((p) => ({ id: p.id, image: p.image, caption: p.caption ?? "" })),
+        rent: h.rent,
+        deposit: h.deposit,
+        bedrooms: h.bedrooms,
+        bathrooms: h.bathrooms,
+        amenities: h.amenities ?? [],
+        address: h.address,
+        zoneId: h.zoneId,
+        zoneName: zoneNameMap.get(h.zoneId) ?? "Zone",
+        landlordName: h.landlordName,
+        landlordPhone: h.landlordPhone,
+        status: h.status,
+        createdAt: h.createdAt.toISOString(),
+      })),
+
+      /* Phase 3: Housing viewing requests */
+      viewingRequests: viewingRows.map((v) => {
+        const h = houseMap.get(v.housingId);
+        return {
+          id: v.id,
+          housingId: v.housingId,
+          housingTitle: h?.title ?? "Rental Unit",
+          landlordName: h?.landlordName ?? "Landlord",
+          landlordPhone: h?.landlordPhone ?? "",
+          address: h?.address ?? "",
+          rent: h?.rent ?? 0,
+          name: v.name,
+          phone: v.phone,
+          preferredDate: v.preferredDate ?? "",
+          message: v.message ?? "",
+          status: v.status,
+          createdAt: v.createdAt.toISOString(),
+        };
+      }),
+
+      /* Phase 3: Kitchen SLA orders */
+      kitchenOrders,
+
+      deals: dealRows.map((d) => ({
+        id: d.id,
+        productName: prodName.get(d.productId) ?? "Item",
+        storeName: storeName.get(d.storeId) ?? "Store",
+        price: d.price,
+        stockLimit: d.stockLimit,
+        sold: d.sold,
+        isFeatured: d.isFeatured,
+        endsAt: d.endsAt.toISOString(),
+      })),
+
+      orders: paginatedOrders.map((o) => ({
+        id: o.id,
+        orderNo: o.orderNo,
+        zoneId: o.zoneId,
+        zoneName: zoneNameMap.get(o.zoneId) ?? "Zone",
+        storeId: o.storeId,
+        storeName: storeName.get(o.storeId) ?? "Store",
+        flowType: o.flowType,
+        customerName: o.customerName,
+        customerPhone: o.customerPhone,
+        address: o.address ?? "",
+        notes: o.notes ?? "",
+        items: o.items ?? [],
+        subtotal: o.subtotal,
+        deliveryFee: o.deliveryFee,
+        total: o.total,
+        paymentMethod: o.paymentMethod,
+        paymentStatus: o.paymentStatus,
+        status: o.status,
+        deliveryOtp: o.deliveryOtp,
+        riderId: o.riderId ?? null,
+        riderName: o.riderId ? (riderNameMap.get(o.riderId) ?? "Rider") : "",
+        riderPhone: o.riderId ? (riderPhoneMap.get(o.riderId) ?? "") : "",
+        statusLog: o.statusLog ?? [],
+        createdAt: o.createdAt.toISOString(),
+        updatedAt: o.updatedAt ? o.updatedAt.toISOString() : o.createdAt.toISOString(),
+      })),
+      pagination: {
+        page,
+        pageSize,
+        total: orderCount,
+        totalPages,
+      },
+
+      consultations: consultRows.map((c) => ({
+        id: c.id,
+        storeId: c.storeId,
+        storeName: storeName.get(c.storeId) ?? "Pharmacy",
+        ref: c.ref,
+        kind: c.kind,
+        customerName: c.customerName,
+        customerPhone: c.customerPhone,
+        symptoms: c.symptoms ?? "",
+        prescriptionImage: c.prescriptionImage ?? "",
+        status: c.status,
+        pharmacistNote: c.pharmacistNote ?? "",
+        items: c.items ?? [],
+        orderId: c.orderId ?? null,
+        createdAt: c.createdAt.toISOString(),
+      })),
+
+      listings: listingRows.map((l) => {
+        const seller = userRows.find((u) => u.id === l.sellerUserId);
+        return {
+          id: l.id,
+          title: l.title,
+          description: l.description ?? "",
+          price: l.price,
+          kind: l.kind,
+          category: l.category,
+          condition: l.condition,
+          image: l.image ?? "",
+          rateNote: l.rateNote ?? "",
+          zoneId: l.zoneId,
+          zoneName: zoneNameMap.get(l.zoneId) ?? "Zone",
+          sellerName: l.sellerName,
+          sellerPhone: l.sellerPhone,
+          sellerUserId: l.sellerUserId ?? null,
+          sellerNameFromAccount: seller ? seller.name : l.sellerName,
+          sellerPhoneFromAccount: seller ? seller.phone : l.sellerPhone,
+          isNegotiable: l.isNegotiable,
+          isActive: l.isActive,
+          isSold: l.isSold,
+          createdAt: l.createdAt.toISOString(),
+        };
+      }),
+
+      riders: riderRows.map((r) => {
+        const activeJobs = filteredOrderRows.filter(
+          (o) => o.riderId === r.id && (o.status === "ready" || o.status === "on_the_way")
+        ).length;
+        const completedJobs = filteredOrderRows.filter((o) => o.riderId === r.id && o.status === "delivered").length;
+        const codDelivered = orderRows
+          .filter((o) => o.riderId === r.id && o.status === "delivered" && o.paymentMethod === "cod")
+          .reduce((sum, o) => sum + o.total, 0);
+        const settled = Number(sMap[`settled_cod:${r.id}`] ?? 0);
+        return {
+          id: r.id,
+          name: r.name,
+          phone: r.phone,
+          zoneId: r.zoneId,
+          zoneName: zoneNameMap.get(r.zoneId) ?? "Zone",
+          isActive: r.isActive,
+          jobsCount: r.jobsCount,
+          activeJobs,
+          completedJobs,
+          codCollected: codDelivered,
+          codSettled: settled,
+          codDue: Math.max(0, codDelivered - settled),
+          userId: (r as any).userId ?? null,
+        };
+      }),
+
+      finance: {
+        commissionRate: s.commission,
+        gmv: deliveredOrders.reduce((a, o) => a + o.total, 0),
+        deliveryFees: deliveredOrders.reduce((a, o) => a + o.deliveryFee, 0),
+        platformCommission: Math.round(
+          deliveredOrders.reduce((a, o) => a + o.subtotal, 0) * (s.commission / 100)
+        ),
+        vendorNet: Math.round(
+          deliveredOrders.reduce((a, o) => a + o.subtotal, 0) * (1 - s.commission / 100)
+        ),
+        mpesaTotal: deliveredOrders.filter((o) => o.paymentMethod === "mpesa").reduce((a, o) => a + o.total, 0),
+        codTotal: deliveredOrders.filter((o) => o.paymentMethod === "cod").reduce((a, o) => a + o.total, 0),
+        storeLedger: storeRows.map((sRow) => {
+          const sOrders = deliveredOrders.filter((o) => o.storeId === sRow.id);
+          const gross = sOrders.reduce((a, o) => a + o.subtotal, 0);
+          const comm = Math.round(gross * (s.commission / 100));
+          return {
+            storeId: sRow.id,
+            storeName: sRow.name,
+            flowType: btFlow.get(sRow.businessTypeId) ?? "shop",
+            orderCount: sOrders.length,
+            grossSales: gross,
+            commission: comm,
+            netPayout: gross - comm,
+            payoutStatus: sMap[`payout_status:${sRow.id}`] ?? (gross > 0 ? "pending" : "settled"),
+          };
+        }),
+      },
+
+      types: typeRows.map((t) => ({
+        id: t.id,
+        name: t.name,
+        slug: t.slug,
+        flowType: t.flowType,
+        isActive: t.isActive,
+        count: typeCount.get(t.id) ?? 0,
+        starters: t.starterCategories,
+      })),
+      zones: zoneRows.map((z) => ({
+        id: z.id,
+        name: z.name,
+        slug: z.slug,
+        isActive: z.isActive,
+        storeCount: storeRows.filter((x) => x.zoneId === z.id).length,
+      })),
+    },
+  });
+}
+
+/* ================= POST — actions ================= */
+
+async function upsertSetting(key: string, value: string) {
+  const rows = await db.select().from(settings).where(eq(settings.key, key));
+  if (rows[0]) {
+    await db.update(settings).set({ value }).where(eq(settings.key, key));
+  } else {
+    await db.insert(settings).values({ key, value });
+  }
+}
+
+async function auditLog(actor: string, action: string, target: string, targetId: number | null, meta: Record<string, unknown> = {}) {
+  const rows = await db.select().from(settings).where(eq(settings.key, "audit_log"));
+  let entries: Array<{ at: string; actor: string; action: string; target: string; targetId: number | null; meta: Record<string, unknown> }> = [];
+  if (rows[0]?.value) {
+    try {
+      entries = JSON.parse(rows[0].value);
+      if (!Array.isArray(entries)) entries = [];
+    } catch {
+      entries = [];
+    }
+  }
+  entries.push({ at: new Date().toISOString(), actor, action, target, targetId, meta });
+  entries = entries.slice(-500);
+  await upsertSetting("audit_log", JSON.stringify(entries));
+}
+
+export async function POST(req: Request) {
+  const admin = await requireAdmin();
+  if (!admin) return NextResponse.json({ ok: false, error: "Admins only" }, { status: 403 });
+
+  let body: Record<string, unknown> = {};
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: "Bad request" }, { status: 400 });
+  }
+  const action = String(body.action ?? "");
+  const ok = () => NextResponse.json({ ok: true });
+
+  switch (action) {
+    /* ---------- settings & brand ---------- */
+    case "saveSettings": {
+      if (typeof body.siteName === "string" && body.siteName.trim()) await upsertSetting("site_name", body.siteName.trim());
+      if (typeof body.tagline === "string") await upsertSetting("tagline", body.tagline);
+      if (typeof body.whatsapp === "string") await upsertSetting("whatsapp", body.whatsapp);
+      if (typeof body.mpesaTill === "string") await upsertSetting("mpesa_till", body.mpesaTill);
+      if (typeof body.footerNote === "string") await upsertSetting("footer_note", body.footerNote);
+      if (typeof body.commission === "number") await upsertSetting("commission", String(body.commission));
+      if (/^#[0-9a-fA-F]{6}$/.test(String(body.primary ?? ""))) await upsertSetting("primary", String(body.primary));
+      if (/^#[0-9a-fA-F]{6}$/.test(String(body.accent ?? ""))) await upsertSetting("accent", String(body.accent));
+      if (typeof body.radius === "string" && /\d/.test(String(body.radius))) await upsertSetting("radius", String(body.radius));
+      return ok();
+    }
+
+    /* ---------- banners & sections ---------- */
+    case "bannerAdd": {
+      const title = String(body.title ?? "").trim();
+      if (title.length < 2) return NextResponse.json({ ok: false, error: "Banner needs a title" }, { status: 400 });
+      const [zone] = await db.select().from(zones).where(eq(zones.isActive, true)).limit(1);
+      await db.insert(banners).values({
+        title,
+        subtitle: String(body.subtitle ?? ""),
+        image: String(body.image ?? ""),
+        ctaText: String(body.ctaText ?? ""),
+        ctaLink: String(body.ctaLink ?? "/"),
+        zoneId: zone?.id ?? null,
+        startsAt: new Date(),
+        endsAt: new Date(Date.now() + 7 * 24 * 3600_000),
+        sortOrder: 99,
+        isActive: true,
+      });
+      return ok();
+    }
+    case "bannerToggle": {
+      const [b] = await db.select().from(banners).where(eq(banners.id, Number(body.id)));
+      if (!b) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+      await db.update(banners).set({ isActive: !b.isActive }).where(eq(banners.id, b.id));
+      return ok();
+    }
+    case "bannerDelete":
+      await db.delete(banners).where(eq(banners.id, Number(body.id)));
+      return ok();
+
+    case "sectionToggle": {
+      const [s] = await db.select().from(homepageSections).where(eq(homepageSections.key, String(body.key)));
+      if (!s) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+      await db.update(homepageSections).set({ isEnabled: !s.isEnabled }).where(eq(homepageSections.id, s.id));
+      return ok();
+    }
+    case "sectionMove": {
+      const dir = Number(body.dir) === -1 ? -1 : 1;
+      const all = await db.select().from(homepageSections).orderBy(asc(homepageSections.sortOrder));
+      const idx = all.findIndex((s) => s.key === String(body.key));
+      const jdx = idx + dir;
+      if (idx < 0 || jdx < 0 || jdx >= all.length) return NextResponse.json({ ok: false, error: "Can't move" }, { status: 400 });
+      const a = all[idx];
+      const b = all[jdx];
+      await db.update(homepageSections).set({ sortOrder: b.sortOrder }).where(eq(homepageSections.id, a.id));
+      await db.update(homepageSections).set({ sortOrder: a.sortOrder }).where(eq(homepageSections.id, b.id));
+      return ok();
+    }
+
+    /* ---------- Phase 1: verification console ---------- */
+    case "verifyStore": {
+      const badge = body.badge === "licensed" ? "licensed" : "verified";
+      await db
+        .update(stores)
+        .set({ isVerified: true, status: "approved", badge })
+        .where(eq(stores.id, Number(body.id)));
+      await auditLog(admin.name, "verifyStore", "store", Number(body.id), { badge });
+      return ok();
+    }
+    case "rejectStore": {
+      await db
+        .update(stores)
+        .set({ isVerified: false, status: "rejected" })
+        .where(eq(stores.id, Number(body.id)));
+      await auditLog(admin.name, "rejectStore", "store", Number(body.id));
+      return ok();
+    }
+    case "resetStore": {
+      await db
+        .update(stores)
+        .set({ isVerified: false, status: "pending" })
+        .where(eq(stores.id, Number(body.id)));
+      await auditLog(admin.name, "resetStore", "store", Number(body.id));
+      return ok();
+    }
+    case "verifyHouse": {
+      await db.update(housing).set({ status: "verified" }).where(eq(housing.id, Number(body.id)));
+      await auditLog(admin.name, "verifyHouse", "house", Number(body.id));
+      return ok();
+    }
+    case "rejectHouse": {
+      await db.update(housing).set({ status: "rejected" }).where(eq(housing.id, Number(body.id)));
+      await auditLog(admin.name, "rejectHouse", "house", Number(body.id));
+      return ok();
+    }
+    case "resetHouse": {
+      await db.update(housing).set({ status: "pending" }).where(eq(housing.id, Number(body.id)));
+      await auditLog(admin.name, "resetHouse", "house", Number(body.id));
+      return ok();
+    }
+
+    /* ---------- Phase 3: Viewing requests & store rush mode ---------- */
+    case "viewingStatus": {
+      const id = Number(body.id);
+      const status = String(body.status ?? "new");
+      await db.update(viewingRequests).set({ status }).where(eq(viewingRequests.id, id));
+      await auditLog(admin.name, "viewingStatus", "viewing", id, { status });
+      return ok();
+    }
+    case "storeToggleOpen": {
+      const [st] = await db.select().from(stores).where(eq(stores.id, Number(body.id)));
+      if (!st) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
+      await db.update(stores).set({ isOpen: !st.isOpen }).where(eq(stores.id, st.id));
+      await auditLog(admin.name, "storeToggleOpen", "store", st.id, { isOpen: !st.isOpen });
+      return ok();
+    }
+    case "storePrepMinutes": {
+      const id = Number(body.id);
+      const prepMinutes = Number(body.prepMinutes);
+      if (isNaN(prepMinutes) || prepMinutes < 5) return NextResponse.json({ ok: false, error: "Invalid prep time" }, { status: 400 });
+      await db.update(stores).set({ prepMinutes }).where(eq(stores.id, id));
+      await auditLog(admin.name, "storePrepMinutes", "store", id, { prepMinutes });
+      return ok();
+    }
+
+    /* ---------- Phase 1: order exceptions & lifecycle ---------- */
+    case "orderStatus": {
+      const orderId = Number(body.id);
+      const newStatus = String(body.status ?? "") as
+        | "placed"
+        | "accepted"
+        | "preparing"
+        | "ready"
+        | "on_the_way"
+        | "delivered"
+        | "cancelled"
+        | "rejected";
+      const note = String(body.note ?? "");
+
+      const [existing] = await db.select().from(orders).where(eq(orders.id, orderId));
+      if (!existing) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+
+      const log: StatusEntry[] = Array.isArray(existing.statusLog) ? [...existing.statusLog] : [];
+      log.push({
+        status: newStatus,
+        at: new Date().toISOString(),
+        note: note || `Status changed by admin (${admin.name})`,
+      });
+
+      const updateData: {
+        status: typeof newStatus;
+        statusLog: StatusEntry[];
+        updatedAt: Date;
+        paymentStatus?: string;
+      } = {
+        status: newStatus,
+        statusLog: log,
+        updatedAt: new Date(),
+      };
+      if (newStatus === "delivered" && existing.paymentStatus !== "paid") {
+        updateData.paymentStatus = "paid";
+      }
+
+      await db.update(orders).set(updateData).where(eq(orders.id, orderId));
+      await auditLog(admin.name, "orderStatus", "order", orderId, { status: newStatus, note });
+      return ok();
+    }
+
+    case "orderOverrideOtp": {
+      const orderId = Number(body.id);
+      const reason = String(body.reason ?? "").trim();
+      if (reason.length < 3) {
+        return NextResponse.json({ ok: false, error: "Please enter an override justification (min 3 chars)" }, { status: 400 });
+      }
+
+      const [existing] = await db.select().from(orders).where(eq(orders.id, orderId));
+      if (!existing) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+
+      const log: StatusEntry[] = Array.isArray(existing.statusLog) ? [...existing.statusLog] : [];
+      log.push({
+        status: "delivered",
+        at: new Date().toISOString(),
+        note: `[ADMIN OTP OVERRIDE] ${reason} (authorized by ${admin.name})`,
+      });
+
+      await db
+        .update(orders)
+        .set({
+          status: "delivered",
+          paymentStatus: "paid",
+          statusLog: log,
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, orderId));
+      await auditLog(admin.name, "orderOverrideOtp", "order", orderId, { reason });
+      return ok();
+    }
+
+    case "orderAssignRider": {
+      const orderId = Number(body.id);
+      const riderId = Number(body.riderId);
+
+      const [existing] = await db.select().from(orders).where(eq(orders.id, orderId));
+      if (!existing) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+
+      const [rider] = await db.select().from(riders).where(eq(riders.id, riderId));
+      if (!rider) return NextResponse.json({ ok: false, error: "Rider not found" }, { status: 404 });
+
+      const log: StatusEntry[] = Array.isArray(existing.statusLog) ? [...existing.statusLog] : [];
+      log.push({
+        status: existing.status,
+        at: new Date().toISOString(),
+        note: `Assigned to rider ${rider.name} (${rider.phone}) by admin (${admin.name})`,
+      });
+
+      await db
+        .update(orders)
+        .set({
+          riderId: rider.id,
+          statusLog: log,
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, orderId));
+      await auditLog(admin.name, "orderAssignRider", "order", orderId, { riderId });
+      return ok();
+    }
+
+    /* ---------- Phase 1: pharmacy consultation moderation ---------- */
+    case "consultStatus": {
+      const consultId = Number(body.id);
+      const status = String(body.status ?? "") as "pending" | "approved" | "rejected" | "dispensed";
+      const note = body.note ? String(body.note) : undefined;
+
+      const [c] = await db.select().from(consultations).where(eq(consultations.id, consultId));
+      if (!c) return NextResponse.json({ ok: false, error: "Consultation not found" }, { status: 404 });
+
+      const updateData: { status: typeof status; pharmacistNote?: string } = { status };
+      if (note !== undefined) updateData.pharmacistNote = note;
+
+      await db.update(consultations).set(updateData).where(eq(consultations.id, consultId));
+      return ok();
+    }
+
+    /* ---------- Phase 1: community moderation ---------- */
+    case "listingToggle": {
+      const [l] = await db.select().from(listings).where(eq(listings.id, Number(body.id)));
+      if (!l) return NextResponse.json({ ok: false, error: "Listing not found" }, { status: 404 });
+      await db.update(listings).set({ isActive: !l.isActive }).where(eq(listings.id, l.id));
+      return ok();
+    }
+    case "listingDelete": {
+      await db.delete(listings).where(eq(listings.id, Number(body.id)));
+      return ok();
+    }
+
+    /* ---------- Phase 2: rider fleet & COD debt console ---------- */
+    case "riderAdd": {
+      const name = String(body.name ?? "").trim();
+      const phone = String(body.phone ?? "").trim();
+      const zoneId = Number(body.zoneId);
+      const createAccount = Boolean(body.createAccount);
+      const username = String(body.username ?? "").trim().toLowerCase();
+      if (name.length < 2) return NextResponse.json({ ok: false, error: "Name too short" }, { status: 400 });
+      if (phone.length < 9) return NextResponse.json({ ok: false, error: "Invalid phone number" }, { status: 400 });
+
+      const [zone] = await db.select().from(zones).where(eq(zones.id, zoneId));
+      if (!zone) return NextResponse.json({ ok: false, error: "Zone not found" }, { status: 404 });
+
+      const [rider] = await db
+        .insert(riders)
+        .values({
+          name,
+          phone,
+          zoneId,
+          isActive: true,
+          jobsCount: 0,
+        })
+        .returning();
+
+      if (createAccount) {
+        if (username.length < 3 || !/^[a-z0-9_]+$/.test(username)) {
+          return NextResponse.json({ ok: false, error: "Username needs at least 3 chars (letters/numbers/underscore)" }, { status: 400 });
+        }
+        const normPhone = phone.replace(/\D/g, "");
+        const phoneCanon = normPhone.startsWith("254") ? "0" + normPhone.slice(3) : normPhone.startsWith("0") ? normPhone : normPhone.length === 9 ? "0" + normPhone : normPhone;
+        const [phoneTaken, userTaken] = await Promise.all([
+          db.select({ id: users.id }).from(users).where(eq(users.phone, phoneCanon)),
+          db.select({ id: users.id }).from(users).where(eq(users.username, username)),
+        ]);
+        if (phoneTaken[0]) return NextResponse.json({ ok: false, error: "Phone already has an account" }, { status: 409 });
+        if (userTaken[0]) return NextResponse.json({ ok: false, error: "Username taken" }, { status: 409 });
+        const [u] = await db.insert(users).values({ name, username, phone: phoneCanon, role: "rider" }).returning();
+        await db.update(riders).set({ userId: u.id }).where(eq(riders.id, rider.id));
+      }
+
+      return ok();
+    }
+
+    case "riderToggle": {
+      const [r] = await db.select().from(riders).where(eq(riders.id, Number(body.id)));
+      if (!r) return NextResponse.json({ ok: false, error: "Rider not found" }, { status: 404 });
+      await db.update(riders).set({ isActive: !r.isActive }).where(eq(riders.id, r.id));
+      return ok();
+    }
+
+    case "riderCreateAccount": {
+      const riderId = Number(body.id);
+      const username = String(body.username ?? "").trim().toLowerCase();
+      if (username.length < 3 || !/^[a-z0-9_]+$/.test(username)) {
+        return NextResponse.json({ ok: false, error: "Username needs at least 3 chars (letters/numbers/underscore)" }, { status: 400 });
+      }
+      const [r] = await db.select().from(riders).where(eq(riders.id, riderId));
+      if (!r) return NextResponse.json({ ok: false, error: "Rider not found" }, { status: 404 });
+      if (r.userId) return NextResponse.json({ ok: false, error: "Rider already has an account" }, { status: 409 });
+      const normPhone = r.phone.replace(/\D/g, "");
+      const phoneCanon = normPhone.startsWith("254") ? "0" + normPhone.slice(3) : normPhone.startsWith("0") ? normPhone : normPhone.length === 9 ? "0" + normPhone : normPhone;
+      const [phoneTaken, userTaken] = await Promise.all([
+        db.select({ id: users.id }).from(users).where(eq(users.phone, phoneCanon)),
+        db.select({ id: users.id }).from(users).where(eq(users.username, username)),
+      ]);
+      if (phoneTaken[0]) return NextResponse.json({ ok: false, error: "Phone already has an account" }, { status: 409 });
+      if (userTaken[0]) return NextResponse.json({ ok: false, error: "Username taken" }, { status: 409 });
+      const [u] = await db.insert(users).values({ name: r.name, username, phone: phoneCanon, role: "rider" }).returning();
+      await db.update(riders).set({ userId: u.id }).where(eq(riders.id, r.id));
+      return ok();
+    }
+
+    case "riderSettleCod": {
+      const riderId = Number(body.id);
+      const amount = Number(body.amount);
+      if (isNaN(amount) || amount < 0) return NextResponse.json({ ok: false, error: "Invalid amount" }, { status: 400 });
+      await upsertSetting(`settled_cod:${riderId}`, String(amount));
+      return ok();
+    }
+
+    /* ---------- Phase 2: store payout ledger ---------- */
+    case "storePayoutMark": {
+      const storeId = Number(body.storeId);
+      const status = body.status === "paid" ? "settled" : "pending";
+      await upsertSetting(`payout_status:${storeId}`, status);
+      return ok();
+    }
+
+    /* ---------- per-store monetization plan (negotiated, toggled by admin) ----------
+       Switch any store onto markup / commission / subscription / lead_fee / free.
+       Existing orders keep the fee frozen at order time — this only affects new orders. */
+    case "storeMonetization": {
+      const storeId = Number(body.storeId);
+      if (!Number.isInteger(storeId) || storeId <= 0) {
+        return NextResponse.json({ ok: false, error: "Store id required" }, { status: 400 });
+      }
+      const [st] = await db.select().from(stores).where(eq(stores.id, storeId));
+      if (!st) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
+
+      const plans = ["markup", "commission", "subscription", "lead_fee", "free"] as const;
+      const plan = String(body.plan ?? st.monetizationPlan ?? "markup") as (typeof plans)[number];
+      if (!plans.includes(plan)) {
+        return NextResponse.json({ ok: false, error: "Pick a valid plan" }, { status: 400 });
+      }
+      const clampInt = (v: unknown, min: number, max: number, fb: number) => {
+        const n = Math.round(Number(v));
+        return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fb;
+      };
+
+      const fromRaw = typeof body.planActiveFrom === "string" ? body.planActiveFrom.trim() : "";
+      const untilRaw = typeof body.planActiveUntil === "string" ? body.planActiveUntil.trim() : "";
+      const parseDate = (raw: string) => {
+        if (!raw) return null;
+        const d = new Date(raw);
+        return Number.isNaN(d.getTime()) ? null : d;
+      };
+      const planActiveFrom = parseDate(fromRaw);
+      const planActiveUntil = parseDate(untilRaw);
+      if ((fromRaw && !planActiveFrom) || (untilRaw && !planActiveUntil)) {
+        return NextResponse.json({ ok: false, error: "Invalid plan dates" }, { status: 400 });
+      }
+      if (planActiveFrom && planActiveUntil && planActiveUntil < planActiveFrom) {
+        return NextResponse.json({ ok: false, error: "Plan end must be after start" }, { status: 400 });
+      }
+
+      await db
+        .update(stores)
+        .set({
+          monetizationPlan: plan,
+          markupPercent: clampInt(body.markupPercent, 0, 30, st.markupPercent ?? 5),
+          markupFloorKes: clampInt(body.markupFloorKes, 0, 200, st.markupFloorKes ?? 5),
+          markupCapKes: clampInt(body.markupCapKes, 0, 500, st.markupCapKes ?? 50),
+          commissionPercent: clampInt(body.commissionPercent, 0, 30, st.commissionPercent ?? 3),
+          subscriptionKes: clampInt(body.subscriptionKes, 0, 50000, st.subscriptionKes ?? 1500),
+          subscriptionItemLimit: clampInt(body.subscriptionItemLimit, 10, 5000, st.subscriptionItemLimit ?? 200),
+          bookingFeeKes: clampInt(body.bookingFeeKes, 0, 5000, st.bookingFeeKes ?? 80),
+          planActiveFrom,
+          planActiveUntil,
+          planNotes: typeof body.planNotes === "string" ? body.planNotes.trim().slice(0, 500) : st.planNotes,
+        })
+        .where(eq(stores.id, storeId));
+      await auditLog(admin.name, "storeMonetization", "store", storeId, { plan });
+      return ok();
+    }
+
+    /* ---------- existing catalog actions ---------- */
+    case "dealFeature": {
+      const [d] = await db.select().from(deals).where(eq(deals.id, Number(body.id)));
+      if (!d) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+      await db.update(deals).set({ isFeatured: !d.isFeatured }).where(eq(deals.id, d.id));
+      return ok();
+    }
+
+    case "typeToggle": {
+      const [t] = await db.select().from(businessTypes).where(eq(businessTypes.id, Number(body.id)));
+      if (!t) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+      await db.update(businessTypes).set({ isActive: !t.isActive }).where(eq(businessTypes.id, t.id));
+      return ok();
+    }
+
+    case "zoneAdd": {
+      const name = String(body.name ?? "").trim();
+      if (name.length < 2) return NextResponse.json({ ok: false, error: "Zone name too short" }, { status: 400 });
+      const slug = slugify(name);
+      const existing = await db.select().from(zones).where(eq(zones.slug, slug));
+      if (existing[0]) return NextResponse.json({ ok: false, error: "Zone already exists" }, { status: 400 });
+      await db.insert(zones).values({ name, slug, description: "New zone — onboarding soon." });
+      return ok();
+    }
+
+    default:
+      return NextResponse.json({ ok: false, error: "Unknown action" }, { status: 400 });
+  }
+}

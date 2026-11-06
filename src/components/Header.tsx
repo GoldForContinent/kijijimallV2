@@ -1,0 +1,531 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  MapPin,
+  ChevronDown,
+  Search,
+  ShoppingCart,
+  User2,
+  Home,
+  Flame,
+  ClipboardList,
+  LogOut,
+  Store,
+  Bike,
+  ShieldCheck,
+  Check,
+  ArrowRight,
+  Heart,
+  ExternalLink,
+  Building,
+  ChevronRight,
+  Package,
+  Settings,
+} from "lucide-react";
+import { Logo } from "./Logo";
+import { useCart } from "./cart/CartContext";
+import { useWishlist } from "./wishlist/WishlistContext";
+import { ThemeToggle } from "./ThemeToggle";
+import { cn } from "@/lib/utils";
+import type { NavItem } from "@/lib/settings";
+
+interface ZoneOpt {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+interface HeaderProps {
+  siteName: string;
+  nav: NavItem[];
+  zones: ZoneOpt[];
+  user: { id: number; name: string; role: string } | null;
+}
+
+function useZone(zones: ZoneOpt[]) {
+  const [zone, setZone] = useState<{ name: string; slug: string }>(() => {
+    try {
+      const raw = localStorage.getItem("km_zone");
+      if (raw) {
+        const z = JSON.parse(raw);
+        if (z?.slug) return z;
+      }
+    } catch {
+      /* ignore */
+    }
+    return { name: "Rafiki", slug: "rafiki" };
+  });
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const pick = (z: ZoneOpt) => {
+    setZone({ name: z.name, slug: z.slug });
+    try {
+      localStorage.setItem("km_zone", JSON.stringify(z));
+    } catch {
+      /* ignore */
+    }
+    setOpen(false);
+  };
+
+  return { zone, open, setOpen, pick, ref };
+}
+
+export function Header({ nav, zones, user }: HeaderProps) {
+  const { count, setOpen } = useCart();
+  const { count: wishCount } = useWishlist();
+  const [mounted, setMounted] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { setMounted(true); }, []); // prevents wishlist badge hydration mismatch
+  const router = useRouter();
+  const pathname = usePathname();
+  const [q, setQ] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const { zone, open: zoneOpen, setOpen: setZoneOpen, pick, ref: zoneRef } = useZone(zones);
+
+  const isStaff = user?.role === "admin" || user?.role === "rider";
+  const isAdmin = user?.role === "admin";
+  const isRider = user?.role === "rider";
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const fixHref = (href: string) => {
+    if (href.startsWith("#")) {
+      if (pathname === "/") return href;
+      return "/" + href;
+    }
+    return href;
+  };
+
+  const submitSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const term = q.trim();
+    if (!term) return;
+    router.push(`/search?q=${encodeURIComponent(term)}`);
+  };
+
+  const logout = async () => {
+    await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    });
+    setMenuOpen(false);
+    router.push("/");
+    router.refresh();
+  };
+
+  return (
+    <header className="sticky top-0 z-50 border-b border-edge bg-surface2/80 backdrop-blur-xl">
+      <div className="mx-auto max-w-6xl px-4">
+        {/* top row */}
+        <div className="flex h-16 items-center gap-2.5">
+          <Link href={isStaff ? (isRider ? "/rider" : "/admin") : "/"} aria-label="KijijiMall home" className="tap shrink-0">
+            <Logo />
+          </Link>
+          {isStaff && (
+            <span className="hidden items-center gap-1 rounded-full border border-edge bg-surface px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-quiet sm:inline-flex">
+              {isAdmin ? <ShieldCheck className="h-3 w-3" /> : <Bike className="h-3 w-3" />}
+              {isAdmin ? "Admin" : "Rider"}
+            </span>
+          )}
+
+          {/* zone selector */}
+          {!isStaff && (
+          <div className="relative" ref={zoneRef}>
+            <button
+              onClick={() => setZoneOpen(!zoneOpen)}
+              className={cn(
+                "tap flex h-11 items-center gap-1.5 rounded-full border border-edge bg-surface px-3.5 text-sm font-semibold transition",
+                "hover:border-(--km-primary)/40",
+                zoneOpen && "border-(--km-primary)/50"
+              )}
+              aria-label={`Change zone, currently ${zone.name}`}
+            >
+              <MapPin className="h-4 w-4" style={{ color: "var(--km-primary)" }} />
+              <span className="hidden max-w-24 truncate sm:inline">{zone.name}</span>
+              <ChevronDown className={cn("h-3.5 w-3.5 text-quiet transition", zoneOpen && "rotate-180")} />
+            </button>
+            {zoneOpen && (
+              <div className="anim-pop absolute left-0 top-13 z-50 w-60 overflow-hidden rounded-(--radius-lg) border border-edge bg-surface p-2 shadow-xl">
+                <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-quiet">
+                  Shop in your zone
+                </p>
+                {zones.map((z) => {
+                  const active = z.slug === zone.slug;
+                  return (
+                    <button
+                      key={z.id}
+                      onClick={() => pick(z)}
+                      className={cn(
+                        "tap flex w-full items-center justify-between rounded-(--radius-sm) px-3 py-2.5 text-sm font-semibold transition",
+                        active ? "tint" : "hover:bg-mist/60"
+                      )}
+                    >
+                      {z.name}
+                      {active && <Check className="h-4 w-4" />}
+                    </button>
+                  );
+                })}
+                <p className="border-t border-edge px-3 pb-2 pt-2.5 text-[11px] text-faint">
+                  More zones launching soon.
+                </p>
+              </div>
+            )}
+          </div>
+          )}
+
+          {/* desktop search */}
+          {isStaff ? (
+            <div className="ml-auto hidden flex-1 md:block" />
+          ) : (
+            <form onSubmit={submitSearch} className="ml-auto hidden max-w-xs flex-1 md:block lg:max-w-sm">
+              <div className="group relative">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint transition group-focus-within:text-(--km-primary)" />
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Search stores, food, items..."
+                  className="w-full rounded-full border border-edge bg-surface py-2.5 pl-10 pr-4 text-sm outline-none transition placeholder:text-faint focus:border-(--km-primary)/50 focus:shadow-(--shadow-sm)"
+                  aria-label="Search"
+                />
+              </div>
+            </form>
+          )}
+
+          <div className={cn("flex items-center gap-2", isStaff ? "ml-auto" : "ml-auto md:ml-0")}>
+            <ThemeToggle />
+
+            {!isStaff && (
+              <>
+                {/* wishlist */}
+                <Link
+                  href="/wishlist"
+                  aria-label={`Wishlist, ${mounted ? wishCount : 0} saved`}
+                  className="tap relative flex h-11 w-11 items-center justify-center rounded-full border border-edge bg-surface text-body/70 transition hover:border-(--km-accent)/50 hover:text-(--km-accent)"
+                >
+                  <Heart className="h-[18px] w-[18px]" />
+                  {mounted && wishCount > 0 && (
+                    <span
+                      key={wishCount}
+                      className="anim-pop absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-extrabold text-white ring-2 ring-surface2"
+                      style={{ background: "var(--km-accent)" }}
+                    >
+                      {wishCount}
+                    </span>
+                  )}
+                </Link>
+
+                {/* cart */}
+                <button
+                  onClick={() => setOpen(true)}
+                  className="tap relative flex h-11 w-11 items-center justify-center rounded-full text-white shadow-md transition hover:brightness-110"
+                  style={{ background: "var(--km-primary)" }}
+                  aria-label={`Open cart, ${mounted ? count : 0} items`}
+                >
+                  <ShoppingCart className="h-[18px] w-[18px]" />
+                  {mounted && count > 0 && (
+                    <span
+                      key={count}
+                      className="anim-pop absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-extrabold text-white ring-2 ring-surface2"
+                      style={{ background: "var(--km-accent)" }}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              </>
+            )}
+
+            {/* account — three-dot menu */}
+            <div className="relative hidden sm:block" ref={menuRef}>
+              <button
+                onClick={() => setMenuOpen(!menuOpen)}
+                className={cn(
+                  "tap flex h-11 w-11 items-center justify-center rounded-full border bg-surface transition hover:border-(--km-primary)/40",
+                  menuOpen ? "border-(--km-primary)/50" : "border-edge"
+                )}
+                aria-label="Account menu"
+              >
+                <span className="relative h-4 w-3">
+                  <span className="block h-0.5 w-full bg-body transition group-hover:bg-(--km-primary)" />
+                  <span className="block h-0.5 w-full bg-body mt-1 transition group-hover:bg-(--km-primary)" />
+                  <span className="block h-0.5 w-full bg-body mt-1 transition group-hover:bg-(--km-primary)" />
+                </span>
+              </button>
+              {menuOpen && (
+                <div className="anim-pop absolute right-0 top-13 z-50 w-64 overflow-hidden rounded-(--radius-lg) border border-edge bg-surface p-2 shadow-xl">
+                  {user ? (
+                    <>
+                      <div className="mb-3 flex items-center gap-3 rounded-(--radius-sm) bg-mist/50 px-3 py-2.5 border-b border-edge pb-2">
+                        <span
+                          className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-extrabold text-white"
+                          style={{ background: "var(--km-primary)" }}
+                        >
+                          {user.name.charAt(0)}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold">{user.name}</p>
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-quiet">
+                            {user.role === "admin" ? "Super admin" : user.role === "vendor" ? "Vendor" : user.role === "rider" ? "Rider" : "Customer"}
+                          </p>
+                        </div>
+                      </div>
+                      <Link
+                        href="/account?tab=profile"
+                        onClick={() => setMenuOpen(false)}
+                        className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                      >
+                        <User2 className="h-4 w-4" /> Profile
+                        <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                      </Link>
+                      <Link
+                        href="/account?tab=orders"
+                        onClick={() => setMenuOpen(false)}
+                        className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                      >
+                        <Package className="h-4 w-4" /> Orders
+                        <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                      </Link>
+                      <Link
+                        href="/account?tab=favourites"
+                        onClick={() => setMenuOpen(false)}
+                        className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                      >
+                        <Heart className="h-4 w-4" /> Favourites
+                        <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                      </Link>
+                      <Link
+                        href="/account?tab=settings"
+                        onClick={() => setMenuOpen(false)}
+                        className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                      >
+                        <Settings className="h-4 w-4" /> Settings
+                        <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                      </Link>
+                      {user.role === "vendor" && (
+                        <Link
+                          href="/vendor"
+                          onClick={() => setMenuOpen(false)}
+                          className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                        >
+                          <Store className="h-4 w-4" /> Vendor Dashboard
+                          <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                        </Link>
+                      )}
+                      {user.role === "landlord" && (
+                        <Link
+                          href="/housing"
+                          onClick={() => setMenuOpen(false)}
+                          className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                        >
+                          <Building className="h-4 w-4" /> My Properties
+                          <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                        </Link>
+                      )}
+                      {user.role === "admin" && (
+                        <>
+                          <Link
+                            href="/admin"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <ShieldCheck className="h-4 w-4" /> Admin Control Centre
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                          <Link
+                            href="/rider"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <Bike className="h-4 w-4" /> Rider View
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                        </>
+                      )}
+                      {user.role === "rider" && (
+                        <Link
+                          href="/rider"
+                          onClick={() => setMenuOpen(false)}
+                          className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                        >
+                          <Bike className="h-4 w-4" /> Rider Dashboard
+                          <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                        </Link>
+                      )}
+                      <button
+                        onClick={logout}
+                        className="tap mt-2 flex w-full items-center gap-2.5 rounded-(--radius-md) px-3 py-3 text-sm font-semibold text-destructive transition hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                      >
+                        <LogOut className="h-4 w-4" /> Sign out
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <MenuItem
+                        href="/login"
+                        onGo={() => setMenuOpen(false)}
+                        icon={<User2 className="h-4 w-4" />}
+                        label="Log in / demo accounts"
+                      />
+                      <MenuItem
+                        href="/wishlist"
+                        onGo={() => setMenuOpen(false)}
+                        icon={<Heart className="h-4 w-4" />}
+                        label={wishCount > 0 ? `My wishlist (${wishCount})` : "My wishlist"}
+                      />
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* mobile search */}
+        <form onSubmit={submitSearch} className="pb-3 md:hidden">
+          <div className="group relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint transition group-focus-within:text-(--km-primary)" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search stores, food, items…"
+              className="w-full rounded-full border border-edge bg-surface py-2.5 pl-10 pr-4 text-sm outline-none transition placeholder:text-faint focus:border-(--km-primary)/50"
+              aria-label="Search"
+            />
+          </div>
+        </form>
+
+        {/* desktop nav */}
+        <nav className="no-scrollbar -mb-px hidden items-center gap-0.5 overflow-x-auto md:flex">
+          {nav.map((n) => {
+            const active = n.href.startsWith("/") && pathname === n.href;
+            return (
+              <Link
+                key={n.label}
+                href={fixHref(n.href)}
+                className={cn(
+                  "tap relative whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition",
+                  active ? "text-body" : "text-body/60 hover:text-body"
+                )}
+              >
+                {n.label}
+                {active && (
+                  <span
+                    className="absolute inset-x-4 -bottom-px h-0.5 rounded-full"
+                    style={{ background: "var(--km-primary)" }}
+                  />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+function MenuItem({
+  href,
+  onGo,
+  icon,
+  label,
+}: {
+  href: string;
+  onGo: () => void;
+  icon: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onGo}
+      className="tap flex items-center gap-2.5 rounded-(--radius-sm) px-3 py-2.5 text-sm font-semibold transition hover:bg-mist/60"
+    >
+      <span className="text-quiet">{icon}</span>
+      {label}
+      <ArrowRight className="ml-auto h-3.5 w-3.5 text-faint" />
+    </Link>
+  );
+}
+
+export function BottomNav({ user }: { user: { id: number; name: string; role: string } | null }) {
+  const { count, setOpen } = useCart();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const items = [
+    { label: "Home", href: "/", icon: <Home className="h-5 w-5" />, active: pathname === "/" },
+    { label: "Deals", href: "/#deals", icon: <Flame className="h-5 w-5" />, active: false },
+    { label: "Cart", cart: true, icon: <ShoppingCart className="h-5 w-5" />, active: false },
+    {
+      label: "Orders",
+      href: "/orders",
+      icon: <ClipboardList className="h-5 w-5" />,
+      active: pathname.startsWith("/order"),
+    },
+    { label: "Account", href: user ? "/account" : "/login", icon: <User2 className="h-5 w-5" />, active: false },
+  ];
+
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-edge bg-surface2/90 backdrop-blur-xl md:hidden">
+      <div className="mx-auto flex max-w-md items-stretch justify-around px-2 pb-[env(safe-area-inset-bottom)]">
+        {items.map((it) =>
+          "cart" in it && it.cart ? (
+            <button
+              key={it.label}
+              onClick={() => setOpen(true)}
+              className="tap relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-semibold text-body/60"
+              aria-label={`Open cart, ${mounted ? count : 0} items`}
+            >
+              <span className="relative">
+                <ShoppingCart className="h-5 w-5" style={{ color: "var(--km-accent)" }} />
+                {mounted && count > 0 && (
+                  <span
+                    className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-extrabold text-white"
+                    style={{ background: "var(--km-accent)" }}
+                  >
+                    {count}
+                  </span>
+                )}
+              </span>
+              {it.label}
+            </button>
+          ) : (
+            <button
+              key={it.label}
+              onClick={() => router.push(it.href!)}
+              className={cn(
+                "tap flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-semibold transition",
+                it.active ? "text-body" : "text-body/55"
+              )}
+            >
+              <span style={it.active ? { color: "var(--km-accent)" } : undefined}>{it.icon}</span>
+              {it.label}
+            </button>
+          )
+        )}
+      </div>
+    </nav>
+  );
+}

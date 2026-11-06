@@ -1,0 +1,39 @@
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { housing, viewingRequests } from "@/db/schema";
+import { eq } from "drizzle-orm";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const numId = Number(id);
+  if (!Number.isInteger(numId)) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+
+  const [house] = await db.select().from(housing).where(eq(housing.id, numId));
+  if (!house) return NextResponse.json({ ok: false, error: "Listing not found" }, { status: 404 });
+
+  let body: Record<string, unknown> = {};
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: "Bad request" }, { status: 400 });
+  }
+
+  const name = String(body.name ?? "").trim();
+  const phone = String(body.phone ?? "").trim();
+  if (name.length < 2) return NextResponse.json({ ok: false, error: "Enter your name." }, { status: 400 });
+  if (phone.replace(/\D/g, "").length < 9)
+    return NextResponse.json({ ok: false, error: "Enter a valid phone number." }, { status: 400 });
+
+  await db.insert(viewingRequests).values({
+    housingId: house.id,
+    name,
+    phone,
+    preferredDate: String(body.preferredDate ?? "").trim().slice(0, 60) || null,
+    message: String(body.message ?? "").trim().slice(0, 300) || null,
+    status: "new",
+  });
+
+  return NextResponse.json({ ok: true });
+}

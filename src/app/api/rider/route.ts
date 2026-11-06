@@ -1,0 +1,246 @@
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import { orders, riders, stores, zones, users } from "@/db/schema";
+import { and, asc, desc, eq, or, sql } from "drizzle-orm";
+import { getSessionUser } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+async function myRider() {
+  const user = await getSessionUser();
+  if (!user) return { error: "Not signed in" as const, user: null, rider: null };
+  if (user.role === "admin") {
+    const [r] = await db.select().from(riders).where(eq(riders.isActive, true)).orderBy(sql`id`).limit(1);
+    if (r) return { error: null, user, rider: r };
+  }
+  if (user.role !== "rider") return { error: "Riders only" as const, user, rider: null };
+  const [r] = await db.select().from(riders).where(eq(riders.userId, user.id));
+  if (!r) {
+    // fallback by phone match for demo flexibility
+    const phone = user.phone;
+    const [r2] = await db.select().from(riders).where(eq(riders.phone, phone)).limit(1);
+    if (r2) {
+      await db.update(riders).set({ userId: user.id }).where(eq(riders.id, r2.id));
+      return { error: null, user, rider: r2 };
+    }
+  }
+  if (!r) return { error: "No rider profile linked to this account" as const, user, rider: null };
+  return { error: null, user, rider: r };
+}
+
+export async function GET() {
+  const auth = await myRider();
+  if (auth.error) return NextResponse.json({ ok: false, error: auth.error }, { status: 403 });
+  const rider = auth.rider!;
+
+  const [zone] = await db.select().from(zones).where(eq(zones.id, rider.zoneId));
+  const myOrders = await db
+    .select()
+    .from(orders)
+    .where(or(eq(orders.riderId, rider.id)))
+    .orderBy(desc(orders.updatedAt), desc(orders.createdAt))
+    .limit(60);
+
+  const jobs = myOrders.map((o) => {
+    const items = Array.isArray(o.items) ? o.items : [];
+    const count = items.reduce((s: number, it: any) => s + Number(it.qty || 0), 0);
+    return {
+      id: o.id,
+      orderNo: o.orderNo,
+      storeId: o.storeId,
+      flowType: o.flowType,
+      status: o.status,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      address: o.address ?? "",
+      notes: o.notes ?? "",
+      items,
+      itemCount: count,
+      subtotal: o.subtotal,
+      deliveryFee: o.deliveryFee,
+      total: o.total,
+      paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
+      deliveryOtp: o.deliveryOtp,
+      statusLog: o.statusLog ?? [],
+      createdAt: o.createdAt.toISOString(),
+      updatedAt: o.updatedAt ? o.updatedAt.toISOString() : o.createdAt.toISOString(),
+    };
+  });
+
+  const available = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.zoneId, rider.zoneId), eq(orders.status, "ready"), sql`${orders.riderId} is null`))
+    .orderBy(asc(orders.createdAt))
+    .limit(20);
+
+  const pool = available.map((o) => {
+    const items = Array.isArray(o.items) ? o.items : [];
+    const count = items.reduce((s: number, it: any) => s + Number(it.qty || 0), 0);
+    return {
+      id: o.id,
+      orderNo: o.orderNo,
+      storeId: o.storeId,
+      flowType: o.flowType,
+      status: o.status,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      address: o.address ?? "",
+      notes: o.notes ?? "",
+      items,
+      itemCount: count,
+      subtotal: o.subtotal,
+      deliveryFee: o.deliveryFee,
+      total: o.total,
+      paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
+      createdAt: o.createdAt.toISOString(),
+    };
+  });
+
+  const storeMap = new Map<number, { name: string; slug: string; phone: string }>();
+  const storeIds = [...new Set([...jobs.map((j) => j.storeId), ...pool.map((p) => p.storeId)])];
+  for (const sid of storeIds) {
+    const [s] = await db.select().from(stores).where(eq(stores.id, sid));
+    if (s) storeMap.set(s.id, { name: s.name, slug: s.slug, phone: s.phone ?? "" });
+  }
+
+  const stats = {
+    active: jobs.filter((j) => ["ready", "on_the_way"].includes(j.status)).length,
+    delivering: jobs.filter((j) => j.status === "on_the_way").length,
+    completedToday: jobs.filter((j) => {
+      if (j.status !== "delivered") return false;
+      const d = new Date(j.updatedAt);
+      const now = new Date();
+      return d.toDateString() === now.toDateString();
+    }).length,
+    codDue: jobs
+      .filter((j) => j.status === "delivered" && j.paymentMethod === "cod" && j.paymentStatus !== "paid")
+      .reduce((sum, j) => sum + j.total, 0),
+  };
+
+  return NextResponse.json({
+    ok: true,
+    data: {
+      rider: {
+        id: rider.id,
+        name: rider.name,
+        phone: rider.phone,
+        zoneId: rider.zoneId,
+        zoneName: zone?.name ?? "Zone",
+        isActive: rider.isActive,
+        jobsCount: rider.jobsCount,
+        latitude: rider.latitude ?? null,
+        longitude: rider.longitude ?? null,
+        locationUpdatedAt: rider.locationUpdatedAt
+          ? rider.locationUpdatedAt.toISOString()
+          : null,
+      },
+      jobs,
+      pool,
+      stores: Object.fromEntries(storeMap),
+      stats,
+    },
+  });
+}
+
+export async function POST(req: Request) {
+  const auth = await myRider();
+  if (auth.error) return NextResponse.json({ ok: false, error: auth.error }, { status: 403 });
+  const rider = auth.rider!;
+
+  let body: Record<string, unknown> = {};
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: "Bad request" }, { status: 400 });
+  }
+  const action = String(body.action ?? "");
+  const ok = () => NextResponse.json({ ok: true });
+
+  if (action === "acceptJob") {
+    const orderId = Number(body.orderId);
+    const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
+    if (!o) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+    if (o.status !== "ready") return NextResponse.json({ ok: false, error: "Order not ready to pick up" }, { status: 400 });
+    if (o.riderId && o.riderId !== rider.id) return NextResponse.json({ ok: false, error: "Already claimed by another rider" }, { status: 409 });
+    if (o.zoneId !== rider.zoneId) return NextResponse.json({ ok: false, error: "Outside your zone" }, { status: 400 });
+
+    const log: any[] = Array.isArray(o.statusLog) ? [...o.statusLog] : [];
+    log.push({ status: "on_the_way", at: new Date().toISOString(), note: `Picked up by rider ${rider.name}` });
+    await db
+      .update(orders)
+      .set({ riderId: rider.id, status: "on_the_way", statusLog: log, updatedAt: new Date() })
+      .where(eq(orders.id, o.id));
+    return ok();
+  }
+
+  if (action === "markOnWay") {
+    const orderId = Number(body.orderId);
+    const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
+    if (!o) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+    if (o.riderId !== rider.id) return NextResponse.json({ ok: false, error: "Not your delivery" }, { status: 403 });
+    if (o.status !== "ready") return NextResponse.json({ ok: false, error: "Order must be ready first" }, { status: 400 });
+    const log: any[] = Array.isArray(o.statusLog) ? [...o.statusLog] : [];
+    log.push({ status: "on_the_way", at: new Date().toISOString(), note: "Rider departed to deliver" });
+    await db.update(orders).set({ status: "on_the_way", statusLog: log, updatedAt: new Date() }).where(eq(orders.id, o.id));
+    return ok();
+  }
+
+  if (action === "deliverWithOtp") {
+    const orderId = Number(body.orderId);
+    const otp = String(body.otp ?? "").trim();
+    const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
+    if (!o) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+    if (o.riderId !== rider.id) return NextResponse.json({ ok: false, error: "Not your delivery" }, { status: 403 });
+    if (o.status !== "on_the_way") return NextResponse.json({ ok: false, error: "Mark on the way first" }, { status: 400 });
+    if (otp !== o.deliveryOtp) return NextResponse.json({ ok: false, error: "Wrong delivery code" }, { status: 400 });
+
+    const log: any[] = Array.isArray(o.statusLog) ? [...o.statusLog] : [];
+    log.push({ status: "delivered", at: new Date().toISOString(), note: `Delivered by ${rider.name}, OTP verified` });
+    const update: any = { status: "delivered", statusLog: log, updatedAt: new Date() };
+    if (o.paymentStatus !== "paid") update.paymentStatus = "paid";
+    await db.update(orders).set(update).where(eq(orders.id, o.id));
+    await db.update(riders).set({ jobsCount: sql`${riders.jobsCount} + 1` }).where(eq(riders.id, rider.id));
+    return ok();
+  }
+
+  if (action === "toggleDuty") {
+    await db.update(riders).set({ isActive: !rider.isActive }).where(eq(riders.id, rider.id));
+    return ok();
+  }
+
+  if (action === "reportIssue") {
+    const orderId = Number(body.orderId);
+    const issueType = String(body.issueType ?? "").trim();
+    const note = String(body.note ?? "").trim();
+    if (!issueType) return NextResponse.json({ ok: false, error: "Issue type required" }, { status: 400 });
+
+    const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
+    if (!o) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+    if (o.riderId !== rider.id) return NextResponse.json({ ok: false, error: "Not your delivery" }, { status: 403 });
+
+    const log: any[] = Array.isArray(o.statusLog) ? [...o.statusLog] : [];
+    log.push({
+      status: o.status,
+      at: new Date().toISOString(),
+      note: `[RIDER ISSUE] ${issueType}: ${note || "No details provided"} (reported by ${rider.name})`,
+    });
+    await db.update(orders).set({ statusLog: log, updatedAt: new Date() }).where(eq(orders.id, o.id));
+    return ok();
+  }
+
+  if (action === "shareLocation") {
+    const lat = String(body.latitude ?? "").trim();
+    const lng = String(body.longitude ?? "").trim();
+    if (!lat || !lng) return NextResponse.json({ ok: false, error: "latitude and longitude required" }, { status: 400 });
+    await db
+      .update(riders)
+      .set({ latitude: lat, longitude: lng, locationUpdatedAt: new Date() })
+      .where(eq(riders.id, rider.id));
+    return ok();
+  }
+
+  return NextResponse.json({ ok: false, error: "Unknown action" }, { status: 400 });
+}

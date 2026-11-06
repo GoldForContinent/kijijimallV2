@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="hsl(226 42% 30%)"/>
+<stop offset="1" stop-color="hsl(264 48% 13%)"/>
+</linearGradient></defs>
+<rect width="640" height="640" fill="url(#g)"/>
+<circle cx="525" cy="115" r="243" fill="hsl(226 65% 62%)" opacity="0.14"/>
+<circle cx="90" cy="550" r="192" fill="hsl(264 70% 65%)" opacity="0.12"/>
+<circle cx="352" cy="461" r="102" fill="hsl(46 60% 70%)" opacity="0.10"/>
+</svg>

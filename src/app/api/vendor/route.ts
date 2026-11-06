@@ -1,0 +1,588 @@
+import { NextResponse } from "next/server";
+import { db } from "@/db";
+import {
+  orders,
+  stores,
+  products,
+  storeCategories,
+  deals,
+  riders,
+  users,
+  zones,
+  businessTypes,
+  settings,
+  consultations,
+  vendorSettlements,
+} from "@/db/schema";
+import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { getSessionUser } from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+/* Refill trades deliver in fixed windows; these are the defaults a store
+   starts with and can edit. Persisted per store in the settings table under
+   "deliveryWindows:<storeId>" so no schema change is needed. */
+const DEFAULT_WINDOWS = ["Morning (8-10am)", "Midday (12-2pm)", "Evening (5-7pm)"];
+
+/* Fee per unit for the store's negotiated monetization plan. Must match the
+   checkout logic in src/app/api/orders/route.ts so the dashboard preview
+   (basePrice/platformFee) always agrees with what the customer is charged. */
+function vendorFeeFor(store: typeof stores.$inferSelect, price: number): number {
+  const plan = store.monetizationPlan ?? "markup";
+  if (plan === "markup") {
+    const raw = Math.round(price * ((store.markupPercent ?? 5) / 100));
+    return Math.min(store.markupCapKes ?? 50, Math.max(store.markupFloorKes ?? 5, raw));
+  }
+  if (plan === "commission" || plan === "subscription") {
+    return Math.round(price * ((store.commissionPercent ?? 3) / 100));
+  }
+  return 0; // free / lead_fee
+}
+
+async function myStore() {
+  const user = await getSessionUser();
+  if (!user) return { error: "Not signed in" as const, user: null, store: null };
+  if (user.role === "customer") return { error: "Not a vendor account" as const, user, store: null };
+  let store: typeof stores.$inferSelect | undefined;
+  if (user.storeId) {
+    [store] = await db.select().from(stores).where(eq(stores.id, user.storeId));
+  }
+  if (!store) {
+    /* the account may still own a store it has not "selected" yet */
+    [store] = await db.select().from(stores).where(eq(stores.ownerId, user.id));
+  }
+  if (!store) {
+    // admin viewing the vendor console → use the first store
+    [store] = await db.select().from(stores).orderBy(sql`id`);
+  }
+  if (!store) return { error: "No store linked to this account" as const, user, store: null };
+  return { error: null, user, store };
+}
+
+export async function GET() {
+  const auth = await myStore();
+  if (auth.error) return NextResponse.json({ ok: false, error: auth.error }, { status: 403 });
+  const store = auth.store!;
+
+  const [zone] = await db.select().from(zones).where(eq(zones.id, store.zoneId));
+  const [bt] = await db.select().from(businessTypes).where(eq(businessTypes.id, store.businessTypeId));
+  const consultRows =
+    bt?.flowType === "pharmacy"
+      ? await db
+          .select()
+          .from(consultations)
+          .where(eq(consultations.storeId, store.id))
+          .orderBy(desc(consultations.createdAt))
+          .limit(40)
+      : [];
+  const [windowsRow] = await db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, `deliveryWindows:${store.id}`));
+  let deliveryWindows: string[] = DEFAULT_WINDOWS;
+  try {
+    const parsed = JSON.parse(windowsRow?.value ?? "[]");
+    if (Array.isArray(parsed) && parsed.length) deliveryWindows = parsed.map(String);
+  } catch {
+    /* keep the defaults */
+  }
+const [categories, orderRows, productRows, dealRows, riderRows, settlementRows] = await Promise.all([
+    db
+      .select()
+      .from(storeCategories)
+      .where(eq(storeCategories.storeId, store.id))
+      .orderBy(asc(storeCategories.sortOrder), asc(storeCategories.id)),
+    db.select().from(orders).where(eq(orders.storeId, store.id)).orderBy(desc(orders.createdAt)).limit(30),
+    db.select().from(products).where(and(eq(products.storeId, store.id), eq(products.isActive, true))),
+    db
+      .select()
+      .from(deals)
+      .where(and(eq(deals.storeId, store.id), gt(deals.endsAt, new Date())))
+      .$dynamic(),
+    db.select().from(riders).where(and(eq(riders.zoneId, store.zoneId), eq(riders.isActive, true))),
+    db
+      .select()
+      .from(vendorSettlements)
+      .where(eq(vendorSettlements.storeId, store.id))
+      .orderBy(desc(vendorSettlements.createdAt))
+      .limit(50),
+  ]);
+
+  const catName = new Map(categories.map((c) => [c.id, c.name]));
+  const prodName = new Map(productRows.map((p) => [p.id, p.name]));
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const todayRows = orderRows.filter((o) => o.createdAt >= todayStart && o.status !== "cancelled" && o.status !== "rejected");
+  const unitsToday = todayRows.reduce(
+    (a, o) => a + o.items.reduce((b, i) => b + i.qty, 0),
+    0,
+  );
+
+  return NextResponse.json({
+    ok: true,
+    data: {
+      zone: zone?.name ?? "Rafiki",
+      store: {
+        id: store.id,
+        name: store.name,
+        tagline: store.tagline ?? "",
+        isOpen: store.isOpen,
+        deliveryFee: store.deliveryFee,
+        minOrder: store.minOrder,
+        prepMinutes: store.prepMinutes,
+        flowType: bt?.flowType ?? "shop",
+        group: bt?.group ?? "shop",
+        status: store.status,
+        isVerified: store.isVerified,
+        businessTypeName: bt?.name ?? "Store",
+        monetization: {
+          plan: store.monetizationPlan ?? "markup",
+          markupPercent: store.markupPercent ?? 5,
+          markupFloorKes: store.markupFloorKes ?? 5,
+          markupCapKes: store.markupCapKes ?? 50,
+          commissionPercent: store.commissionPercent ?? 3,
+          subscriptionKes: store.subscriptionKes ?? 1500,
+          subscriptionItemLimit: store.subscriptionItemLimit ?? 200,
+          bookingFeeKes: store.bookingFeeKes ?? 80,
+          planActiveFrom: store.planActiveFrom?.toISOString() ?? null,
+          planActiveUntil: store.planActiveUntil?.toISOString() ?? null,
+          planNotes: store.planNotes ?? "",
+        },
+      },
+      orders: orderRows.map((o) => ({
+        id: o.id,
+        orderNo: o.orderNo,
+        status: o.status,
+        flowType: o.flowType,
+        customerName: o.customerName,
+        customerPhone: o.customerPhone,
+        address: o.address ?? "",
+        notes: o.notes ?? "",
+        items: o.items.map((i) => ({ name: i.name, price: i.price, qty: i.qty, options: i.options })),
+        total: o.total,
+        paymentMethod: o.paymentMethod,
+        paymentStatus: o.paymentStatus,
+        deliveryOtp: o.deliveryOtp,
+        riderId: o.riderId,
+        createdAt: o.createdAt.toISOString(),
+        statusLog: o.statusLog,
+      })),
+      categories: categories.map((c) => ({ id: c.id, name: c.name })),
+      products: productRows.map((p) => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        price: p.price,
+        basePrice: p.basePrice,
+        platformFee: p.platformFee,
+        stock: p.stock,
+        categoryId: p.categoryId,
+        categoryName: p.categoryId ? (catName.get(p.categoryId) ?? "") : "",
+        image: p.image,
+        options: p.options ?? [],
+      })),
+      deals: dealRows.map((d) => ({
+        id: d.id,
+        productId: d.productId,
+        productName: prodName.get(d.productId) ?? "Item",
+        price: d.price,
+        stockLimit: d.stockLimit,
+        sold: d.sold,
+        endsAt: d.endsAt.toISOString(),
+      })),
+      riders: riderRows.map((r) => ({ id: r.id, name: r.name, phone: r.phone })),
+      settlements: settlementRows.map((s) => ({
+        id: s.id,
+        platformFee: s.platformFee,
+        status: s.status,
+        dueAt: s.dueAt?.toISOString() ?? null,
+        createdAt: s.createdAt.toISOString(),
+      })),
+      deliveryWindows,
+      consultations: consultRows.map((c) => ({
+        id: c.id,
+        ref: c.ref,
+        kind: c.kind,
+        customerName: c.customerName,
+        customerPhone: c.customerPhone,
+        symptoms: c.symptoms ?? "",
+        hasImage: !!c.prescriptionImage,
+        image: c.prescriptionImage,
+        status: c.status,
+        note: c.pharmacistNote ?? "",
+        items: c.items,
+        createdAt: c.createdAt.toISOString(),
+      })),
+      today: {
+        orders: todayRows.length,
+        revenue: todayRows.reduce((a, o) => a + o.total, 0),
+        pending: orderRows.filter((o) => o.status === "placed").length,
+        unitsSold: unitsToday,
+      },
+    },
+  });
+}
+
+export async function POST(req: Request) {
+  const auth = await myStore();
+  if (auth.error) return NextResponse.json({ ok: false, error: auth.error }, { status: 403 });
+  const store = auth.store!;
+
+  let body: Record<string, unknown> = {};
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: "Bad request" }, { status: 400 });
+  }
+  const action = String(body.action ?? "");
+
+  const ok = () => NextResponse.json({ ok: true });
+
+  /* ---------- order lifecycle ---------- */
+  type StatusVal = (typeof orders.$inferSelect)["status"];
+  const orderActions = async (
+    to: StatusVal,
+    extra?: (o: typeof orders.$inferSelect, log: { status: string; at: string; note?: string }[]) => Partial<typeof orders.$inferSelect>
+  ) => {
+    const orderId = Number(body.orderId);
+    const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
+    if (!o || o.storeId !== store.id) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+    const log = [...o.statusLog, { status: to, at: new Date().toISOString() }];
+    await db
+      .update(orders)
+      .set({ status: to, updatedAt: new Date(), statusLog: log, ...(extra ? extra(o, log) : {}) })
+      .where(eq(orders.id, orderId));
+    if (to === "delivered" && o.riderId) {
+      await db.update(riders).set({ jobsCount: sql`${riders.jobsCount} + 1` }).where(eq(riders.id, o.riderId));
+    }
+    return ok();
+  };
+
+  switch (action) {
+    case "accept": {
+      const isMenu =
+        (await db.select().from(businessTypes).where(eq(businessTypes.id, store.businessTypeId)))[0]?.flowType ===
+        "menu";
+      return orderActions(isMenu ? "preparing" : "accepted");
+    }
+    case "preparing":
+      return orderActions("preparing");
+    case "ready": {
+      const riderId = body.riderId !== undefined && body.riderId !== null ? Number(body.riderId) : null;
+      if (body.riderId !== undefined && body.riderId !== null && (!riderId || Number.isNaN(riderId))) {
+        return NextResponse.json({ ok: false, error: "Pick a rider first" }, { status: 400 });
+      }
+      if (riderId) {
+        const [rider] = await db.select().from(riders).where(eq(riders.id, riderId));
+        if (!rider) return NextResponse.json({ ok: false, error: "Rider not found" }, { status: 404 });
+      }
+      return orderActions("ready", () => (riderId ? { riderId } : {}));
+    }
+    case "pickup":
+      return orderActions("on_the_way");
+    case "deliver": {
+      await orderActions("delivered", () => ({ paymentStatus: "paid" as const }));
+      const [delivered] = await db.select().from(orders).where(eq(orders.id, Number(body.orderId)));
+      if (delivered && delivered.platformFee && delivered.platformFee > 0 && delivered.paymentStatus === "paid") {
+        await db.insert(vendorSettlements).values({
+          orderId: delivered.id,
+          storeId: delivered.storeId,
+          platformFee: delivered.platformFee,
+          status: "pending",
+          dueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        });
+      }
+      return ok();
+    }
+    case "reject":
+      return orderActions("rejected");
+    case "toggleOpen":
+      await db.update(stores).set({ isOpen: !store.isOpen }).where(eq(stores.id, store.id));
+      return ok();
+    case "storeUpdate":
+      await db
+        .update(stores)
+        .set({
+          tagline: typeof body.tagline === "string" ? body.tagline : store.tagline,
+          deliveryFee: Math.max(0, Number(body.deliveryFee) || 0),
+          minOrder: Math.max(0, Number(body.minOrder) || 0),
+          prepMinutes: Math.max(5, Number(body.prepMinutes) || 15),
+        })
+        .where(eq(stores.id, store.id));
+      return ok();
+    case "productAdd": {
+      const name = String(body.name ?? "").trim();
+      const price = Number(body.price);
+      if (name.length < 2 || !Number.isFinite(price) || price <= 0)
+        return NextResponse.json({ ok: false, error: "Give the product a name and a price." }, { status: 400 });
+      const platformFee = vendorFeeFor(store, price);
+      const basePrice = Math.round(price - platformFee);
+      const [p] = await db
+        .insert(products)
+        .values({
+          storeId: store.id,
+          categoryId: body.categoryId ? Number(body.categoryId) : null,
+          name,
+          description: typeof body.description === "string" && body.description.trim() ? body.description.trim() : null,
+          price: Math.round(price),
+          basePrice,
+          platformFee,
+          stock: Math.max(1, Number(body.stock) || 10),
+          options: Array.isArray(body.options) ? body.options : null,
+          image: null,
+        })
+        .returning();
+      void p;
+      return ok();
+    }
+    case "productStock": {
+      const pid = Number(body.productId);
+      const [prod] = await db.select().from(products).where(eq(products.id, pid));
+      if (!prod || prod.storeId !== store.id) return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
+      const level = body.level !== undefined ? Math.max(0, Number(body.level) || 0) : null;
+      await db
+        .update(products)
+        .set({ stock: level !== null ? level : body.out ? 0 : 50 })
+        .where(eq(products.id, pid));
+      return ok();
+    }
+    case "productPrice": {
+      const pid = Number(body.productId);
+      const price = Number(body.price);
+      const [prod] = await db.select().from(products).where(eq(products.id, pid));
+      if (!prod || prod.storeId !== store.id) return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
+      if (!Number.isFinite(price) || price <= 0) return NextResponse.json({ ok: false, error: "Invalid price" }, { status: 400 });
+      const platformFee = vendorFeeFor(store, price);
+      const basePrice = Math.round(price - platformFee);
+      await db
+        .update(products)
+        .set({ price: Math.round(price), basePrice, platformFee })
+        .where(eq(products.id, pid));
+      return ok();
+    }
+    /* ---------- bulk price edit (shop dashboard) ---------- */
+    case "productPriceBulk": {
+      const edits = Array.isArray(body.edits) ? (body.edits as { productId: number; price: number }[]) : [];
+      if (edits.length === 0) return NextResponse.json({ ok: false, error: "Nothing to update" }, { status: 400 });
+      for (const e of edits) {
+        const p = Number(e.price);
+        if (!Number.isFinite(p) || p <= 0) continue;
+        const platformFee = vendorFeeFor(store, p);
+        const basePrice = Math.round(p - platformFee);
+        await db
+          .update(products)
+          .set({ price: Math.round(p), basePrice, platformFee })
+          .where(and(eq(products.id, Number(e.productId)), eq(products.storeId, store.id)));
+      }
+      return ok();
+    }
+    /* ---------- product details / edit (shop + menu) ---------- */
+    case "productUpdate": {
+      const pid = Number(body.productId);
+      const [prod] = await db.select().from(products).where(eq(products.id, pid));
+      if (!prod || prod.storeId !== store.id)
+        return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
+      const patch: Partial<typeof products.$inferInsert> = {};
+      if (typeof body.name === "string" && body.name.trim().length >= 2) patch.name = body.name.trim();
+      if (body.description !== undefined)
+        patch.description = typeof body.description === "string" ? body.description : null;
+      if (body.price !== undefined) {
+        const p = Number(body.price);
+        if (Number.isFinite(p) && p > 0) {
+          patch.price = Math.round(p);
+          patch.platformFee = vendorFeeFor(store, p);
+          patch.basePrice = Math.round(p - patch.platformFee);
+        }
+      }
+      if (body.stock !== undefined) patch.stock = Math.max(0, Number(body.stock) || 0);
+      if (body.categoryId !== undefined) patch.categoryId = body.categoryId ? Number(body.categoryId) : null;
+      if (body.isActive !== undefined) patch.isActive = !!body.isActive;
+      if (body.options !== undefined)
+        patch.options = Array.isArray(body.options)
+          ? (body.options as NonNullable<typeof products.$inferInsert["options"]>)
+          : null;
+      if (Object.keys(patch).length === 0) return ok();
+      await db.update(products).set(patch).where(eq(products.id, pid));
+      return ok();
+    }
+    case "productDelete": {
+      const pid = Number(body.productId);
+      const [prod] = await db.select().from(products).where(eq(products.id, pid));
+      if (!prod || prod.storeId !== store.id)
+        return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
+      /* soft delete — keeps past order history intact */
+      await db.update(products).set({ isActive: false }).where(eq(products.id, pid));
+      return ok();
+    }
+    /* ---------- categories (shop sections and menu courses) ---------- */
+    case "categoryAdd": {
+      const name = String(body.name ?? "").trim();
+      if (name.length < 2) return NextResponse.json({ ok: false, error: "Give the section a name." }, { status: 400 });
+      const existing = await db.select().from(storeCategories).where(eq(storeCategories.storeId, store.id));
+      await db.insert(storeCategories).values({
+        storeId: store.id,
+        name,
+        sortOrder: existing.length + 1,
+      });
+      return ok();
+    }
+    case "categoryRename": {
+      const cid = Number(body.categoryId);
+      const name = String(body.name ?? "").trim();
+      if (name.length < 2) return NextResponse.json({ ok: false, error: "Name too short" }, { status: 400 });
+      const [cat] = await db.select().from(storeCategories).where(eq(storeCategories.id, cid));
+      if (!cat || cat.storeId !== store.id)
+        return NextResponse.json({ ok: false, error: "Section not found" }, { status: 404 });
+      await db.update(storeCategories).set({ name }).where(eq(storeCategories.id, cid));
+      return ok();
+    }
+    case "categoryDelete": {
+      const cid = Number(body.categoryId);
+      const [cat] = await db.select().from(storeCategories).where(eq(storeCategories.id, cid));
+      if (!cat || cat.storeId !== store.id)
+        return NextResponse.json({ ok: false, error: "Section not found" }, { status: 404 });
+      await db.update(products).set({ categoryId: null }).where(eq(products.categoryId, cid));
+      await db.delete(storeCategories).where(eq(storeCategories.id, cid));
+      return ok();
+    }
+    case "categoryMove": {
+      const cid = Number(body.categoryId);
+      const dir = body.direction === "up" ? -1 : 1;
+      const [cat] = await db.select().from(storeCategories).where(eq(storeCategories.id, cid));
+      if (!cat || cat.storeId !== store.id)
+        return NextResponse.json({ ok: false, error: "Section not found" }, { status: 404 });
+      const siblings = await db
+        .select()
+        .from(storeCategories)
+        .where(eq(storeCategories.storeId, store.id))
+        .orderBy(asc(storeCategories.sortOrder), asc(storeCategories.id));
+      const idx = siblings.findIndex((c) => c.id === cid);
+      const swapWith = siblings[idx + dir];
+      if (!swapWith) return ok();
+      await db.update(storeCategories).set({ sortOrder: swapWith.sortOrder }).where(eq(storeCategories.id, cat.id));
+      await db.update(storeCategories).set({ sortOrder: cat.sortOrder }).where(eq(storeCategories.id, swapWith.id));
+      return ok();
+    }
+    /* ---------- busy mode (menu dashboard) ---------- */
+    case "busyMode": {
+      const minutes = Math.max(5, Math.min(180, Number(body.minutes) || 30));
+      await db.update(stores).set({ isOpen: false, prepMinutes: minutes }).where(eq(stores.id, store.id));
+      return ok();
+    }
+    /* ---------- delivery windows (reorder dashboard) ---------- */
+    case "deliveryWindowsSave": {
+      const raw = Array.isArray(body.windows) ? (body.windows as unknown[]) : [];
+      const windows = raw.map((w) => String(w).trim()).filter((w) => w.length >= 3);
+      if (windows.length === 0)
+        return NextResponse.json({ ok: false, error: "Keep at least one delivery window." }, { status: 400 });
+      const key = `deliveryWindows:${store.id}`;
+      const [existing] = await db.select().from(settings).where(eq(settings.key, key));
+      if (existing) {
+        await db.update(settings).set({ value: JSON.stringify(windows) }).where(eq(settings.id, existing.id));
+      } else {
+        await db.insert(settings).values({ key, value: JSON.stringify(windows) });
+      }
+      return ok();
+    }
+    /* ---------- pharmacy: review a consultation, then dispense ---------- */
+    case "consultReply": {
+      const cid = Number(body.consultationId);
+      const [c] = await db.select().from(consultations).where(eq(consultations.id, cid));
+      if (!c || c.storeId !== store.id)
+        return NextResponse.json({ ok: false, error: "Request not found" }, { status: 404 });
+      const status = body.status === "rejected" ? "rejected" : "approved";
+      const note = String(body.note ?? "").trim();
+      if (note.length < 3)
+        return NextResponse.json({ ok: false, error: "Write a short note for the customer." }, { status: 400 });
+
+      /* what the pharmacist decided to dispense */
+      const chosen = Array.isArray(body.items) ? (body.items as { productId: number; qty: number }[]) : [];
+      const items: NonNullable<typeof consultations.$inferInsert["items"]> = [];
+      for (const pick of chosen) {
+        const [p] = await db.select().from(products).where(eq(products.id, Number(pick.productId)));
+        if (!p || p.storeId !== store.id) continue;
+        const qty = Math.max(1, Number(pick.qty) || 1);
+        items.push({
+          productId: p.id,
+          name: p.name,
+          image: p.image ?? undefined,
+          price: p.price,
+          qty,
+          storeId: store.id,
+          storeSlug: store.slug,
+          storeName: store.name,
+        });
+      }
+      if (status === "approved" && items.length === 0)
+        return NextResponse.json(
+          { ok: false, error: "Pick at least one item to dispense, or reject the request." },
+          { status: 400 }
+        );
+
+      await db
+        .update(consultations)
+        .set({ status, pharmacistNote: note, items })
+        .where(eq(consultations.id, cid));
+      return ok();
+    }
+    case "consultDispense": {
+      const cid = Number(body.consultationId);
+      const [c] = await db.select().from(consultations).where(eq(consultations.id, cid));
+      if (!c || c.storeId !== store.id)
+        return NextResponse.json({ ok: false, error: "Request not found" }, { status: 404 });
+      if (c.status !== "approved" || c.items.length === 0)
+        return NextResponse.json({ ok: false, error: "Review this request before dispensing." }, { status: 400 });
+
+      const subtotal = c.items.reduce((a, i) => a + i.price * i.qty, 0);
+      const total = subtotal + store.deliveryFee;
+      const orderNo = `PH${Date.now().toString().slice(-8)}`;
+      const [created] = await db
+        .insert(orders)
+        .values({
+          orderNo,
+          zoneId: store.zoneId,
+          storeId: store.id,
+          flowType: "pharmacy",
+          customerName: c.customerName,
+          customerPhone: c.customerPhone,
+          address: "Prescription collection",
+          notes: `Pharmacist note: ${c.pharmacistNote ?? ""}`,
+          items: c.items,
+          subtotal,
+          deliveryFee: store.deliveryFee,
+          total,
+          paymentMethod: "cod",
+          paymentStatus: "pending",
+          status: "accepted",
+          deliveryOtp: String(Math.floor(1000 + Math.random() * 9000)),
+          statusLog: [{ status: "accepted", at: new Date().toISOString(), note: "Dispensed after pharmacist review" }],
+        })
+        .returning();
+      await db
+        .update(consultations)
+        .set({ status: "dispensed", orderId: created.id })
+        .where(eq(consultations.id, cid));
+      return ok();
+    }
+    case "dealAdd": {
+      const pid = Number(body.productId);
+      const price = Number(body.price);
+      const [prod] = await db.select().from(products).where(eq(products.id, pid));
+      if (!prod || prod.storeId !== store.id) return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
+      if (!Number.isFinite(price) || price <= 0 || price >= prod.price)
+        return NextResponse.json({ ok: false, error: "Deal price must be below the normal price." }, { status: 400 });
+      await db.insert(deals).values({
+        productId: pid,
+        storeId: store.id,
+        price: Math.round(price),
+        stockLimit: Math.max(1, Number(body.stockLimit) || 10),
+        sold: 0,
+        endsAt: new Date(Date.now() + (Number(body.hours) || 24) * 3600_000),
+        isApproved: true,
+      });
+      return ok();
+    }
+    default:
+      return NextResponse.json({ ok: false, error: "Unknown action" }, { status: 400 });
+  }
+}
