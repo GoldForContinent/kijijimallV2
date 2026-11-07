@@ -14,6 +14,7 @@ import { WishlistToast } from "@/components/wishlist/WishlistToast";
 import { Header, BottomNav } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { themeScript } from "@/components/ThemeToggle";
+import { OfflineBanner } from "@/components/OfflineBanner";
 
 const sora = Sora({ subsets: ["latin"], variable: "--font-sora", weight: ["400", "500", "600", "700", "800"] });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", weight: ["400", "500", "600", "700"] });
@@ -77,6 +78,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             {!isStaff && <BottomNav user={user ? { id: user.id, name: user.name, role: user.role } : null} />}
             {!isStaff && <CartDrawer />}
             {!isStaff && <WishlistToast />}
+            <OfflineBanner />
           </WishlistProvider>
         </CartProvider>
       </body>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Phone,
@@ -30,6 +30,7 @@ import {
   Notice,
   OverlayBadge,
   PageHead,
+  Skeleton,
   Toast,
   inputCls,
 } from "../ui";
@@ -85,14 +86,76 @@ const AMENITIES = ["Borehole water", "Parking", "Plot", "Wi-Fi ready", "Prepaid 
 
 /* ---------------- marketplace ---------------- */
 
-export function MarketplaceClient({ initial, zoneName, title, sub }: { initial: Listing[]; zoneName: string; title?: string; sub?: string }) {
+export function MarketplaceClient({
+  initial,
+  zoneName,
+  zoneId,
+  hasMore: initialHasMore,
+  pageSize,
+  title,
+  sub,
+}: {
+  initial: Listing[];
+  zoneName: string;
+  zoneId?: number;
+  hasMore?: boolean;
+  pageSize?: number;
+  title?: string;
+  sub?: string;
+}) {
   const [listings, setListings] = useState<Listing[]>(initial);
   const [showForm, setShowForm] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(Boolean(initialHasMore));
+  const [loadingMore, setLoadingMore] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
   const flash = (m: string) => {
     setToast(m);
     setTimeout(() => setToast(null), 2600);
   };
+
+  const loadMore = useCallback(async () => {
+    if (!hasMore || loadingMore) return;
+    setLoadingMore(true);
+    const nextPage = page + 1;
+    try {
+      const qs = new URLSearchParams({
+        page: String(nextPage),
+        limit: String(pageSize ?? 12),
+      });
+      if (zoneId) qs.set("zoneId", String(zoneId));
+      const res = await fetch(`/api/listings?${qs.toString()}`);
+      const json = await res.json();
+      if (!json.ok || !Array.isArray(json.data)) return;
+      setListings((prev) => {
+        const ids = new Set(prev.map((l) => l.id));
+        const fresh = (json.data as Listing[]).filter((l) => !ids.has(l.id));
+        return [...prev, ...fresh];
+      });
+      setPage(nextPage);
+      setHasMore(Boolean(json.hasMore));
+    } catch {
+      /* keep hasMore so user can retry via button */
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, loadingMore, page, pageSize, zoneId]);
+
+  useEffect(() => {
+    if (!hasMore) return;
+    const el = sentinelRef.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) loadMore();
+      },
+      { rootMargin: "400px" }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [hasMore, loadMore]);
 
   return (
     <div className="mx-auto max-w-6xl px-4">
@@ -219,6 +282,31 @@ export function MarketplaceClient({ initial, zoneName, title, sub }: { initial: 
           );
         })}
       </div>
+
+      <div ref={sentinelRef} aria-hidden />
+
+      {loadingMore && (
+        <div className="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading more items">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="rounded-(--radius-md) border border-edge bg-surface p-3">
+              <Skeleton className="h-44 rounded-(--radius-sm)" />
+              <Skeleton className="mt-3 h-4 w-3/4" />
+              <Skeleton className="mt-2 h-4 w-1/2" />
+              <Skeleton className="mt-3 h-10 w-full rounded-full" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {hasMore && !loadingMore ? (
+        <div className="pb-6 text-center">
+          <Button variant="outline" onClick={loadMore}>
+            Load more
+          </Button>
+        </div>
+      ) : !hasMore && listings.length > 0 ? (
+        <p className="pb-6 text-center text-xs text-quiet">You&apos;re all caught up — {listings.length} posts in {zoneName}.</p>
+      ) : null}
 
       <p className="mb-6 text-xs text-quiet">
         Posts stay on the board for 30 days, then roll off. Mark items as sold directly with the seller — it&apos;s

@@ -7,14 +7,18 @@ export const dynamic = "force-dynamic";
 
 export default async function MarketplacePage() {
   const zone = (await db.select().from(zones).where(eq(zones.isActive, true)).limit(1))[0];
+  const PAGE_SIZE = 12;
   const rows = await db
     .select()
     .from(listings)
     .where(and(eq(listings.isActive, true), eq(listings.zoneId, zone?.id ?? 1), eq(listings.kind, "item")))
     .orderBy(desc(listings.createdAt))
+    .limit(PAGE_SIZE + 1)
     .$dynamic();
 
-  const listingData = rows.map((r) => ({
+  const hasMore = rows.length > PAGE_SIZE;
+  const visible = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
+  const listingData = visible.map((r) => ({
     id: r.id,
     title: r.title,
     description: r.description,
@@ -30,5 +34,13 @@ export default async function MarketplacePage() {
     createdAt: r.createdAt.toISOString(),
   }));
 
-  return <MarketplaceClient initial={listingData} zoneName={zone?.name ?? "Rafiki"} />;
+  return (
+    <MarketplaceClient
+      initial={listingData}
+      zoneName={zone?.name ?? "Rafiki"}
+      zoneId={zone?.id ?? 1}
+      hasMore={hasMore}
+      pageSize={PAGE_SIZE}
+    />
+  );
 }

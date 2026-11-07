@@ -1,10 +1,53 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { listings, zones } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+
+/* Paginated marketplace feed for infinite scroll. */
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const page = Math.max(1, Number(searchParams.get("page") ?? 1));
+  const limit = Math.min(24, Math.max(1, Number(searchParams.get("limit") ?? 12)));
+  const offset = (page - 1) * limit;
+
+  const [zone] = await db.select().from(zones).where(eq(zones.isActive, true)).limit(1);
+  const zoneId = Number(searchParams.get("zoneId") ?? zone?.id ?? 1);
+
+  const rows = await db
+    .select()
+    .from(listings)
+    .where(and(eq(listings.isActive, true), eq(listings.zoneId, zoneId), eq(listings.kind, "item")))
+    .orderBy(desc(listings.createdAt))
+    .limit(limit + 1)
+    .offset(offset);
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+
+  return NextResponse.json({
+    ok: true,
+    data: pageRows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      description: r.description,
+      price: r.price,
+      category: r.category,
+      condition: r.condition,
+      image: r.image,
+      sellerName: r.sellerName,
+      sellerPhone: r.sellerPhone,
+      isNegotiable: r.isNegotiable,
+      kind: r.kind,
+      rateNote: r.rateNote,
+      createdAt: r.createdAt.toISOString(),
+    })),
+    hasMore,
+    page,
+  });
+}
 
 export async function POST(req: Request) {
   let body: Record<string, unknown> = {};
