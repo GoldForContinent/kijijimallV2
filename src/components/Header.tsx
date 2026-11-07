@@ -168,9 +168,9 @@ export function Header({ nav, zones, user }: HeaderProps) {
         </div>
       )}
     <header className="sticky top-0 z-50 border-b border-edge bg-surface2/80 backdrop-blur-xl">
-      <div className="mx-auto max-w-6xl px-4">
+      <div className="mx-auto max-w-6xl px-3 sm:px-4">
         {/* top row */}
-        <div className="flex h-16 items-center gap-2.5">
+        <div className="flex h-14 items-center gap-1.5 md:h-16 md:gap-2.5">
           <Link href={isStaff ? (isRider ? "/rider" : "/admin") : "/"} aria-label="KijijiMall home" className="tap shrink-0">
             <Logo />
           </Link>
@@ -187,7 +187,7 @@ export function Header({ nav, zones, user }: HeaderProps) {
             <button
               onClick={() => setZoneOpen(!zoneOpen)}
               className={cn(
-                "tap flex h-11 items-center gap-1.5 rounded-full border border-edge bg-surface px-3.5 text-sm font-semibold transition",
+                "tap flex h-9 items-center gap-1 rounded-full border border-edge bg-surface px-2.5 text-xs font-semibold transition md:h-11 md:gap-1.5 md:px-3.5 md:text-sm",
                 "hover:border-(--km-primary)/40",
                 zoneOpen && "border-(--km-primary)/50"
               )}
@@ -195,7 +195,7 @@ export function Header({ nav, zones, user }: HeaderProps) {
             >
               <MapPin className="h-4 w-4" style={{ color: "var(--km-primary)" }} />
               <span className="hidden max-w-24 truncate sm:inline">{zone.name}</span>
-              <ChevronDown className={cn("h-3.5 w-3.5 text-quiet transition", zoneOpen && "rotate-180")} />
+              <ChevronDown className="hidden h-3.5 w-3.5 text-quiet transition sm:block data-[open=true]:rotate-180" />
             </button>
             {zoneOpen && (
               <div className="anim-pop absolute left-0 top-13 z-50 w-60 overflow-hidden rounded-(--radius-lg) border border-edge bg-surface p-2 shadow-xl">
@@ -244,7 +244,7 @@ export function Header({ nav, zones, user }: HeaderProps) {
             </form>
           )}
 
-          <div className={cn("flex items-center gap-2", isStaff ? "ml-auto" : "ml-auto md:ml-0")}>
+          <div className={cn("flex items-center gap-1.5", isStaff ? "ml-auto" : "ml-auto md:ml-0")}>
             <ThemeToggle />
 
             {!isStaff && (
@@ -253,7 +253,7 @@ export function Header({ nav, zones, user }: HeaderProps) {
                 <Link
                   href="/wishlist"
                   aria-label={`Wishlist, ${mounted ? wishCount : 0} saved`}
-                  className="tap relative flex h-11 w-11 items-center justify-center rounded-full border border-edge bg-surface text-body/70 transition hover:border-(--km-accent)/50 hover:text-(--km-accent)"
+                  className="tap relative flex h-9 w-9 items-center justify-center rounded-full border border-edge bg-surface text-body/70 transition hover:border-(--km-accent)/50 hover:text-(--km-accent) md:h-11 md:w-11"
                 >
                   <Heart className="h-[18px] w-[18px]" />
                   {mounted && wishCount > 0 && (
@@ -270,7 +270,7 @@ export function Header({ nav, zones, user }: HeaderProps) {
                 {/* cart */}
                 <button
                   onClick={() => setOpen(true)}
-                  className="tap relative flex h-11 w-11 items-center justify-center rounded-full text-white shadow-md transition hover:brightness-110"
+                  className="tap relative flex h-9 w-9 items-center justify-center rounded-full text-white shadow-md transition hover:brightness-110 md:h-11 md:w-11"
                   style={{ background: "var(--km-primary)" }}
                   aria-label={`Open cart, ${mounted ? count : 0} items`}
                 >
@@ -522,14 +522,14 @@ export function BottomNav({ user }: { user: { id: number; name: string; role: st
   ];
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-edge bg-surface2/90 backdrop-blur-xl md:hidden">
-      <div className="mx-auto flex max-w-md items-stretch justify-around px-2 pb-[env(safe-area-inset-bottom)]">
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-edge bg-surface2/95 backdrop-blur-xl md:hidden">
+      <div className="mx-auto flex max-w-md items-stretch justify-around px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.375rem)]">
         {items.map((it) =>
           "cart" in it && it.cart ? (
             <button
               key={it.label}
               onClick={() => setOpen(true)}
-              className="tap relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-semibold text-body/60"
+              className="tap relative flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-semibold text-body/60"
               aria-label={`Open cart, ${mounted ? count : 0} items`}
             >
               <span className="relative">
@@ -550,7 +550,7 @@ export function BottomNav({ user }: { user: { id: number; name: string; role: st
               key={it.label}
               onClick={() => router.push(it.href!)}
               className={cn(
-                "tap flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-semibold transition",
+                "tap flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-semibold transition",
                 it.active ? "text-body" : "text-body/55"
               )}
             >
