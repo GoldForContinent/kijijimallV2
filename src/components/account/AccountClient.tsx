@@ -35,6 +35,8 @@ import {
 import { Badge, Button, Card, Field, Notice, inputCls } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { formatDob, isAdultDob, isValidEmail, maxDobForAdult, SEX_OPTIONS } from "@/lib/identity";
+import { useCart } from "@/components/cart/CartContext";
+import { useWishlist } from "@/components/wishlist/WishlistContext";
 
 type Tab =
   | "profile"
@@ -217,49 +219,10 @@ export function AccountClient({ user }: { user: ProfileUser }) {
       {/* content */}
       <div>
         {tab === "profile" && <ProfilePanel user={user} />}
-        {tab === "addresses" && (
-          <Card className="p-6">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-extrabold">Saved addresses</h2>
-              <Button size="sm">Add new</Button>
-            </div>
-            <div className="mt-4 space-y-3">
-              {["Home — Block A, Rafiki", "Work — Rafiki Centre"].map((a, i) => (
-                <div key={i} className="flex items-center justify-between rounded-(--radius-md) border border-edge p-4">
-                  <div className="flex items-center gap-3">
-                    <MapPin className="h-5 w-5" style={{ color: "var(--km-primary)" }} />
-                    <span className="text-sm font-semibold">{a}</span>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-faint" />
-                </div>
-              ))}
-            </div>
-          </Card>
-        )}
-        {tab === "orders" && (
-          <Card className="p-6">
-            <h2 className="font-display text-lg font-extrabold">Order history</h2>
-            <p className="mt-2 text-sm text-quiet">Your past orders appear here with reorder in one tap.</p>
-            <Link href="/orders" className="mt-4 inline-flex items-center gap-2 text-sm font-bold" style={{ color: "var(--km-primary)" }}>
-              View all orders <ChevronRight className="h-4 w-4" />
-            </Link>
-          </Card>
-        )}
-        {tab === "favourites" && (
-          <Card className="p-6">
-            <h2 className="font-display text-lg font-extrabold">Favourites</h2>
-            <p className="mt-2 text-sm text-quiet">Saved products, stores and houses.</p>
-            <Link href="/wishlist" className="mt-4 inline-flex items-center gap-2 text-sm font-bold" style={{ color: "var(--km-primary)" }}>
-              Open wishlist <ChevronRight className="h-4 w-4" />
-            </Link>
-          </Card>
-        )}
-        {tab === "notifications" && (
-          <Card className="p-6">
-            <h2 className="font-display text-lg font-extrabold">Notifications</h2>
-            <p className="mt-2 text-sm text-quiet">Order updates, deals and community alerts.</p>
-          </Card>
-        )}
+        {tab === "addresses" && <AddressesPanel />}
+        {tab === "orders" && <OrdersPanel phone={user.phone} />}
+        {tab === "favourites" && <FavouritesPanel />}
+        {tab === "notifications" && <NotificationsPanel />}
         {tab === "reviews" && (
           <Card className="p-6">
             <h2 className="font-display text-lg font-extrabold">My reviews</h2>
@@ -271,23 +234,695 @@ export function AccountClient({ user }: { user: ProfileUser }) {
         )}
         {tab === "posts" && <MyPosts userId={user.id} phone={user.phone} name={user.name} />}
         {tab === "security" && <SecurityPanel user={user} />}
-        {tab === "settings" && (
-          <Card className="p-6">
-            <h2 className="font-display text-lg font-extrabold">Settings</h2>
-            <div className="mt-4 space-y-3 text-sm">
-              <div className="flex items-center justify-between rounded-(--radius-md) border border-edge p-3">
-                <span className="font-semibold">Dark mode</span>
-                <span className="text-quiet">Auto</span>
-              </div>
-              <div className="flex items-center justify-between rounded-(--radius-md) border border-edge p-3">
-                <span className="font-semibold">Language</span>
-                <span className="text-quiet">English / Swahili</span>
-              </div>
-            </div>
-          </Card>
-        )}
+        {tab === "settings" && <SettingsPanel />}
       </div>
     </div>
+  );
+}
+
+/* ---------------- Orders (inline history) ---------------- */
+
+interface AccountOrder {
+  id: number;
+  orderNo: string;
+  total: number;
+  status: string;
+  storeName: string;
+  createdAt: string;
+}
+
+const ORDER_STATUS: Record<string, { label: string; tone: string }> = {
+  placed: { label: "Placed", tone: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300" },
+  accepted: { label: "Accepted", tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" },
+  preparing: { label: "Preparing", tone: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
+  ready: { label: "Ready", tone: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
+  on_the_way: { label: "On the way", tone: "bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300" },
+  delivered: { label: "Delivered", tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" },
+  cancelled: { label: "Cancelled", tone: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" },
+  rejected: { label: "Rejected", tone: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300" },
+};
+
+function OrdersPanel({ phone }: { phone: string }) {
+  const [items, setItems] = useState<AccountOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/orders", { cache: "no-store" });
+        const json = await res.json();
+        if (!cancelled) {
+          if (json.ok) setItems(json.data.slice(0, 5));
+          else setError(json.error ?? "Could not load your orders.");
+        }
+      } catch {
+        if (!cancelled) setError("Network problem — check your connection.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <Card className="p-6">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-extrabold">Recent orders <span className="text-sm text-faint">({phone})</span></h2>
+        <Link href="/orders" className="inline-flex items-center gap-1 text-xs font-extrabold" style={{ color: "var(--km-primary)" }}>
+          View all <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {error && (
+        <div className="mt-4">
+          <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center py-10">
+          <Loader2 className="anim-spin h-5 w-5 text-quiet" />
+        </div>
+      ) : items.length === 0 ? (
+        <div className="mt-6 rounded-(--radius-md) border border-dashed border-edge bg-mist/40 p-6 text-center">
+          <Package className="mx-auto h-8 w-8 text-faint" />
+          <p className="mt-2 text-sm font-bold">No orders yet</p>
+          <p className="mt-1 text-xs text-quiet">Your orders will appear here as soon as you place one.</p>
+          <Link href="/#stores" className="mt-4 inline-flex items-center gap-1.5 text-xs font-extrabold" style={{ color: "var(--km-primary)" }}>
+            Browse stores <ChevronRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      ) : (
+        <ul className="mt-4 space-y-2.5">
+          {items.map((o) => {
+            const meta = ORDER_STATUS[o.status] ?? { label: o.status, tone: "bg-mist text-quiet" };
+            return (
+              <li key={o.id}>
+                <Link href={`/order/${o.id}`} className="tap card-hover flex items-center justify-between gap-3 rounded-(--radius-md) border border-edge bg-surface p-4">
+                  <div className="min-w-0">
+                    <p className="price text-sm font-extrabold">{o.orderNo}</p>
+                    <p className="mt-0.5 truncate text-xs text-quiet">{o.storeName} · {new Date(o.createdAt).toLocaleDateString()}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="price text-sm font-extrabold">KSh {o.total}</span>
+                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${meta.tone}`}>{meta.label}</span>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/* ---------------- Favourites (inline wishlist) ---------------- */
+
+function FavouritesPanel() {
+  const { items, count, remove } = useWishlist();
+  const { add, setOpen } = useCart();
+  const preview = items.slice(0, 4);
+
+  return (
+    <Card className="p-6">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-extrabold">Favourites <span className="text-sm text-faint">({count} saved)</span></h2>
+        <Link href="/wishlist" className="inline-flex items-center gap-1 text-xs font-extrabold" style={{ color: "var(--km-primary)" }}>
+          Open wishlist <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {items.length === 0 ? (
+        <div className="mt-6 rounded-(--radius-md) border border-dashed border-edge bg-mist/40 p-6 text-center">
+          <Heart className="mx-auto h-8 w-8 text-faint" />
+          <p className="mt-2 text-sm font-bold">Nothing saved yet</p>
+          <p className="mt-1 text-xs text-quiet">Tap the heart on any product, deal, listing or house and it will land here.</p>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-2.5">
+          {preview.map((it) => {
+            const isBuyable = it.kind === "product" || it.kind === "deal";
+            return (
+              <div key={it.key} className="flex items-center gap-3 rounded-(--radius-md) border border-edge p-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-(--radius-sm) bg-mist">
+                  {it.image ? (
+                    <img src={it.image} alt={it.title} className="h-full w-full object-cover" />
+                  ) : (
+                    <Heart className="h-5 w-5 text-faint" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-extrabold">{it.title}</p>
+                  {it.subtitle && <p className="mt-0.5 truncate text-[11px] text-quiet">{it.subtitle}</p>}
+                  <p className="price mt-0.5 text-sm font-extrabold">KSh {it.price}{it.kind === "house" ? "/mo" : ""}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {isBuyable && (
+                    <button
+                      onClick={() => {
+                        add({
+                          productId: it.productId ?? it.id,
+                          dealId: it.dealId,
+                          name: it.title,
+                          image: it.image,
+                          price: it.price,
+                          storeId: it.storeId ?? 0,
+                          storeSlug: it.storeSlug ?? "",
+                          storeName: it.storeName ?? "Store",
+                          minOrder: it.minOrder,
+                        });
+                        setOpen(true);
+                      }}
+                      className="tap rounded-full px-3 py-2 text-xs font-extrabold text-white"
+                      style={{ background: "var(--km-primary)" }}
+                    >
+                      Add to cart
+                    </button>
+                  )}
+                  <button
+                    onClick={() => remove(it.key)}
+                    className="tap flex h-9 w-9 items-center justify-center rounded-full border border-edge text-quiet transition hover:border-(--km-primary)/40 hover:text-body"
+                    aria-label={`Remove ${it.title}`}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          {items.length > preview.length && (
+            <Link href="/wishlist" className="inline-flex items-center gap-1 text-xs font-bold" style={{ color: "var(--km-primary)" }}>
+              + {items.length - preview.length} more <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/* ---------------- Settings (real toggles) ---------------- */
+
+function SettingsPanel() {
+  const [theme, setTheme] = useState<"light" | "dark" | "auto">("auto");
+  const [language, setLanguage] = useState<"en" | "sw">("en");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("km_theme_pref");
+      if (saved === "light" || saved === "dark" || saved === "auto") setTheme(saved);
+      const lang = localStorage.getItem("km_lang");
+      if (lang === "sw" || lang === "en") setLanguage(lang);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const applyTheme = (next: "light" | "dark" | "auto") => {
+    setTheme(next);
+    try {
+      localStorage.setItem("km_theme_pref", next);
+      const dark = next === "dark" || (next === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.classList.toggle("dark", dark);
+      if (next === "light" || next === "dark") localStorage.setItem("km_theme", next);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const applyLanguage = (next: "en" | "sw") => {
+    setLanguage(next);
+    try {
+      localStorage.setItem("km_lang", next);
+      document.documentElement.lang = next;
+    } catch {
+      /* ignore */
+    }
+  };
+
+  return (
+    <Card className="p-6">
+      <h2 className="font-display text-lg font-extrabold">Settings</h2>
+      <div className="mt-4 space-y-3 text-sm">
+        <div className="flex items-center justify-between gap-3 rounded-(--radius-md) border border-edge p-3">
+          <div>
+            <p className="font-semibold">Dark mode</p>
+            <p className="text-xs text-quiet">Auto follows your device.</p>
+          </div>
+          <div className="flex gap-1.5">
+            {(["light", "dark", "auto"] as const).map((m) => (
+              <button
+                key={m}
+                onClick={() => applyTheme(m)}
+                className={cn(
+                  "tap rounded-full border px-3 py-1.5 text-xs font-extrabold capitalize transition",
+                  theme === m ? "border-transparent bg-ink text-white" : "border-edge text-quiet hover:border-(--km-primary)/40"
+                )}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-3 rounded-(--radius-md) border border-edge p-3">
+          <div>
+            <p className="font-semibold">Language</p>
+            <p className="text-xs text-quiet">Saved on this device. Full Kiswahili is rolling out.</p>
+          </div>
+          <div className="flex gap-1.5">
+            {([
+              { value: "en" as const, label: "English" },
+              { value: "sw" as const, label: "Kiswahili" },
+            ]).map((o) => (
+              <button
+                key={o.value}
+                onClick={() => applyLanguage(o.value)}
+                className={cn(
+                  "tap rounded-full border px-3 py-1.5 text-xs font-extrabold transition",
+                  language === o.value ? "border-transparent bg-ink text-white" : "border-edge text-quiet hover:border-(--km-primary)/40"
+                )}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/* ---------------- Addresses (saved delivery addresses) ---------------- */
+
+interface Address {
+  id: number;
+  label: string;
+  street: string;
+  zoneId: number | null;
+  zoneName: string;
+  lat: string | null;
+  lng: string | null;
+  notes: string | null;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+function AddressesPanel() {
+  const [items, setItems] = useState<Address[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Address | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({ label: "Home", street: "", notes: "" });
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/addresses", { cache: "no-store" });
+        const json = await res.json();
+        if (!cancelled) {
+          if (json.ok) setItems(json.data);
+          else setError(json.error ?? "Could not load your addresses.");
+        }
+      } catch {
+        if (!cancelled) setError("Network problem — check your connection.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const openAdd = () => {
+    setEditing(null);
+    setForm({ label: "Home", street: "", notes: "" });
+    setFormOpen(true);
+  };
+
+  const openEdit = (a: Address) => {
+    setEditing(a);
+    setForm({ label: a.label, street: a.street, notes: a.notes ?? "" });
+    setFormOpen(true);
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (form.street.trim().length < 3) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(editing ? `/api/addresses/${editing.id}` : "/api/addresses", {
+        method: editing ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        setError(json.error ?? "Could not save this address.");
+        return;
+      }
+      if (editing) {
+        setItems((prev) =>
+          prev.map((a) =>
+            a.id === editing.id ? { ...a, label: json.data.label, street: json.data.street, notes: json.data.notes } : a
+          )
+        );
+      } else {
+        setItems((prev) => [...prev, json.data]);
+      }
+      setFormOpen(false);
+    } catch {
+      setError("Network problem — check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setDefault = async (a: Address) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/addresses/${a.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isDefault: true }),
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        setError(json.error ?? "Could not set this as default.");
+        return;
+      }
+      setItems((prev) => prev.map((x) => ({ ...x, isDefault: x.id === a.id })));
+    } catch {
+      setError("Network problem — check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (a: Address) => {
+    if (!window.confirm(`Delete "${a.label}: ${a.street}"?`)) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/addresses/${a.id}`, { method: "DELETE" });
+      if (res.ok) {
+        setItems((prev) => prev.filter((x) => x.id !== a.id));
+      } else {
+        setError("Could not delete this address.");
+      }
+    } catch {
+      setError("Network problem — check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="p-6">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-extrabold">Saved addresses</h2>
+        <Button size="sm" onClick={openAdd}>
+          <Plus className="h-4 w-4" /> Add new
+        </Button>
+      </div>
+      <p className="mt-1 text-xs text-quiet">Pick one at checkout instead of typing it every time.</p>
+
+      {error && (
+        <div className="mt-4">
+          <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center py-10">
+          <Loader2 className="anim-spin h-5 w-5 text-quiet" />
+        </div>
+      ) : items.length === 0 ? (
+        <div className="mt-6 rounded-(--radius-md) border border-dashed border-edge bg-mist/40 p-6 text-center">
+          <MapPin className="mx-auto h-8 w-8 text-faint" />
+          <p className="mt-2 text-sm font-bold">No saved addresses yet</p>
+          <p className="mt-1 text-xs text-quiet">Add the places you get deliveries to — Home, Work, Mama's, and checkout gets faster.</p>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {items.map((a) => (
+            <div key={a.id} className="flex flex-wrap items-center gap-3 rounded-(--radius-md) border border-edge p-4">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full tint-brand">
+                <MapPin className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-extrabold">
+                  {a.label}
+                  {a.isDefault && <Badge tone="brand">Default</Badge>}
+                </p>
+                <p className="mt-0.5 truncate text-sm text-quiet">{a.street}{a.zoneName ? ` · ${a.zoneName}` : ""}</p>
+                {a.notes && <p className="mt-0.5 text-xs text-faint">{a.notes}</p>}
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {!a.isDefault && (
+                  <button onClick={() => setDefault(a)} disabled={busy} className="tap text-xs font-bold text-quiet transition hover:text-body disabled:opacity-50">
+                    Set as default
+                  </button>
+                )}
+                <button
+                  onClick={() => openEdit(a)}
+                  className="tap rounded-full border border-edge px-3 py-1.5 text-xs font-extrabold transition hover:border-(--km-primary)/40"
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={() => remove(a)}
+                  disabled={busy}
+                  className="tap rounded-full border border-edge px-3 py-1.5 text-xs font-extrabold text-danger transition hover:border-danger/40 disabled:opacity-50"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {formOpen && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setFormOpen(false)}>
+          <form
+            onSubmit={save}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-(--radius-lg) border border-edge bg-surface p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-extrabold">{editing ? "Edit address" : "New address"}</h3>
+              <button type="button" onClick={() => setFormOpen(false)} className="tap text-quiet transition hover:text-body" aria-label="Close">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-4">
+              <Field label="Label">
+                <input
+                  value={form.label}
+                  onChange={(e) => setForm({ ...form, label: e.target.value })}
+                  placeholder="Home"
+                  className={inputCls}
+                  required
+                />
+              </Field>
+              <Field label="Street / estate / building">
+                <input
+                  value={form.street}
+                  onChange={(e) => setForm({ ...form, street: e.target.value })}
+                  placeholder="e.g. Block A, Rafiki School road, near roundabout"
+                  className={inputCls}
+                  required
+                />
+              </Field>
+              <Field label="Delivery notes (optional)">
+                <input
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  placeholder="Gate colour, landmark, call on arrival…"
+                  className={inputCls}
+                />
+              </Field>
+            </div>
+            <div className="mt-5 flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="lg" full disabled={busy || form.street.trim().length < 3}>
+                {busy ? (
+                  <>
+                    <Loader2 className="anim-spin h-4 w-4" /> Saving…
+                  </>
+                ) : (
+                  "Save address"
+                )}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/* ---------------- Notifications (order updates, alerts) ---------------- */
+
+interface Notif {
+  id: number;
+  title: string;
+  body: string | null;
+  link: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+function NotificationsPanel() {
+  const [items, setItems] = useState<Notif[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    try {
+      const res = await fetch("/api/notifications", { cache: "no-store" });
+      const json = await res.json();
+      if (json.ok) {
+        setItems(json.data.items);
+        setUnread(json.data.unread);
+      } else {
+        setError(json.error ?? "Could not load your notifications.");
+      }
+    } catch {
+      setError("Network problem — check your connection.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await load();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const markRead = async (id: number) => {
+    await fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    }).catch(() => undefined);
+    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    setUnread((u) => Math.max(0, u - 1));
+  };
+
+  const markAll = async () => {
+    await fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ all: true }),
+    }).catch(() => undefined);
+    setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnread(0);
+  };
+
+  const clearAll = async () => {
+    if (!window.confirm("Clear all notifications?")) return;
+    await fetch("/api/notifications", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ all: true }),
+    }).catch(() => undefined);
+    setItems([]);
+    setUnread(0);
+  };
+
+  return (
+    <Card className="p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display flex items-center gap-2 text-lg font-extrabold">
+          Notifications
+          {unread > 0 && <Badge tone="accent">{unread} new</Badge>}
+        </h2>
+        {items.length > 0 && (
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={markAll}>
+              Mark all read
+            </Button>
+            <Button size="sm" variant="outline" onClick={clearAll}>
+              Clear all
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <div className="mt-4">
+          <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center py-10">
+          <Loader2 className="anim-spin h-5 w-5 text-quiet" />
+        </div>
+      ) : items.length === 0 ? (
+        <div className="mt-6 rounded-(--radius-md) border border-dashed border-edge bg-mist/40 p-6 text-center">
+          <Bell className="mx-auto h-8 w-8 text-faint" />
+          <p className="mt-2 text-sm font-bold">All caught up</p>
+          <p className="mt-1 text-xs text-quiet">Order updates and alerts will appear here.</p>
+        </div>
+      ) : (
+        <div className="mt-4 space-y-2.5">
+          {items.map((n) => (
+            <div
+              key={n.id}
+              className={cn(
+                "flex items-start gap-3 rounded-(--radius-md) border p-3.5",
+                n.isRead ? "border-edge bg-surface" : "border-(--km-primary)/40 bg-(--km-primary)/5"
+              )}
+            >
+              <span
+                className={cn(
+                  "mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full",
+                  n.isRead ? "bg-edge" : "bg-(--km-accent)"
+                )}
+              />
+              <div className="min-w-0 flex-1">
+                {n.link ? (
+                  <Link href={n.link} onClick={() => markRead(n.id)} className="tap block text-sm font-extrabold hover:underline">
+                    {n.title}
+                  </Link>
+                ) : (
+                  <p className="text-sm font-extrabold">{n.title}</p>
+                )}
+                {n.body && <p className="mt-0.5 text-xs leading-relaxed text-quiet">{n.body}</p>}
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-faint">
+                  {new Date(n.createdAt).toLocaleString()}
+                </p>
+              </div>
+              {!n.isRead && (
+                <button onClick={() => markRead(n.id)} className="tap shrink-0 text-xs font-bold text-quiet transition hover:text-body">
+                  Mark read
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }
 

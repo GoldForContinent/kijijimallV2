@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { orders, products, deals, stores, zones } from "@/db/schema";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { OrderItem } from "@/db/schema";
+import { notifyByPhone } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,46 @@ interface OrderBody {
      COD is disabled at launch — every checkout pays via M-Pesa to the
      vendor's sub-till. */
   paymentMethod: "mpesa";
+}
+
+/** Account tab inline view + /orders history lookup by phone. */
+export async function GET(req: Request) {
+  const { getSessionUser } = await import("@/lib/session");
+  const user = await getSessionUser();
+  const { searchParams } = new URL(req.url);
+  const phoneParam = searchParams.get("phone");
+  const phone = (phoneParam?.replace(/\D/g, "") || (user?.role === "customer" ? user.phone : "") || "").trim();
+
+  if (!user) return NextResponse.json({ ok: false, error: "Sign in first." }, { status: 401 });
+  if (!phone) return NextResponse.json({ ok: true, data: [] });
+
+  const { desc } = await import("drizzle-orm");
+  const rows = await db
+    .select({
+      id: orders.id,
+      orderNo: orders.orderNo,
+      total: orders.total,
+      status: orders.status,
+      createdAt: orders.createdAt,
+      storeName: stores.name,
+    })
+    .from(orders)
+    .innerJoin(stores, eq(orders.storeId, stores.id))
+    .where(eq(orders.customerPhone, phone))
+    .orderBy(desc(orders.createdAt))
+    .limit(20);
+
+  return NextResponse.json({
+    ok: true,
+    data: rows.map((o) => ({
+      id: o.id,
+      orderNo: o.orderNo,
+      total: o.total,
+      status: o.status,
+      storeName: o.storeName,
+      createdAt: o.createdAt.toISOString(),
+    })),
+  });
 }
 
 export async function POST(req: Request) {
@@ -181,6 +222,13 @@ export async function POST(req: Request) {
       statusLog: placedLog,
     })
     .returning();
+
+  void notifyByPhone(
+    body.customerPhone.trim(),
+    "Order placed",
+    `${store.name} — ${orderNo} · KSh ${order.total}. We'll update you as it moves.`,
+    `/order/${order.id}`
+  );
 
   return NextResponse.json({ ok: true, id: order.id, orderNo: order.orderNo, total: order.total, otp });
 }

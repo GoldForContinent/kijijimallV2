@@ -591,6 +591,38 @@ export const productReviews = pgTable("product_reviews", {
   createdAt: createdAt(),
 });
 
+/* Saved delivery addresses — one customer can keep several, one is the default.
+   Checkout will let them pick one instead of typing free text. */
+export const addresses = pgTable("addresses", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id, { onDelete: "cascade" })
+    .notNull(),
+  label: text("label").notNull().default("Home"), // Home / Work / Other
+  street: text("street").notNull(),
+  zoneId: integer("zone_id").references(() => zones.id),
+  lat: text("lat"),
+  lng: text("lng"),
+  notes: text("notes"),
+  isDefault: boolean("is_default").notNull().default(false),
+  createdAt: createdAt(),
+});
+
+/* In-app notifications — order updates, price drops, listing alerts.
+   `userId` is the recipient. `link` is a relative URL to open on click.
+   `isRead` drives the unread badge on the account drawer. */
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id, { onDelete: "cascade" })
+    .notNull(),
+  title: text("title").notNull(),
+  body: text("body"),
+  link: text("link"),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: createdAt(),
+});
+
 /* A shared snapshot of a wishlist: a friend (or anyone with the link) can
    open it to see the saved items, even without an account. */
 export const wishlistShares = pgTable("wishlist_shares", {
