@@ -99,14 +99,50 @@ function roleLabel(role: string) {
 export function AccountClient({ user }: { user: ProfileUser }) {
   const [tab, setTab] = useState<Tab>("profile");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
 
   const isStaff = user.role === "admin" || user.role === "rider";
   const navItems = isStaff ? STAFF_NAV : CUSTOMER_NAV;
 
   const closeDrawer = () => setDrawerOpen(false);
 
+  const onSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
+    } catch {
+      /* still show success — the cookie may already be expired */
+    }
+    setSignedOut(true);
+    window.setTimeout(() => {
+      window.location.href = "/";
+    }, 900);
+  };
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-6">
+      {(signingOut || signedOut) && (
+        <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-ink/55 backdrop-blur-sm">
+          <div className="anim-pop flex flex-col items-center rounded-(--radius-xl) bg-surface px-8 py-8 shadow-2xl">
+            {signedOut ? (
+              <>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ink">
+                  <Check className="h-7 w-7 text-white" />
+                </span>
+                <p className="font-display mt-4 text-lg font-extrabold">Logged out</p>
+                <p className="mt-1 text-sm text-quiet">See you soon!</p>
+              </>
+            ) : (
+              <>
+                <Loader2 className="anim-spin h-10 w-10" style={{ color: "var(--km-primary)" }} />
+                <p className="font-display mt-4 text-lg font-extrabold">Signing you out…</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       {/* top bar */}
       <div className="mb-6">
         <div className="flex items-center justify-between gap-3 px-1">
@@ -202,14 +238,12 @@ export function AccountClient({ user }: { user: ProfileUser }) {
                 </Link>
               )}
               <button
-                onClick={async () => {
-                  await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
-                  closeDrawer();
-                  window.location.href = "/";
-                }}
-                className="tap mt-3 flex w-full items-center gap-2.5 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold text-destructive transition hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                onClick={onSignOut}
+                disabled={signingOut}
+                className="tap mt-3 flex w-full items-center gap-2.5 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold text-destructive transition hover:bg-rose-50 dark:hover:bg-rose-500/10 disabled:opacity-60"
               >
-                <LogOut className="h-4 w-4" /> Sign out
+                {signingOut ? <Loader2 className="anim-spin h-4 w-4" /> : <LogOut className="h-4 w-4" />}
+                {signingOut ? "Signing out…" : "Sign out"}
               </button>
             </nav>
           </aside>

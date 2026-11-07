@@ -13,10 +13,11 @@ import {
   Flame,
   ClipboardList,
   LogOut,
+  Loader2,
+  Check,
   Store,
   Bike,
   ShieldCheck,
-  Check,
   ArrowRight,
   Heart,
   ExternalLink,
@@ -122,18 +123,50 @@ export function Header({ nav, zones, user }: HeaderProps) {
     router.push(`/search?q=${encodeURIComponent(term)}`);
   };
 
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [loggedOut, setLoggedOut] = useState(false);
   const logout = async () => {
-    await fetch("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "logout" }),
-    });
+    if (loggingOut) return;
+    setLoggingOut(true);
     setMenuOpen(false);
-    router.push("/");
-    router.refresh();
+    try {
+      await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "logout" }),
+      });
+    } catch {
+      /* still show success — the cookie may already be expired */
+    }
+    setLoggedOut(true);
+    window.setTimeout(() => {
+      router.push("/");
+      router.refresh();
+    }, 900);
   };
 
   return (
+    <>
+      {(loggingOut || loggedOut) && (
+        <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-ink/55 backdrop-blur-sm">
+          <div className="anim-pop flex flex-col items-center rounded-(--radius-xl) bg-surface px-8 py-8 shadow-2xl">
+            {loggedOut ? (
+              <>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ink">
+                  <Check className="h-7 w-7 text-white" />
+                </span>
+                <p className="font-display mt-4 text-lg font-extrabold">Logged out</p>
+                <p className="mt-1 text-sm text-quiet">See you soon!</p>
+              </>
+            ) : (
+              <>
+                <Loader2 className="anim-spin h-10 w-10" style={{ color: "var(--km-primary)" }} />
+                <p className="font-display mt-4 text-lg font-extrabold">Signing you out…</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     <header className="sticky top-0 z-50 border-b border-edge bg-surface2/80 backdrop-blur-xl">
       <div className="mx-auto max-w-6xl px-4">
         {/* top row */}
@@ -440,6 +473,7 @@ export function Header({ nav, zones, user }: HeaderProps) {
         </nav>
       </div>
     </header>
+    </>
   );
 }
 
