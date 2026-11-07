@@ -19,7 +19,7 @@ const ROLE_INFO: Record<string, { title: string; sub: string; icon: React.ReactN
     title: "Customer",
     sub: "Shop, order food, track deliveries, order again",
     icon: <User2 className="h-5 w-5" />,
-    go: "/account",
+    go: "/",
   },
   vendor: {
     title: "Vendor",
@@ -55,6 +55,26 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const getNext = () => {
+    try {
+      const raw = new URLSearchParams(window.location.search).get("next");
+      if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
+    } catch {
+      /* ignore */
+    }
+    return null;
+  };
+
+  const finish = (role: string, name?: string) => {
+    if (name) setSuccess(name);
+    const target = getNext() ?? ROLE_INFO[role]?.go ?? "/";
+    window.setTimeout(() => {
+      router.push(target);
+      router.refresh();
+    }, name ? 900 : 0);
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,14 +89,12 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
       const json = await res.json();
       if (!json.ok) {
         setError(json.error ?? "Could not sign you in.");
+        setBusy(false);
         return;
       }
-      const role: string = json.data.user.role;
-      router.push(ROLE_INFO[role]?.go ?? "/");
-      router.refresh();
+      finish(json.data.user.role, json.data.user.name);
     } catch {
       setError("Network problem — check your connection and try again.");
-    } finally {
       setBusy(false);
     }
   };
@@ -89,11 +107,32 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
       body: JSON.stringify({ action: "login", userId: a.id }),
     });
     setBusyId(null);
-    if (res.ok) router.push(ROLE_INFO[a.role]?.go ?? "/");
+    if (res.ok) finish(a.role, a.name);
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center py-10">
+    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center py-10">
+      {(busy || busyId !== null || success) && (
+        <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-ink/55 backdrop-blur-sm">
+          <div className="anim-pop flex flex-col items-center rounded-(--radius-xl) bg-surface px-8 py-8 shadow-2xl">
+            {success ? (
+              <>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full" style={{ background: "var(--km-primary)" }}>
+                  <CheckCircle2 className="h-7 w-7 text-white" />
+                </span>
+                <p className="font-display mt-4 text-lg font-extrabold">Karibu, {success.split(" ")[0]}!</p>
+                <p className="mt-1 text-sm text-quiet">Signing you in…</p>
+              </>
+            ) : (
+              <>
+                <Loader2 className="anim-spin h-10 w-10" style={{ color: "var(--km-primary)" }} />
+                <p className="font-display mt-4 text-lg font-extrabold">Signing you in…</p>
+                <p className="mt-1 text-sm text-quiet">Just a moment</p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
       <div className="grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-(--radius-xl) border border-edge bg-surface shadow-2xl md:grid-cols-2">
         {/* left: intro */}
         <div className="hidden flex-col justify-between bg-ink p-10 text-white md:flex">
