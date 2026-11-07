@@ -125,6 +125,14 @@ export function Header({ nav, zones, user }: HeaderProps) {
 
   const [loggingOut, setLoggingOut] = useState(false);
   const [loggedOut, setLoggedOut] = useState(false);
+
+  // Header lives on every page (it's in the root layout) — clear the overlay
+  // whenever the route changes, otherwise it stays stuck with no refresh target.
+  useEffect(() => {
+    setLoggingOut(false);
+    setLoggedOut(false);
+  }, [pathname]);
+
   const logout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
@@ -140,8 +148,15 @@ export function Header({ nav, zones, user }: HeaderProps) {
     }
     setLoggedOut(true);
     window.setTimeout(() => {
-      router.push("/");
+      if (pathname !== "/") {
+        router.push("/");
+      }
       router.refresh();
+      // belt-and-braces: clear even if we're already on "/" (push is a no-op then)
+      window.setTimeout(() => {
+        setLoggingOut(false);
+        setLoggedOut(false);
+      }, 400);
     }, 900);
   };
 
