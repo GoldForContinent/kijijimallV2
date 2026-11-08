@@ -65,7 +65,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               zones={zoneRows.map((z) => ({ id: z.id, name: z.name, slug: z.slug }))}
               user={user ? { id: user.id, name: user.name, role: user.role } : null}
             />
-            <main className={isStaff ? "" : "pb-28 md:pb-16"}>{children}</main>
+            <main className={isStaff ? "" : "pb-[84px] md:pb-16"}>{children}</main>
             {!isStaff && (
               <Footer
                 siteName={settings.siteName}
