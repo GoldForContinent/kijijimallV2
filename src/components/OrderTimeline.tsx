@@ -22,6 +22,36 @@ export interface OrderData {
 
 export function OrderTimeline({ initial, isNew }: { initial: OrderData; isNew: boolean }) {
   const [data, setData] = useState<OrderData>(initial);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const canCancel = data.status === "placed" || data.status === "accepted";
+
+  const cancel = async () => {
+    if (!window.confirm("Cancel this order? The store will be notified.")) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const res = await fetch(`/api/orders/${data.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "cancel" }),
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        setCancelError(json.error ?? "Could not cancel this order.");
+        return;
+      }
+      setData((prev) => ({
+        ...prev,
+        status: "cancelled",
+        statusLog: [...prev.statusLog, { status: "cancelled", at: new Date().toISOString(), note: "Cancelled by customer" }],
+      }));
+    } catch {
+      setCancelError("Network problem — check your connection and try again.");
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   useEffect(() => {
     if (isTerminal(data.status)) return;
@@ -150,6 +180,25 @@ export function OrderTimeline({ initial, isNew }: { initial: OrderData; isNew: b
                   {data.deliveryOtp}
                 </p>
               </div>
+            </div>
+          )}
+
+          {/* cancel — only before the kitchen hands it off */}
+          {canCancel && (
+            <div className="mt-4 rounded-(--radius-md) border border-rose-200 bg-rose-50/60 p-3 dark:border-rose-500/20 dark:bg-rose-500/10">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs font-bold text-rose-800 dark:text-rose-200">
+                  Changed your mind? You can cancel while the store is still confirming.
+                </p>
+                <button
+                  onClick={cancel}
+                  disabled={cancelling}
+                  className="tap rounded-full border border-rose-200 bg-surface px-4 py-2 text-xs font-extrabold text-rose-700 transition hover:border-rose-400 disabled:opacity-60"
+                >
+                  {cancelling ? "Cancelling…" : "Cancel order"}
+                </button>
+              </div>
+              {cancelError && <p className="mt-2 text-xs font-bold text-rose-700 dark:text-rose-300">{cancelError}</p>}
             </div>
           )}
 

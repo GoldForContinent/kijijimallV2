@@ -1,26 +1,40 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
-import L from "leaflet";
+import type * as Leaflet from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapPin, Bike, RefreshCw, Phone, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { cn, ksh, timeAgo } from "@/lib/utils";
 
-const RIDER_ICON = L.icon({
-  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-  iconAnchor: [12, 41],
-  popupAnchor: [0, -41],
-  iconSize: [25, 41],
-});
+let L: typeof Leaflet | null = null;
+async function getL(): Promise<typeof Leaflet> {
+  if (!L) {
+    L = (await import("leaflet")) as unknown as typeof Leaflet;
+  }
+  return L;
+}
 
-const DEST_ICON = L.icon({
-  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-  iconAnchor: [12, 41],
-  popupAnchor: [0, -41],
-  iconSize: [25, 41],
-});
+function riderIcon() {
+  const L = require("leaflet") as typeof Leaflet;
+  return L.icon({
+    iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+    iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+    iconAnchor: [12, 41],
+    popupAnchor: [0, -41],
+    iconSize: [25, 41],
+  });
+}
+
+function destIcon() {
+  const L = require("leaflet") as typeof Leaflet;
+  return L.icon({
+    iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+    iconAnchor: [12, 41],
+    popupAnchor: [0, -41],
+    iconSize: [25, 41],
+  });
+}
 
 type TrackData = {
   order: {
@@ -85,16 +99,22 @@ export function OrderTracker({ orderId }: { orderId: number }) {
 
   /* Initialise the Leaflet map once, then only move markers/line on updates */
   useEffect(() => {
+    let cancelled = false;
     if (!mapRef.current || mapInstance.current) return;
-    const map = L.map(mapRef.current, { zoomControl: true, attributionControl: false }).setView(
-      [-1.2921, 36.8219], // Nairobi default
-      13
-    );
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-    }).addTo(map);
-    mapInstance.current = map;
+    (async () => {
+      const leaflet = await getL();
+      if (cancelled || !mapRef.current || mapInstance.current) return;
+      const map = leaflet.map(mapRef.current, { zoomControl: true, attributionControl: false }).setView(
+        [-1.2921, 36.8219], // Nairobi default
+        13
+      );
+      leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+      }).addTo(map);
+      mapInstance.current = map;
+    })();
     return () => {
+      cancelled = true;
       if (mapInstance.current) {
         mapInstance.current.remove();
         mapInstance.current = null;
@@ -104,67 +124,75 @@ export function OrderTracker({ orderId }: { orderId: number }) {
 
   /* Render markers + route whenever data or map is ready */
   useEffect(() => {
-    const map = mapInstance.current;
-    if (!map || !data) return;
-    const riderLat = data.rider?.latitude ? parseFloat(data.rider.latitude) : null;
-    const riderLng = data.rider?.longitude ? parseFloat(data.rider.longitude) : null;
-    const destLat = data.order.dropOffLat ? parseFloat(data.order.dropOffLat) : null;
-    const destLng = data.order.dropOffLng ? parseFloat(data.order.dropOffLng) : null;
+    let cancelled = false;
+    (async () => {
+      const leaflet = await getL();
+      if (cancelled) return;
+      const map = mapInstance.current;
+      if (!map || !data) return;
+      const riderLat = data.rider?.latitude ? parseFloat(data.rider.latitude) : null;
+      const riderLng = data.rider?.longitude ? parseFloat(data.rider.longitude) : null;
+      const destLat = data.order.dropOffLat ? parseFloat(data.order.dropOffLat) : null;
+      const destLng = data.order.dropOffLng ? parseFloat(data.order.dropOffLng) : null;
 
-    // Fit bounds to show rider + destination when both available
-    const bounds: [number, number][] = [];
-    if (riderLat != null && riderLng != null) bounds.push([riderLat, riderLng]);
-    if (destLat != null && destLng != null) bounds.push([destLat, destLng]);
+      // Fit bounds to show rider + destination when both available
+      const bounds: [number, number][] = [];
+      if (riderLat != null && riderLng != null) bounds.push([riderLat, riderLng]);
+      if (destLat != null && destLng != null) bounds.push([destLat, destLng]);
 
-    if (bounds.length > 0) {
-      map.fitBounds(bounds as unknown as L.LatLngBoundsExpression, {
-        padding: [60, 60],
-        maxZoom: 15,
-      });
-    } else {
-      map.setView([-1.2921, 36.8219], 13);
-    }
-
-    // Rider marker
-    if (riderLat != null && riderLng != null) {
-      if (!riderMarker.current) {
-        riderMarker.current = L.marker([riderLat, riderLng], { icon: RIDER_ICON }).addTo(map);
-        riderMarker.current.bindPopup("<b>Your rider</b>").openPopup();
+      if (bounds.length > 0) {
+        map.fitBounds(bounds as unknown as Leaflet.LatLngBoundsExpression, {
+          padding: [60, 60],
+          maxZoom: 15,
+        });
       } else {
-        riderMarker.current.setLatLng([riderLat, riderLng]);
+        map.setView([-1.2921, 36.8219], 13);
       }
-    } else if (riderMarker.current) {
-      map.removeLayer(riderMarker.current);
-      riderMarker.current = null;
-    }
 
-    // Destination marker
-    if (destLat != null && destLng != null) {
-      if (!destMarker.current) {
-        destMarker.current = L.marker([destLat, destLng], { icon: DEST_ICON }).addTo(map);
-        destMarker.current.bindPopup("<b>Drop-off here</b>").openPopup();
-      } else {
-        destMarker.current.setLatLng([destLat, destLng]);
+      // Rider marker
+      if (riderLat != null && riderLng != null) {
+        if (!riderMarker.current) {
+          riderMarker.current = leaflet.marker([riderLat, riderLng], { icon: riderIcon() }).addTo(map);
+          riderMarker.current.bindPopup("<b>Your rider</b>").openPopup();
+        } else {
+          riderMarker.current.setLatLng([riderLat, riderLng]);
+        }
+      } else if (riderMarker.current) {
+        map.removeLayer(riderMarker.current);
+        riderMarker.current = null;
       }
-    } else if (destMarker.current) {
-      map.removeLayer(destMarker.current);
-      destMarker.current = null;
-    }
 
-    // Route line between rider and destination
-    if (riderLat != null && riderLng != null && destLat != null && destLng != null) {
-      if (!routeLine.current) {
-        routeLine.current = L.polyline(
-          [[riderLat, riderLng], [destLat, destLng]],
-          { color: "var(--km-primary, #0e8f63)", weight: 3, opacity: 0.8, dashArray: "6, 8" }
-        ).addTo(map);
-      } else {
-        routeLine.current.setLatLngs([[riderLat, riderLng], [destLat, destLng]]);
+      // Destination marker
+      if (destLat != null && destLng != null) {
+        if (!destMarker.current) {
+          destMarker.current = leaflet.marker([destLat, destLng], { icon: destIcon() }).addTo(map);
+          destMarker.current.bindPopup("<b>Drop-off here</b>").openPopup();
+        } else {
+          destMarker.current.setLatLng([destLat, destLng]);
+        }
+      } else if (destMarker.current) {
+        map.removeLayer(destMarker.current);
+        destMarker.current = null;
       }
-    } else if (routeLine.current) {
-      map.removeLayer(routeLine.current);
-      routeLine.current = null;
-    }
+
+      // Route line between rider and destination
+      if (riderLat != null && riderLng != null && destLat != null && destLng != null) {
+        if (!routeLine.current) {
+          routeLine.current = leaflet.polyline(
+            [[riderLat, riderLng], [destLat, destLng]],
+            { color: "var(--km-primary, #0e8f63)", weight: 3, opacity: 0.8, dashArray: "6, 8" }
+          ).addTo(map);
+        } else {
+          routeLine.current.setLatLngs([[riderLat, riderLng], [destLat, destLng]]);
+        }
+      } else if (routeLine.current) {
+        map.removeLayer(routeLine.current);
+        routeLine.current = null;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [data]);
 
   const haversineKm = (): number | null => {
@@ -183,6 +211,9 @@ export function OrderTracker({ orderId }: { orderId: number }) {
   };
 
   const distKm = haversineKm();
+  // ETA at an average boda speed — straight-line distance, no routing API (keeps it free).
+  const etaMinutes =
+    distKm == null ? null : Math.max(2, Math.round((distKm / 25) * 60));
 
   const statusLabel = data?.order.status ?? "—";
 
@@ -232,6 +263,19 @@ export function OrderTracker({ orderId }: { orderId: number }) {
             <p className="font-extrabold">
               {data?.rider?.locationUpdatedAt ? timeAgo(data.rider.locationUpdatedAt) : "—"}
             </p>
+          </div>
+          <div className="col-span-2 rounded-(--radius-sm) border border-edge bg-surface2 p-2.5">
+            <p className="text-quiet">Estimated arrival</p>
+            <p className="font-extrabold">
+              {etaMinutes == null
+                ? "—"
+                : etaMinutes <= 10
+                  ? `~${etaMinutes} min — nearly there`
+                  : `~${etaMinutes} min`}
+            </p>
+            {distKm != null && distKm < 0.2 && (
+              <p className="mt-0.5 text-[10px] font-bold text-emerald-600">Rider is at your gate — share the code</p>
+            )}
           </div>
         </div>
 
