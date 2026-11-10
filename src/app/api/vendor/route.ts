@@ -51,8 +51,10 @@ async function myStore() {
     /* the account may still own a store it has not "selected" yet */
     [store] = await db.select().from(stores).where(eq(stores.ownerId, user.id));
   }
-  if (!store) {
-    // admin viewing the vendor console → use the first store
+  /* Admins may inspect the vendor console against the first store. Everyone
+     else must actually own a store — never fall back to store #1, which used
+     to hand landlords and riders another vendor's orders and catalogue. */
+  if (!store && user.role === "admin") {
     [store] = await db.select().from(stores).orderBy(sql`id`);
   }
   if (!store) return { error: "No store linked to this account" as const, user, store: null };

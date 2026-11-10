@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Lock } from "lucide-react";
 import { db } from "@/db";
 import { orders, stores, riders } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -8,6 +8,7 @@ import { OrderTimeline } from "@/components/OrderTimeline";
 import { OrderTracker } from "@/components/OrderTracker";
 import { Notice } from "@/components/ui";
 import { ksh, STATUS_META } from "@/lib/utils";
+import { canSeeOrder } from "@/lib/orderAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -16,22 +17,53 @@ export default async function OrderPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ new?: string }>;
+  searchParams: Promise<{ new?: string; t?: string }>;
 }) {
   const { id } = await params;
-  const { new: isNew } = await searchParams;
+  const { new: isNew, t: token } = await searchParams;
   const numId = Number(id);
   if (!Number.isInteger(numId)) notFound();
 
   const [order] = await db.select().from(orders).where(eq(orders.id, numId)).$dynamic();
   if (!order) notFound();
 
+  /* Order ids are sequential. Without the tracking token (or a matching
+     session / admin / rider) show only the status — never the address,
+     phone, items or delivery code. */
+  const authorized = await canSeeOrder(order, token);
+
   const [store] = await db.select().from(stores).where(eq(stores.id, order.storeId));
+  const meta = STATUS_META[order.status] ?? STATUS_META.placed;
+
+  if (!authorized) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-16">
+        <div className="card p-7 text-center">
+          <Lock className="mx-auto h-9 w-9" style={{ color: "var(--km-primary)" }} />
+          <h1 className="font-display mt-3 text-xl font-extrabold">{order.orderNo}</h1>
+          <p className="mt-1 text-sm text-quiet">
+            {store?.name ?? "Store"} ·{" "}
+            <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${meta.tone}`}>{meta.label}</span>
+          </p>
+          <p className="mt-4 text-sm leading-relaxed text-quiet">
+            Delivery details are private. Open the tracking link you received when the order was placed, or sign in
+            with the account that placed it.
+          </p>
+          <Link
+            href="/orders"
+            className="tap mt-5 inline-flex items-center gap-1 text-sm font-extrabold underline decoration-2 underline-offset-2"
+            style={{ color: "var(--km-primary)" }}
+          >
+            <ArrowLeft className="h-4 w-4" /> My orders
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const rider = order.riderId
     ? (await db.select().from(riders).where(eq(riders.id, order.riderId)))[0] ?? null
     : null;
-
-  const meta = STATUS_META[order.status] ?? STATUS_META.placed;
 
   const data = {
     id: order.id,
@@ -82,7 +114,7 @@ export default async function OrderPage({
         <span className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold ${meta.tone}`}>{meta.label}</span>
       </div>
 
-      <OrderTimeline initial={data} isNew={isNew === "1"} />
+      <OrderTimeline initial={data} isNew={isNew === "1"} token={token} />
 
       <div className="card mt-4 p-5 text-sm">
         <div className="flex justify-between">
@@ -106,7 +138,7 @@ export default async function OrderPage({
       </div>
 
       {order.riderId && (order.status === "on_the_way" || order.status === "delivered") && (
-        <OrderTracker orderId={order.id} />
+        <OrderTracker orderId={order.id} token={token} />
       )}
 
       <Notice icon={<ShieldCheck className="h-4 w-4" />} className="mt-4 mb-6">

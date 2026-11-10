@@ -3,17 +3,26 @@ import { db } from "@/db";
 import { orders, products, stores, riders } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { normalisePhone } from "@/lib/auth";
+import { canSeeOrder } from "@/lib/orderAccess";
 import { notifyByPhone } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const numId = Number(id);
   if (!Number.isInteger(numId)) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
 
   const [order] = await db.select().from(orders).where(eq(orders.id, numId));
   if (!order) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+
+  /* Private details (delivery code, address, phone) are only for the customer
+     holding the tracking token, the account that placed it, admin, or rider. */
+  const token = new URL(req.url).searchParams.get("t");
+  if (!(await canSeeOrder(order, token))) {
+    return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
+  }
   const [store] = await db.select().from(stores).where(eq(stores.id, order.storeId));
   const rider = order.riderId
     ? (await db.select().from(riders).where(eq(riders.id, order.riderId)))[0] ?? null
@@ -66,7 +75,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const [order] = await db.select().from(orders).where(eq(orders.id, numId));
   if (!order) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
 
-  if (order.customerPhone !== user.phone) {
+  const sameCustomer =
+    !!order.customerPhone &&
+    !!user.phone &&
+    normalisePhone(order.customerPhone) === normalisePhone(user.phone);
+  if (!sameCustomer && user.role !== "admin") {
     return NextResponse.json({ ok: false, error: "This order doesn't belong to you." }, { status: 403 });
   }
 

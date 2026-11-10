@@ -20,7 +20,15 @@ export interface OrderData {
   rider: { name: string; phone: string } | null;
 }
 
-export function OrderTimeline({ initial, isNew }: { initial: OrderData; isNew: boolean }) {
+export function OrderTimeline({
+  initial,
+  isNew,
+  token,
+}: {
+  initial: OrderData;
+  isNew: boolean;
+  token?: string;
+}) {
   const [data, setData] = useState<OrderData>(initial);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -57,7 +65,9 @@ export function OrderTimeline({ initial, isNew }: { initial: OrderData; isNew: b
     if (isTerminal(data.status)) return;
     const t = setInterval(async () => {
       try {
-        const res = await fetch(`/api/orders/${data.id}?t=${Date.now()}`, { cache: "no-store" });
+        const qs = new URLSearchParams({ ts: String(Date.now()) });
+        if (token) qs.set("t", token);
+        const res = await fetch(`/api/orders/${data.id}?${qs.toString()}`, { cache: "no-store" });
         if (res.ok) {
           const json = await res.json();
           if (json.ok) setData(json.data);
@@ -67,7 +77,7 @@ export function OrderTimeline({ initial, isNew }: { initial: OrderData; isNew: b
       }
     }, 4000);
     return () => clearInterval(t);
-  }, [data.id, data.status]);
+  }, [data.id, data.status, token]);
 
   const steps = FLOW_STEPS[(data.flowType as FlowType) ?? "shop"] ?? FLOW_STEPS.shop;
   const cur = statusIndex((data.flowType as FlowType) ?? "shop", data.status);

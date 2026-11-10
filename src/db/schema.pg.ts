@@ -298,6 +298,10 @@ export const orders = pgTable("orders", {
     .notNull()
     .default("placed"),
   deliveryOtp: text("delivery_otp").notNull(),
+  /* Random per-order secret embedded in the customer's tracking link. Order
+     ids are sequential, so this is what stops anyone reading someone else's
+     address, phone and delivery code by walking /order/1, /order/2, … */
+  publicToken: text("public_token"),
   riderId: integer("rider_id").references(() => riders.id),
   /* the platform fee earned on this order, frozen at order time so a later
      markup change cannot retroactively alter a past sale. */

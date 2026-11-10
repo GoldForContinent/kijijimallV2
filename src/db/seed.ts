@@ -502,6 +502,7 @@ async function main() {
       customerName: "Achieng Omondi", customerPhone: "0722000111", address: "Block C, near the kiosk",
       items: nyamaItems, subtotal: 860, deliveryFee: 100, total: 960,
       paymentMethod: "mpesa", paymentStatus: "paid", status: "delivered", deliveryOtp: "4821",
+      publicToken: "6f1c9a2e4b7d8051c3a9e6f2d4b18c07",
       riderId: otis.id, statusLog: logNyama, createdAt: ago(48), updatedAt: ago(47.1),
     },
     {
@@ -509,6 +510,7 @@ async function main() {
       customerName: "Achieng Omondi", customerPhone: "0722000111", address: "Block C, near the kiosk",
       items: barakaItems, subtotal: 560, deliveryFee: 80, total: 640,
       paymentMethod: "cod", paymentStatus: "pending", status: "accepted", deliveryOtp: "7312",
+      publicToken: "b83e5d1a07c94f26e8a3d5b19c7f042e",
       statusLog: [
         { status: "placed", at: ago(0.7).toISOString() },
         { status: "accepted", at: ago(0.55).toISOString() },

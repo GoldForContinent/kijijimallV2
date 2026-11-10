@@ -1,12 +1,25 @@
 import { db } from "@/db";
 import { users, stores } from "@/db/schema";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { LoginClient } from "@/components/community/LoginClient";
 
 export const dynamic = "force-dynamic";
 
+/* The demo account list is opt-in (DEMO_LOGIN=true) and never includes an
+   admin — the production login page must not advertise who exists, let alone
+   offer a one-click admin session. */
+const demoLoginEnabled = process.env.DEMO_LOGIN === "true";
+
 export default async function LoginPage() {
-  const rows = await db.select().from(users).orderBy(asc(users.id)).$dynamic();
+  const rows = demoLoginEnabled
+    ? await db
+        .select()
+        .from(users)
+        .where(and(ne(users.role, "admin"), ne(users.role, "landlord")))
+        .orderBy(asc(users.id))
+        .$dynamic()
+    : [];
+
   /* each vendor demo button should name the trade it opens */
   const vendorStores = new Map<number, string>();
   for (const u of rows) {

@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { orders, stores } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { normalisePhone } from "@/lib/auth";
 import { ksh, STATUS_META, timeAgo } from "@/lib/utils";
 import { PhoneLookup } from "@/components/PhoneLookup";
 import { Button, EmptyState, PageHead } from "@/components/ui";
@@ -17,7 +18,16 @@ export default async function OrdersPage({
 }) {
   const { phone } = await searchParams;
   const user = await getSessionUser();
-  const lookupPhone = phone?.replace(/\D/g, "") || (user?.role === "customer" ? user.phone : "");
+  const ownPhone = user?.phone ? normalisePhone(user.phone) : "";
+  const requested = normalisePhone(phone ?? "");
+  /* A phone lookup only ever resolves to the signed-in account's own number.
+     Admins may search any number. Guests must use their tracking link. */
+  const lookupPhone =
+    user?.role === "admin"
+      ? requested || ownPhone
+      : ownPhone && (!requested || requested === ownPhone)
+        ? ownPhone
+        : "";
 
   const rows = lookupPhone
     ? await db
@@ -50,7 +60,7 @@ export default async function OrdersPage({
         }
       />
 
-      {user?.role !== "customer" && !phone && (
+      {user?.role === "admin" && !phone && (
         <div className="mt-5">
           <PhoneLookup />
         </div>
@@ -60,8 +70,8 @@ export default async function OrdersPage({
         <EmptyState
           className="mt-8"
           icon={<ClipboardList className="h-6 w-6" />}
-          title="No phone number yet"
-          sub="Enter the number you ordered with to see its history."
+          title="Sign in to see your order history"
+          sub="Or open the tracking link you received when you placed the order."
         />
       ) : rows.length === 0 ? (
         <EmptyState
@@ -106,8 +116,8 @@ export default async function OrdersPage({
       )}
 
       <p className="mt-7 mb-4 text-xs text-quiet">
-        Tip: try the demo customer <strong className="text-body/70">0722000111</strong> (Achieng) — she has a live
-        order at Baraka Shop.
+        Ordered as a guest? Use the tracking link from your order confirmation — it opens the order without an
+        account.
       </p>
     </div>
   );

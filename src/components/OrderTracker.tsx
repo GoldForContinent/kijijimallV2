@@ -57,7 +57,7 @@ type TrackData = {
   } | null;
 } | null;
 
-export function OrderTracker({ orderId }: { orderId: number }) {
+export function OrderTracker({ orderId, token }: { orderId: number; token?: string }) {
   const [data, setData] = useState<TrackData>(null);
   const [err, setErr] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -68,9 +68,11 @@ export function OrderTracker({ orderId }: { orderId: number }) {
   const routeLine = useRef<L.Polyline | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/order/${orderId}/track`, { cache: "no-store" });
+    const qs = new URLSearchParams({ ts: String(Date.now()) });
+    if (token) qs.set("t", token);
+    const res = await fetch(`/api/order/${orderId}/track?${qs.toString()}`, { cache: "no-store" });
     return res.json();
-  }, [orderId]);
+  }, [orderId, token]);
 
   useEffect(() => {
     let cancelled = false;

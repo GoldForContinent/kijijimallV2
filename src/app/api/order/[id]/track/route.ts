@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { orders, riders } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { canSeeOrder } from "@/lib/orderAccess";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
@@ -17,6 +18,12 @@ export async function GET(
 
   const [order] = await db.select().from(orders).where(eq(orders.id, numId));
   if (!order) {
+    return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+  }
+
+  /* Only the customer (via their link token, session phone) or admin / rider. */
+  const token = new URL(req.url).searchParams.get("t");
+  if (!(await canSeeOrder(order, token))) {
     return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
   }
 

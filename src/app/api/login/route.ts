@@ -4,8 +4,13 @@ import { users } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
 import { normalisePhone, verifyPassword } from "@/lib/auth";
 import { normaliseEmail } from "@/lib/identity";
+import { encodeSession, sessionCookie } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+
+/* One-tap demo sign-in is OFF unless DEMO_LOGIN=true, and it can never hand
+   out an admin session even when enabled. */
+const demoLoginEnabled = () => process.env.DEMO_LOGIN === "true";
 
 interface Body {
   action?: string;
@@ -29,17 +34,22 @@ export async function POST(req: Request) {
 
   if (body.action === "logout") {
     const res = NextResponse.json({ ok: true });
-    res.cookies.set("km_user", "", { path: "/", maxAge: 0 });
+    const cookie = sessionCookie("", 0);
+    res.cookies.set(cookie.name, cookie.value, cookie.options);
     return res;
   }
 
-  /* ---------- demo one-tap (seeded accounts, no password) ---------- */
+  /* ---------- demo one-tap (seeded accounts, no password) ----------
+     Opt-in only, and admins are explicitly excluded: demo mode must never be
+     a route to the admin console. */
   if (body.userId !== undefined) {
+    if (!demoLoginEnabled()) return bad("Demo sign-in is disabled.", 403);
     const id = Number(body.userId);
     if (!Number.isInteger(id) || id <= 0) return bad("Unknown account");
     const rows = await db.select().from(users).where(eq(users.id, id));
-    if (!rows[0]) return bad("Unknown account");
-    return withSession(rows[0]);
+    const demoUser = rows[0];
+    if (!demoUser || demoUser.role === "admin") return bad("Unknown account");
+    return withSession(demoUser);
   }
 
   /* ---------- email / phone / username + password ---------- */
@@ -56,19 +66,21 @@ export async function POST(req: Request) {
           .limit(1);
 
     const user = rows[0];
-    if (!user) return bad("We couldn't find an account with those details.", 401);
+    /* Same message whether the account exists or not — stops account enumeration. */
+    if (!user) return bad("Those details don't match an account.", 401);
 
-    /* demo accounts have no hash — an explicit password can't be checked,
-       so guide the user back to the one-tap list */
+    /* Demo accounts have no hash. If demo mode is on, point at the buttons;
+       otherwise answer exactly like "no such account" so the response can't
+       be used to enumerate users. */
     if (!user.passwordHash) {
-      return bad(
-        "This is a demo account — use the demo sign-in buttons below, or create your own account.",
-        403
-      );
+      if (demoLoginEnabled()) {
+        return bad("This is a demo account — use the demo sign-in buttons below.", 403);
+      }
+      return bad("Those details don't match an account.", 401);
     }
 
     if (!verifyPassword(body.password ?? "", user.passwordHash)) {
-      return bad("Wrong password. Try again.", 401);
+      return bad("Those details don't match an account.", 401);
     }
 
     return withSession(user);
@@ -82,10 +94,7 @@ function withSession(user: typeof users.$inferSelect) {
     ok: true,
     data: { user: { id: user.id, name: user.name, role: user.role } },
   });
-  res.cookies.set("km_user", String(user.id), {
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-    httpOnly: true,
-  });
+  const cookie = sessionCookie(encodeSession(user.id));
+  res.cookies.set(cookie.name, cookie.value, cookie.options);
   return res;
 }
