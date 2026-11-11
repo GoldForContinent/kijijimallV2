@@ -35,7 +35,7 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
   const [dropOffLng, setDropOffLng] = useState("");
   const [pay, setPay] = useState<Pay>("mpesa");
   const [err, setErr] = useState<string | null>(null);
-  const [phase, setPhase] = useState<"form" | "stkp" | "paid" | "done" | "error">("form");
+  const [phase, setPhase] = useState<"form" | "placing" | "done">("form");
   const [placed, setPlaced] = useState<{
     id: number;
     orderNo: string;
@@ -43,7 +43,7 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
     token: string;
   } | null>(null);
 
-  if (lines.length === 0 && phase !== "done" && phase !== "paid") {
+  if (lines.length === 0 && phase !== "done") {
     return (
       <div className="mt-16">
         <EmptyState
@@ -72,7 +72,7 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
     if (!address.trim()) return setErr("Where should the rider deliver? Add an address or landmark.");
     if (belowMin) return setErr(`Minimum order at ${firstLine?.storeName} is ${ksh(minOrder)}.`);
 
-    if (pay === "mpesa") setPhase("stkp");
+    setPhase("placing");
 
     try {
       const res = await fetch("/api/orders", {
@@ -103,12 +103,7 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
         return;
       }
       setPlaced({ id: data.id, orderNo: data.orderNo, total: data.total, token: data.token });
-      if (pay === "mpesa") {
-        setPhase("paid");
-        setTimeout(() => setPhase("done"), 1900);
-      } else {
-        setPhase("done");
-      }
+      setPhase("done");
       clear();
     } catch {
       setPhase("form");
@@ -127,7 +122,11 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
         <h1 className="font-display mt-5 text-2xl font-extrabold tracking-tight md:text-3xl">Asante, order in!</h1>
         <p className="mt-2 text-sm text-quiet">
           Order <strong className="price text-body/80">{placed.orderNo}</strong> · {ksh(placed.total)}{" "}
-          {pay === "mpesa" ? "· M-Pesa paid" : "· pay on delivery"}
+          · pay on delivery
+        </p>
+        <p className="mt-2 max-w-sm text-xs leading-relaxed text-quiet">
+          Pay <strong className="text-body/80">{ksh(placed.total)}</strong> by M-Pesa to the vendor&apos;s till or in
+          cash when the rider arrives. The vendor confirms your payment after handover.
         </p>
         <div className="tint mt-5 flex items-center gap-2.5 rounded-(--radius-md) px-5 py-4 text-sm font-bold">
           <PackageCheck className="h-4 w-4" />
@@ -255,9 +254,13 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
       <PayCard
         active={pay === "mpesa"}
         icon={<Smartphone className="h-5 w-5" />}
-        title="M-Pesa STK Push"
-        sub="Instant · vendor till"
+        title="Pay on delivery"
+        sub="M-Pesa or cash when your order arrives"
       />
+      <p className="mt-2 text-[11px] leading-relaxed text-quiet">
+        You are not charged now. Pay the vendor&apos;s M-Pesa till (or the rider in cash) on handover, then confirm
+        with the delivery code.
+      </p>
 
       {err && (
         <p className="mt-4 flex items-center gap-2 rounded-(--radius-md) bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
@@ -274,15 +277,13 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
         onClick={place}
         size="lg"
         full
-        disabled={phase === "stkp" || phase === "paid"}
+        disabled={phase === "placing"}
         className="mt-5 py-4 text-base"
       >
-        {phase === "stkp" || phase === "paid" ? (
+        {phase === "placing" ? (
           <>
-            <Loader2 className="anim-spin h-5 w-5" /> Processing…
+            <Loader2 className="anim-spin h-5 w-5" /> Placing order…
           </>
-        ) : pay === "mpesa" ? (
-          <>Place order · send STK push</>
         ) : (
           <>Place order · {ksh(subtotal)} + delivery</>
         )}
@@ -290,33 +291,6 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
       <p className="mt-3 pb-4 text-center text-[11px] text-quiet">
         By ordering you agree to meet the rider at your gate and verify the delivery code.
       </p>
-
-      {/* STK push simulation */}
-      {phase === "stkp" && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/60 p-6 backdrop-blur-sm">
-          <div className="anim-pop w-full max-w-sm rounded-(--radius-lg) bg-surface p-7 text-center shadow-2xl">
-            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full tint">
-              <Smartphone className="anim-pulse-soft h-8 w-8" />
-            </span>
-            <h3 className="font-display mt-4 text-lg font-extrabold">STK push sent</h3>
-            <p className="mt-1.5 text-sm text-quiet">
-              Approve the payment on <strong className="text-body/80">{phone || "your phone"}</strong>…
-            </p>
-            <div className="mt-4 flex items-center justify-center gap-2 text-xs font-bold text-quiet">
-              <Loader2 className="anim-spin h-4 w-4" /> Waiting for M-Pesa callback
-            </div>
-          </div>
-        </div>
-      )}
-      {phase === "paid" && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/60 p-6 backdrop-blur-sm">
-          <div className="anim-pop w-full max-w-sm rounded-(--radius-lg) bg-surface p-7 text-center shadow-2xl">
-            <CheckCircle2 className="mx-auto h-14 w-14" style={{ color: "var(--km-primary)" }} />
-            <h3 className="font-display mt-3 text-lg font-extrabold">Payment received</h3>
-            <p className="mt-1.5 text-sm text-quiet">M-Pesa confirmed · receipt saved to your order</p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -197,11 +197,14 @@ export async function POST(req: Request) {
     if (o.status !== "on_the_way") return NextResponse.json({ ok: false, error: "Mark on the way first" }, { status: 400 });
     if (otp !== o.deliveryOtp) return NextResponse.json({ ok: false, error: "Wrong delivery code" }, { status: 400 });
 
+    /* Delivery does not settle payment: the vendor confirms the M-Pesa/cash
+       receipt on their dashboard. Setting paid here marked unpaid orders paid. */
     const log: any[] = Array.isArray(o.statusLog) ? [...o.statusLog] : [];
     log.push({ status: "delivered", at: new Date().toISOString(), note: `Delivered by ${rider.name}, OTP verified` });
-    const update: any = { status: "delivered", statusLog: log, updatedAt: new Date() };
-    if (o.paymentStatus !== "paid") update.paymentStatus = "paid";
-    await db.update(orders).set(update).where(eq(orders.id, o.id));
+    await db
+      .update(orders)
+      .set({ status: "delivered", statusLog: log, updatedAt: new Date() })
+      .where(eq(orders.id, o.id));
     await db.update(riders).set({ jobsCount: sql`${riders.jobsCount} + 1` }).where(eq(riders.id, rider.id));
     return ok();
   }

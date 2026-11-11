@@ -260,6 +260,27 @@ export async function POST(req: Request) {
     return ok();
   };
 
+  /* A platform-fee settlement is earned when an order is both delivered and
+     paid, whatever order those two events arrive in. */
+  const settleIfDone = async (orderId: number) => {
+    const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
+    if (!o || o.storeId !== store.id) return;
+    if (o.status !== "delivered" || o.paymentStatus !== "paid") return;
+    if (!o.platformFee || o.platformFee <= 0) return;
+    const [existing] = await db
+      .select({ id: vendorSettlements.id })
+      .from(vendorSettlements)
+      .where(eq(vendorSettlements.orderId, orderId));
+    if (existing) return;
+    await db.insert(vendorSettlements).values({
+      orderId: o.id,
+      storeId: o.storeId,
+      platformFee: o.platformFee,
+      status: "pending",
+      dueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    });
+  };
+
   switch (action) {
     case "accept": {
       const isMenu =
@@ -283,17 +304,25 @@ export async function POST(req: Request) {
     case "pickup":
       return orderActions("on_the_way");
     case "deliver": {
-      await orderActions("delivered", () => ({ paymentStatus: "paid" as const }));
-      const [delivered] = await db.select().from(orders).where(eq(orders.id, Number(body.orderId)));
-      if (delivered && delivered.platformFee && delivered.platformFee > 0 && delivered.paymentStatus === "paid") {
-        await db.insert(vendorSettlements).values({
-          orderId: delivered.id,
-          storeId: delivered.storeId,
-          platformFee: delivered.platformFee,
-          status: "pending",
-          dueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        });
+      const orderId = Number(body.orderId);
+      await orderActions("delivered");
+      await settleIfDone(orderId);
+      return ok();
+    }
+    case "markPaid": {
+      /* The vendor confirms they received the customer's M-Pesa or cash. */
+      const orderId = Number(body.orderId);
+      const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
+      if (!o || o.storeId !== store.id) {
+        return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
       }
+      if (o.paymentStatus !== "paid") {
+        await db
+          .update(orders)
+          .set({ paymentStatus: "paid", updatedAt: new Date() })
+          .where(eq(orders.id, orderId));
+      }
+      await settleIfDone(orderId);
       return ok();
     }
     case "reject":

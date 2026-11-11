@@ -198,7 +198,7 @@ function QueueCard({ o, riders, act }: { o: VOrder; riders: VData["riders"]; act
                   setOtpErr(false);
                 }}
                 inputMode="numeric"
-                placeholder={`OTP (demo ${o.deliveryOtp})`}
+                placeholder="4-digit delivery code"
                 className={cn(
                   "price flex-1 rounded-full border bg-surface2 px-4 py-3 text-sm font-bold outline-none transition placeholder:text-faint focus:bg-surface",
                   otpErr ? "border-rose-400" : "border-edge focus:border-(--km-primary)"
