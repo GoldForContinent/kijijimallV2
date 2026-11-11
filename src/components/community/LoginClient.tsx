@@ -246,7 +246,8 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
               <Link href="/signup" className="font-bold" style={{ color: "var(--km-accent)" }}>Create one</Link>
             </p>
 
-            {/* demo users */}
+            {/* demo users — only rendered when DEMO_LOGIN=true on the server */}
+            {accounts.length > 0 && (
             <div className="mt-7 border-t border-edge pt-5">
               <p className="mb-3 text-[10px] font-extrabold uppercase tracking-wider text-faint">Demo accounts — click to explore</p>
               <div className="space-y-2">
@@ -274,6 +275,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
                 })}
               </div>
             </div>
+            )}
 
             <p className="mt-4 text-center text-[10px] text-faint">Auth endpoint: /api/login · secured connection</p>
           </div>

@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { randomBytes, randomInt } from "node:crypto";
 import { db } from "@/db";
 import { orders, products, deals, stores, zones } from "@/db/schema";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { OrderItem } from "@/db/schema";
 import { notifyByPhone } from "@/lib/notify";
+import { normalisePhone } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +36,16 @@ interface OrderBody {
 export async function GET(req: Request) {
   const { getSessionUser } = await import("@/lib/session");
   const user = await getSessionUser();
+  if (!user) return NextResponse.json({ ok: false, error: "Sign in first." }, { status: 401 });
+
   const { searchParams } = new URL(req.url);
   const phoneParam = searchParams.get("phone");
-  const phone = (phoneParam?.replace(/\D/g, "") || (user?.role === "customer" ? user.phone : "") || "").trim();
-
-  if (!user) return NextResponse.json({ ok: false, error: "Sign in first." }, { status: 401 });
+  /* Only admins may look up an arbitrary phone; everyone else is pinned to the
+     number on their own account, so ?phone= can't be used to read strangers'
+     order history. */
+  const phone = normalisePhone(
+    user.role === "admin" && phoneParam ? phoneParam : (user.phone ?? "")
+  );
   if (!phone) return NextResponse.json({ ok: true, data: [] });
 
   const { desc } = await import("drizzle-orm");
@@ -193,9 +200,13 @@ export async function POST(req: Request) {
 
   const deliveryFee = store.deliveryFee;
   const total = subtotal + deliveryFee;
-  const otp = String(Math.floor(1000 + Math.random() * 9000));
-  const orderNo = `KM-${(zone?.slug ?? "RFK").toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const otp = String(randomInt(1000, 10000));
+  const orderNo = `KM-${(zone?.slug ?? "RFK").toUpperCase()}-${randomInt(1000, 10000)}`;
   const platformFee = resolved.reduce((a, i) => a + (i.platformFee ?? 0), 0);
+  /* Random tracking secret: the customer's link carries it, so the delivery
+     code and address are only visible to whoever holds that link. */
+  const publicToken = randomBytes(18).toString("base64url");
+  const customerPhone = normalisePhone(body.customerPhone);
 
   const [order] = await db
     .insert(orders)
@@ -205,7 +216,7 @@ export async function POST(req: Request) {
       storeId: store.id,
       flowType: "shop",
       customerName: body.customerName.trim(),
-      customerPhone: body.customerPhone.trim(),
+      customerPhone,
       address: body.address?.trim(),
       notes: body.notes?.trim(),
       dropOffLat: body.dropOffLat ?? null,
@@ -219,16 +230,25 @@ export async function POST(req: Request) {
       platformFee,
       status: "placed",
       deliveryOtp: otp,
+      publicToken,
       statusLog: placedLog,
     })
     .returning();
 
   void notifyByPhone(
-    body.customerPhone.trim(),
+    customerPhone,
     "Order placed",
     `${store.name} — ${orderNo} · KSh ${order.total}. We'll update you as it moves.`,
-    `/order/${order.id}`
+    `/order/${order.id}?t=${publicToken}`
   );
 
-  return NextResponse.json({ ok: true, id: order.id, orderNo: order.orderNo, total: order.total, otp });
+  /* The OTP is deliberately NOT returned here — it lives behind the tracking
+     token so that guessing an order id exposes nothing. */
+  return NextResponse.json({
+    ok: true,
+    id: order.id,
+    orderNo: order.orderNo,
+    total: order.total,
+    token: publicToken,
+  });
 }

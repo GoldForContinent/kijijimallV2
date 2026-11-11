@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { consultations, housing, listings, riders, stores, users, wishlists } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getSessionUser } from "@/lib/session";
+import { getSessionUser, sessionCookie } from "@/lib/session";
 import { hashPassword, isPasswordStrong, verifyPassword } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -88,6 +88,7 @@ export async function DELETE(req: Request) {
   await db.delete(users).where(eq(users.id, me.id));
 
   const res = NextResponse.json({ ok: true });
-  res.cookies.set("km_user", "", { path: "/", maxAge: 0 });
+  const cookie = sessionCookie("", 0);
+  res.cookies.set(cookie.name, cookie.value, cookie.options);
   return res;
 }

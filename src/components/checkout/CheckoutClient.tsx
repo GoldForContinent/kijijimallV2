@@ -36,7 +36,12 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
   const [pay, setPay] = useState<Pay>("mpesa");
   const [err, setErr] = useState<string | null>(null);
   const [phase, setPhase] = useState<"form" | "stkp" | "paid" | "done" | "error">("form");
-  const [placed, setPlaced] = useState<{ id: number; orderNo: string; total: number } | null>(null);
+  const [placed, setPlaced] = useState<{
+    id: number;
+    orderNo: string;
+    total: number;
+    token: string;
+  } | null>(null);
 
   if (lines.length === 0 && phase !== "done" && phase !== "paid") {
     return (
@@ -97,7 +102,7 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
         setErr(data.error ?? "Something went wrong placing your order.");
         return;
       }
-      setPlaced({ id: data.id, orderNo: data.orderNo, total: data.total });
+      setPlaced({ id: data.id, orderNo: data.orderNo, total: data.total, token: data.token });
       if (pay === "mpesa") {
         setPhase("paid");
         setTimeout(() => setPhase("done"), 1900);
@@ -130,7 +135,7 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
           <span className="text-xs font-semibold opacity-70">— shown on your tracking page</span>
         </div>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Button href={`/order/${placed.id}`} size="lg">
+          <Button href={`/order/${placed.id}?t=${encodeURIComponent(placed.token)}`} size="lg">
             <MapPin className="h-4 w-4" /> Track my order
           </Button>
           <Button href="/" variant="outline" size="lg">

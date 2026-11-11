@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { stores, storePhotos, users } from "@/db/schema";
+import { stores, storePhotos } from "@/db/schema";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 
@@ -15,15 +15,7 @@ async function resolveStoreAndUser(slug: string) {
   const user = await getSessionUser();
   let isOwner = false;
   if (user) {
-    isOwner =
-      user.role === "admin" ||
-      user.storeId === store.id ||
-      store.ownerId === user.id ||
-      (await db
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.id, user.id)))
-        .some((u) => u.id === user.id);
+    isOwner = user.role === "admin" || user.storeId === store.id || store.ownerId === user.id;
   }
   return { error: null, store, user, isOwner } as const;
 }
