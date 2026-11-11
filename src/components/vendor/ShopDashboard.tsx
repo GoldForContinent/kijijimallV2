@@ -191,6 +191,18 @@ function PackCard({
         <span className="price font-display font-extrabold">{ksh(o.total)}</span>
       </div>
 
+      {o.paymentStatus !== "paid" && o.status !== "cancelled" && o.status !== "rejected" && (
+        <Button
+          onClick={() => run("markPaid", { orderId: o.id })}
+          disabled={busy}
+          variant="outline"
+          full
+          className="mt-2.5"
+        >
+          <Check className="h-4 w-4" /> Mark paid — M-Pesa / cash received
+        </Button>
+      )}
+
       <div className="mt-3.5 space-y-2">
         {o.status === "placed" && (
           <div className="grid grid-cols-2 gap-2.5">
@@ -232,7 +244,7 @@ function PackCard({
                   setOtpErr(false);
                 }}
                 inputMode="numeric"
-                placeholder={`OTP (is it ${o.deliveryOtp}? demo)`}
+                placeholder="4-digit delivery code"
                 className={cn(
                   "price flex-1 rounded-full border bg-surface2 px-4 py-3 text-sm font-bold outline-none transition placeholder:text-faint focus:bg-surface",
                   otpErr ? "border-rose-400" : "border-edge focus:border-(--km-primary)"
@@ -1019,7 +1031,9 @@ function SettlementsTab({ data }: { data: VData }) {
               <li key={s.id} className="flex items-center justify-between p-3 rounded-(--radius-md) border border-edge bg-surface">
                 <div>
                   <p className="text-sm font-semibold">Order-related settlement</p>
-                  <p className="text-xs text-quiet">Due {new Date(s.dueAt ?? Date.now()).toLocaleDateString()}</p>
+                  <p className="text-xs text-quiet">
+                    Due {s.dueAt ? new Date(s.dueAt).toLocaleDateString() : "on delivery"}
+                  </p>
                 </div>
                 <span className="font-bold" style={{ color: "var(--km-accent)" }}>
                   KSh {s.platformFee}

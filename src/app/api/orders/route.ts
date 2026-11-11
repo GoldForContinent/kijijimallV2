@@ -2,12 +2,15 @@ import { NextResponse } from "next/server";
 import { randomBytes, randomInt } from "node:crypto";
 import { db } from "@/db";
 import { orders, products, deals, stores, zones } from "@/db/schema";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, gte, sql } from "drizzle-orm";
 import type { OrderItem } from "@/db/schema";
 import { notifyByPhone } from "@/lib/notify";
 import { normalisePhone } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+
+/** Thrown inside the checkout transaction to roll back stock reservations. */
+class CheckoutError extends Error {}
 
 interface CartItemIn {
   productId: number;
@@ -104,7 +107,12 @@ export async function POST(req: Request) {
   const [zone] = await db.select().from(zones).where(eq(zones.id, store.zoneId));
 
   /* ---------- server-side price & stock verification (never trust the client) ---------- */
+  type StockOp =
+    | { kind: "product"; id: number; qty: number; name: string }
+    | { kind: "deal"; id: number; qty: number; name: string };
+
   const resolved: OrderItem[] = [];
+  const stockOps: StockOp[] = [];
   const now = new Date();
 
   for (const it of items) {
@@ -153,10 +161,8 @@ export async function POST(req: Request) {
       dealId = deal.id;
       itemPlatformFee = feePerUnit(unit) * qty;
       itemBasePrice = unit - itemPlatformFee / qty;
-      await db
-        .update(deals)
-        .set({ sold: sql`${deals.sold} + ${qty}` })
-        .where(eq(deals.id, deal.id));
+      /* Reserve inside the transaction below — never before the basket is valid. */
+      stockOps.push({ kind: "deal", id: deal.id, qty, name: dealProd.name });
     } else {
       const [prod] = await db.select().from(products).where(and(eq(products.id, Number(it.productId)), eq(products.isActive, true)));
       if (!prod || prod.storeId !== store.id) {
@@ -170,7 +176,7 @@ export async function POST(req: Request) {
       image = prod.image ?? undefined;
       itemPlatformFee = feePerUnit(unit) * qty;
       itemBasePrice = unit - itemPlatformFee / qty;
-      await db.update(products).set({ stock: sql`${products.stock} - ${qty}` }).where(eq(products.id, prod.id));
+      stockOps.push({ kind: "product", id: prod.id, qty, name: prod.name });
     }
 
     resolved.push({
@@ -208,32 +214,72 @@ export async function POST(req: Request) {
   const publicToken = randomBytes(18).toString("base64url");
   const customerPhone = normalisePhone(body.customerPhone);
 
-  const [order] = await db
-    .insert(orders)
-    .values({
-      orderNo,
-      zoneId: store.zoneId,
-      storeId: store.id,
-      flowType: "shop",
-      customerName: body.customerName.trim(),
-      customerPhone,
-      address: body.address?.trim(),
-      notes: body.notes?.trim(),
-      dropOffLat: body.dropOffLat ?? null,
-      dropOffLng: body.dropOffLng ?? null,
-      items: resolved,
-      subtotal,
-      deliveryFee,
-      total,
-      paymentMethod: "mpesa",
-      paymentStatus: "pending",
-      platformFee,
-      status: "placed",
-      deliveryOtp: otp,
-      publicToken,
-      statusLog: placedLog,
-    })
-    .returning();
+  /* Stock is reserved and the order is written in one transaction: any failure
+     (sold out, deal ended, insert error) rolls back every decrement, so a
+     rejected checkout can never eat inventory. */
+  let order: typeof orders.$inferSelect;
+  try {
+    order = await db.transaction(async (tx) => {
+      for (const op of stockOps) {
+        if (op.kind === "product") {
+          const updated = await tx
+            .update(products)
+            .set({ stock: sql`${products.stock} - ${op.qty}` })
+            .where(and(eq(products.id, op.id), gte(products.stock, op.qty)))
+            .returning({ id: products.id });
+          if (updated.length === 0) {
+            throw new CheckoutError(`${op.name} just sold out — refresh your basket and try again.`);
+          }
+        } else {
+          const updated = await tx
+            .update(deals)
+            .set({ sold: sql`${deals.sold} + ${op.qty}` })
+            .where(and(eq(deals.id, op.id), sql`${deals.sold} + ${op.qty} <= ${deals.stockLimit}`))
+            .returning({ id: deals.id });
+          if (updated.length === 0) {
+            throw new CheckoutError(`The deal on ${op.name} just ended — refresh the store and try again.`);
+          }
+        }
+      }
+
+      const [created] = await tx
+        .insert(orders)
+        .values({
+          orderNo,
+          zoneId: store.zoneId,
+          storeId: store.id,
+          flowType: "shop",
+          customerName: body.customerName.trim(),
+          customerPhone,
+          address: body.address?.trim(),
+          notes: body.notes?.trim(),
+          dropOffLat: body.dropOffLat ?? null,
+          dropOffLng: body.dropOffLng ?? null,
+          items: resolved,
+          subtotal,
+          deliveryFee,
+          total,
+          paymentMethod: "mpesa",
+          paymentStatus: "pending",
+          platformFee,
+          status: "placed",
+          deliveryOtp: otp,
+          publicToken,
+          statusLog: placedLog,
+        })
+        .returning();
+      return created;
+    });
+  } catch (e) {
+    if (e instanceof CheckoutError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: 400 });
+    }
+    console.error("[orders] checkout failed:", e);
+    return NextResponse.json(
+      { ok: false, error: "We couldn't place your order. Please try again." },
+      { status: 500 }
+    );
+  }
 
   void notifyByPhone(
     customerPhone,

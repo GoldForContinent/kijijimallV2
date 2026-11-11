@@ -723,15 +723,13 @@ export async function POST(req: Request) {
         status: typeof newStatus;
         statusLog: StatusEntry[];
         updatedAt: Date;
-        paymentStatus?: string;
       } = {
         status: newStatus,
         statusLog: log,
         updatedAt: new Date(),
       };
-      if (newStatus === "delivered" && existing.paymentStatus !== "paid") {
-        updateData.paymentStatus = "paid";
-      }
+      /* Delivering an order does not mean it was paid. Payment is confirmed
+         separately by the vendor (markPaid) after the M-Pesa/cash receipt. */
 
       await db.update(orders).set(updateData).where(eq(orders.id, orderId));
       await auditLog(admin.name, "orderStatus", "order", orderId, { status: newStatus, note });
@@ -759,7 +757,6 @@ export async function POST(req: Request) {
         .update(orders)
         .set({
           status: "delivered",
-          paymentStatus: "paid",
           statusLog: log,
           updatedAt: new Date(),
         })
