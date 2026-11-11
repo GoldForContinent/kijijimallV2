@@ -381,8 +381,8 @@ Supporting changes:
   - a column written inside a `sql` template in the SELECT list renders **unqualified**, so a correlated subquery silently rebound `orders.user_id` to `orders.id` — every account looked like it had one order;
   - a backslash in a JavaScript template literal is eaten by the language, so the non-digit regex was stripping the letter D instead of every non-digit.
 
-### Phase 2 — Payments & Ledger (6–10 d)
-Replaces the settings-key ledger and unblocks refunds, reconciliation, and payout history. Also the moment to decide M-Pesa STK vs pay-on-delivery.
+### Phase 2 — Payments & Ledger (6–10 d) — **reshaped by `PAYMENT_MODEL.md`**
+Now "Vendor Fees, Agreements & Settlements": 2a agreement + fee ledger + honest checkout (3–4 d, no provider needed), 2b collecting the cut from vendors via Daraja (4–6 d), 2c automatic customer-payment verification (3–5 d + per-transaction cost), 2d the admin tab (2 d).
 
 ### Phase 3 — Analytics & Reporting (5–8 d)
 Only meaningful once payments and user linkage are truthful. Reuse the Phase 0 aggregate endpoints.
@@ -437,7 +437,7 @@ Every migration goes through `supabase db query --linked -f` per AGENTS.md, with
 
 ## 9. Decisions needed from the owner
 
-1. **Payments:** integrate Safaricom Daraja STK now, or stay pay-on-delivery? This determines whether the Payment tab is a reconciliation tool or a simple ledger, and whether refunds are automated or manual.
+1. ~~**Payments:** integrate Safaricom Daraja STK now, or stay pay-on-delivery?~~ — **decided** (see `PAYMENT_MODEL.md`): money goes **direct to the vendor**, the platform never holds it; the platform's cut (markup / commission / subscription) is charged **to the vendor** and collected on the platform's own paybill; customers see the vendor's till and amount at checkout, claim payment with their M-Pesa code, and the **vendor confirms before the order moves**; every vendor signs a versioned, click-through agreement at signup (KICA §83J makes it enforceable). Still open: the Daraja vs aggregator choice for automatic customer-payment verification, and lawyer-drafted agreement wording.
 2. **Payouts:** M-Pesa B2C automated, or manual bank/M-Pesa with admin marking paid?
 3. **Email/SMS:** which providers, and do you have a domain + Kenyan sender ID?
 4. **Admin roles:** one admin tier, or RBAC (super-admin / ops / finance / support)? This changes the permissions model in Phase 0 and is expensive to retrofit. — **built as one admin tier** (Phase 1) with guard rails: nobody can change their own role, and the last active admin cannot be demoted or suspended. If you want tiers, this is the moment to say so — the role field and the audit log are already in place.
