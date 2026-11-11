@@ -8,6 +8,8 @@
 
 ## 1. What you asked for
 
+**First message:**
+
 1. Customer's money goes **straight to the vendor** — you never hold it.
 2. Your cut is one of: the **difference** on a premium price, a **subscription**, or a **commission** per the store's monetization plan.
 3. At checkout the customer sees the **exact paybill/till and amount**, pays, enters their M-Pesa code, and marks it paid.
@@ -15,13 +17,22 @@
 5. Vendors sign a **binding online agreement at signup** committing to pay your cut daily.
 6. You never want to be the party handling money for vendors.
 
-**My verdict: 1, 2, 3, 4 and 6 are right. Two parts of 2 need inverting, and 5 is enforceable but needs building properly.** Details below.
+**Then you asked:** *what if the money comes into my own paybill instead — I take my fee off the top and send the vendor their difference, and only then can they accept the order? The problem is transaction costs will be high.*
+
+**My verdict:**
+
+- Your instinct that you should not be handling money **for vendors** is right. But note the distinction: *holding the customer's money and paying the vendor* (custody) is a different job from *collecting a fee from the vendor* — and the second one is the part that actually needs your agreement and your enforcement.
+- **The fee must be collected from the vendor, not hidden in the customer's payment** (§2). This is true in *both* models. It is the single change that makes the rest work.
+- **Custody (§4) is viable, and once the payouts are batched it is the cheapest route to automatic collection** — ~0.55% inbound, ~KES 0 outbound per order. Your "transaction costs will be high" worry is real, but it comes from paying the vendor *per order*, and you don't need to. On a KSh 1,000 order with a 5% fee, custody-with-batching costs you about **KES 5.50 — 11% of your fee** — against **KES 0** for direct-to-vendor and **KES 1–25** for an aggregator.
+- **Custody buys you the thing direct-to-vendor cannot give you:** the fee is deducted at source, so no vendor ever owes you money, the "daily cut" enforcement problem disappears, payment verification is automatic, and your Ledger tab finally tells the truth.
+- **Custody also costs you things you must weigh honestly:** a float, reconciliation, refunds that become your problem, B2C reversals that cannot be automated, and a regulatory question (**get a lawyer and Safaricom on this before you build — I am not the right authority, and neither am I able to tell you it is fine**).
+- **The agreement (5) is enforceable** (KICA §83J) — but a scanned signature is not, and what actually proves it is the evidence trail (§5).
 
 ---
 
 ## 2. The one thing that has to change: the fee must be collected **vendor-side**, not hidden in the customer's payment
 
-Today the platform fee is an *invisible markup*: the customer pays `price + fee` into the **vendor's** till, and the vendor is supposed to hand your cut back to you. Under your new model that becomes your single biggest problem:
+Today the platform fee is an *invisible markup*: the customer pays `price + fee` into the **vendor's** till, and the vendor is supposed to hand your cut back to you. Under either model that becomes your single biggest problem:
 
 - Your revenue depends entirely on a vendor voluntarily remitting money you never touched.
 - You have no receipt, no ledger, no proof — only "you owe us the difference".
@@ -55,15 +66,15 @@ All three settle the same way: **accrual in your ledger daily, collection weekly
 
 ---
 
-## 3. The customer→vendor payment: three options, one recommendation
+## 3. The customer→vendor payment: four options, and the numbers
 
 I checked what the M-Pesa rails actually allow. The important finding: **there is no API to read a vendor's M-Pesa statement.** Safaricom's own FAQ states there is no C2C API available, and a C2B callback only reaches the platform if the paybill is *registered to the platform*. So the platform can only verify a payment automatically when it initiated the payment itself.
 
 | Option | How it works | Platform verifies automatically? | Custody risk | Verdict |
 |---|---|---|---|---|
-| **A. Manual claim + vendor confirms** | Customer pays the vendor's own till, enters the M-Pesa code, marks "I have paid"; vendor checks their statement and confirms | **No** | None | **Start here** |
-| **B. Third-party STK aggregator** | A provider (KiPay, Onasis, IntaSend) pushes STK to the vendor's destination till/paybill and webhooks you | Yes | None — they settle straight to the vendor | Good upgrade, but see costs |
-| **C. Platform master paybill + vendor sub-tills** | You own the master paybill, each vendor gets a sub-till (this is what `stores.mpesa_till` was designed for) | Yes | **Yes — you hold the float** until you pay vendors out | Contradicts your goal |
+| **A. Manual claim + vendor confirms** | Customer pays the vendor's own till, enters the M-Pesa code, marks "I have paid"; vendor checks their statement and confirms | **No** | None | Free, but no leverage over the vendor's fee — see §2 |
+| **B. Third-party STK aggregator** | A provider (KiPay, Onasis, IntaSend) pushes STK to the vendor's destination till/paybill and webhooks you | Yes | None — they settle straight to the vendor | Good upgrade, but KSh 1–25 per order |
+| **C. Platform custody** | The customer pays **your** paybill/till; you deduct the fee and pay the vendor (B2C, or Safaricom sub-till settlement) | Yes | **Yes — you hold the float** | **See §4 — with batched payouts this is the cheapest route to automatic collection** |
 | **D. Vendor's own Daraja account** | Each vendor onboards with Safaricom Daraja and shares their consumer key/secret/passkey; you push STK and receive callbacks; money lands in the vendor's own account | Yes | None | Works, heavy for SMEs |
 
 ### Option A — what you proposed — is sound, with one important condition
@@ -85,13 +96,74 @@ Aggregators push STK to a destination till/paybill and webhook you the result, a
 - **Cost is per transaction and it is not small for small baskets:** roughly KSh 1–25 per successful payment. On a KSh 400 basket that is up to 3% — which can be the entire platform fee. Any per-transaction cost has to sit *below* your margin on small orders, or the model is loss-making for cheap goods (which is most of your catalogue right now).
 - **The STK prompt shows the aggregator's name, not "KijijiMall".** Customers will ask why they are paying a company they have never heard of, and vendors will get confused about where the money lands.
 
-### Option C — the master paybill with sub-tills — is the one to avoid
+### Option C — platform custody — is worth a proper look
 
-It is technically the cleanest UX and it is what the schema was originally sketched for (`stores.mpesa_till` is documented as "the vendor's M-Pesa sub-till under the master paybill"). But it means **you hold the money** until you pay vendors out, which is exactly the burden you are trying to avoid, and it adds reconciliation plus a regulatory perimeter (a business that holds customers' money and settles to third parties is much closer to a payment service). Keep the field; do not build on it.
+It is technically the cleanest UX, and the schema was originally sketched for it (`stores.mpesa_till` is documented as "the vendor's M-Pesa sub-till under the master paybill"). It means **you hold the money** until you pay vendors out, which adds reconciliation and a regulatory perimeter (a business that holds customers' money and settles to third parties is much closer to a payment service).
+
+**But with the 2026 tariff numbers in hand, it is no longer obviously the expensive one — see §4.** Don't dismiss it on cost alone; dismiss it only if the regulatory answer is bad.
 
 ---
 
-## 4. The vendor agreement — yes, and it is worth real money
+## 4. Option C in detail — your own paybill, you deduct the fee, you pay the vendor
+
+> **Your proposal:** the customer pays into **your** paybill, you take your fee off the top, you send the vendor their difference with B2C, and only then can the vendor accept the order.
+
+This is the "platform as merchant of record" model, and it is the one most Kenyan marketplaces actually run. It is also the only option where the fee is collected **at source**, so the vendor never owes you anything. That is worth a lot — the entire enforcement ladder in §4 disappears.
+
+**The cost worry is real but it is an artefact of paying per order.** Here are the 2026 published Safaricom tariffs (confirm with your account manager — these are the consumer/business tariff pages, not a quote):
+
+| Rail | Who pays | 2026 cost |
+|---|---|---|
+| **Customer → platform** via Lipa na M-Pesa **Buy Goods (Till)** | the platform | **KES 0** up to KSh 500, then **0.55%** up to KSh 36,363, capped at KSh 200 |
+| **Customer → platform** via **Pochi la Biashara (Paybill)** | depends on the tariff you pick | KSh 0 – 108 per transaction; "customer pays" tariffs push it to the buyer |
+| **Platform → vendor** via **Daraja B2C** | the platform | **KES 0 – 13 per payout** (registered users), minimum KSh 10, max KSh 250,000 per transaction |
+| **Customer → vendor's own till** (no platform involvement) | the *vendor* | 0 up to KSh 500, then 0.55% — **the platform pays nothing** |
+
+### The cost per order, three ways
+
+For a **KSh 1,000 order** where your fee is 5% (KSh 50):
+
+| Model | Platform's cost | As % of your KSh 50 fee |
+|---|---|---|
+| **A.** Direct to vendor, vendor confirms | **KES 0** (the vendor absorbs the 0.55%) | 0% |
+| **B.** Third-party aggregator | **KES 1 – 25** | **2 – 50% of your fee** |
+| **C.** Your paybill + **B2C per order** | KSh 5.50 + ~13 = **~KES 18.50** | **~37% of your fee** |
+| **C'.** Your paybill + **batched weekly payouts** | KSh 5.50 + (13 ÷ orders per vendor per week) ≈ **KES 5.50** | **~11% of your fee** |
+
+Read that last row again: **batching is what makes this model cheap.** The B2C fee is a flat KSh 0–13 *per payout*, so if you pay a vendor once a week instead of once per order, the outbound cost per order collapses to almost nothing. Only the 0.55% inbound remains — and on orders under KSh 500, even that is zero, which is most of a Kenyan grocery catalogue.
+
+**So: your instinct to pay the vendor before they accept is what makes it expensive, and you don't need it.**
+
+### Why you don't need it
+
+In this model the platform already knows the money arrived — the Daraja callback tells you. So the gate on the order should be **"the platform confirmed the customer paid"** (instant, automatic, no human), not **"the vendor received their money"** (days later, and not yet true if you batch).
+
+The vendor's flow becomes: *"Paid. KSh 950 is yours. Payout on Friday."* — they accept and prepare immediately, they see a running balance, and their money arrives on a schedule they can plan around. That is how every marketplace works, and vendors understand it immediately.
+
+### The real costs of this model (not the rail fees)
+
+1. **You hold a float.** Between collection and payout you are holding other people's money. Weekly payouts mean you hold about a week of GMV. B2C debits your *utility account*, so it has to be funded.
+2. **Refunds become your problem.** "I never got it" → you refund from your float, via a B2C that **cannot be reversed through the API** (Safaricom reversals are a manual job on the org portal). In the direct-to-vendor model that cost and that exposure sit with the vendor.
+3. **Reconciliation is now your job.** Every order needs: the customer payment, the fee accrual, the payout allocation and the payout confirmation, tied out. Phase 0 already gave you `order_payments`, `payouts` and `cod_settlements`; Phase 2 needs a daily reconciliation job and a weekly payout run (Supabase `pg_cron` is available).
+4. **Payout failures are normal.** Recipient not on M-Pesa, limit breach, insufficient balance in your utility account. You need a retry queue and a "paid manually" fallback — the `payouts` table is already shaped for it.
+5. **Regulatory perimeter — check this before you build.** A business that receives customers' money and settles it to third parties is materially closer to a payment intermediary (CBK licensing, trust-account rules) than a business that never touches the money. Many Kenyan marketplaces run this model under a licensed PSP or a bank partner. **Get a lawyer and Safaricom to confirm where you sit** before you go live with a float. I am not qualified to tell you that you are fine.
+6. **B2C limits.** KSh 10 minimum, KSh 250,000 maximum per transaction (some sources say new merchants start at KSh 500,000/txn and KSh 2.5M/day). Confirm your ceilings with your account manager before promising vendors same-day payouts.
+
+### What the custody model buys you that the others do not
+
+- **The fee is deducted, never owed.** No vendor can "forget" to pay you, and no agreement has to be enforced for money. The agreement becomes a conduct contract (listing quality, delivery, refunds, disputes) — much easier to write, easier to sign, far less likely to cause friction at signup.
+- **Real money in the Ledger & Payouts tab.** True GMV, true vendor balances, true fee revenue. The audit flagged the current finance tab as counting every order status; that gets fixed for free.
+- **You control pricing.** You can fund promos, subsidise delivery, run flash sales, and absorb a bad week — all of which are impossible when the vendor holds the money.
+- **Disputes are solvable.** You can refund, and you can see the payment.
+- **Instant, automatic verification.** No customer code, no vendor statement checking, no "he said / she said".
+
+### The cost of the custody model vs. the direct-to-vendor model, in one line
+
+Direct-to-vendor is **free** and gives you **no leverage** and a collection problem. Custody costs you **~0.55%**, a float, reconciliation and a regulatory conversation — and gives you **automatic collection, real leverage and a solvable dispute process**.
+
+---
+
+## 5. The vendor agreement — yes, and it is worth real money
 
 **It is enforceable.** Kenya's KICA §83J recognises electronic contracts: a contract "shall not be denied validity and enforceability solely on the ground that it was created by use of electronic message(s)", and offer and acceptance by electronic message is valid formation. The Business Laws (Amendment) Act 2020 amended the Law of Contract Act so that contracts can be signed electronically.
 
@@ -118,7 +190,7 @@ Store it in an `agreements` table with a version history — this is Phase 2 wor
 
 ---
 
-## 5. What this means for the build
+## 6. What this means for the build
 
 Phase 2 stops being "Payments & Ledger" and becomes **"Vendor Fees, Agreements & Settlements"**.
 
@@ -131,25 +203,30 @@ Works under every variant of the model, so build it first:
 - Vendor dashboard: **"Confirm payment"** action, and the accept/preparing action is blocked until payment is confirmed.
 - `order_payments` gains: `pay_to` (till/paybill), `customer_code`, `claimed_at`, `verification` (claimed | vendor_confirmed | disputed), `confirmed_by`, `confirmed_at`.
 
-### 2b — Collecting your cut from vendors (4–6 days, needs Daraja)
-- Your own paybill + Daraja app (sandbox first).
-- Fee push to the vendor's phone (STK push), **weekly** settlement with a statement; **monthly standing order** for subscriptions.
-- Callback closes the ledger row automatically; unmatched or failed pushes go to a collections queue.
-- Vendor statement page: what accrued, what was paid, what is outstanding.
+### 2b — Custody: your paybill + Daraja (4–6 days, needs Safaricom onboarding)
+*Only if you pick the custody model.* Prerequisites: your own paybill/till, a Daraja app (sandbox first, 2–5 business days to go live), and a `DATABASE_URL`-style secret for the consumer key/secret/passkey.
 
-### 2c — Automatic customer payment verification (3–5 days + running cost)
-Only worth it when volume justifies it. Pick **B** (aggregator) or **D** (vendor's own Daraja) — and check the per-transaction cost against your margin on cheap baskets first.
+- STK push to the platform's till at checkout; the callback closes the payment and unblocks the order (no vendor verification needed).
+- Fee accrues to `vendor_settlements` per order (the table already exists from Phase 0).
+- **Weekly payout run**: one B2C per vendor per week for the sum of their settled orders' net amounts → `payouts` row → their statement updates. Optional paid "same-day payout" per vendor.
+- Callback closes the ledger row automatically; failed payouts go to a retry queue.
+- Daily reconciliation job (pg_cron) that ties orders → payments → fees → payouts.
+
+### 2c — Direct-to-vendor instead (2–3 days, no provider)
+*If you pick the manual model.* The vendor's till on screen, the customer claims with their code, the vendor confirms from their statement, and the vendor pays **you** the fee (weekly STK push or monthly standing order). The vendor's fee collection rail is Daraja too — you are pushing to *their* phone, not paying *them*.
 
 ### 2d — Admin tab "Vendor Fees & Agreements"
 Per vendor: plan, agreement status and version, accrued vs settled, disputes, and the ability to waive or adjust a fee (always audited).
 
 ---
 
-## 6. What I need from you
+## 7. What I need from you
 
-1. **Do you accept the inversion?** The fee should be charged to the vendor and collected by you (STK push / standing order), rather than being embedded in the customer's payment and remitted by the vendor. Everything else in this memo follows from that answer. *My recommendation: yes.*
-2. **Which fee schedule is the default for a new vendor?** Markup (premium price), commission, or subscription — and can a vendor switch, or is it fixed for a term? *My recommendation: commission by default, subscription as the upgrade, markup only where you negotiate it — and make the fee visible on the checkout either way.*
-3. **Is the platform fee disclosed to the customer?** *My recommendation: yes — it is both the safer position under consumer-protection law and the stronger contractual position against a vendor.*
-4. **Do you want the customer→vendor payment automatic (aggregator cost per transaction) or manual (free, vendor confirms)?** *My recommendation: manual now, aggregator when volume justifies it.*
-5. **Who drafts the agreement?** *My recommendation: a Kenyan advocate, using this memo as the brief, with the terms table and fee definitions I can prepare.*
-6. **Do you want daily accrual with weekly collection, or genuinely daily collection?** *My recommendation: daily accrual, weekly collection.*
+1. **Custody or direct-to-vendor?** The cost difference is ~0.55% plus a float and reconciliation (custody) versus zero and a collection problem (direct-to-vendor). Custody also removes the need to enforce the daily cut, and gives you the Ledger tab, pricing control and automatic verification. *My recommendation: **custody with batched weekly payouts** — but confirm the regulatory position with a lawyer and Safaricom first, because that is the one thing I cannot answer for you.*
+2. **If custody: is a weekly payout schedule acceptable to your vendors?** (Same-day is possible via a paid instant-payout option, but it costs a B2C per order again.)
+3. **Do you accept the inversion?** The fee is charged to the vendor and collected by you (STK push / standing order), rather than being embedded in the customer's payment and remitted by the vendor. *My recommendation: yes.*
+4. **Which fee schedule is the default for a new vendor?** Markup (premium price), commission, or subscription — and can a vendor switch, or is it fixed for a term? *My recommendation: commission by default, subscription as the upgrade, markup only where you negotiate it — and make the fee visible on the checkout either way.*
+5. **Is the platform fee disclosed to the customer?** *My recommendation: yes — it is both the safer position under consumer-protection law and the stronger contractual position against a vendor.*
+6. **Do you want the customer→vendor payment automatic (aggregator cost per transaction) or manual (free, vendor confirms)?** *My recommendation: manual now, aggregator when volume justifies it.*
+7. **Who drafts the agreement?** *My recommendation: a Kenyan advocate, using this memo as the brief, with the terms table and fee definitions I can prepare.*
+8. **Do you want daily accrual with weekly collection, or genuinely daily collection?** *My recommendation: daily accrual, weekly collection.*
