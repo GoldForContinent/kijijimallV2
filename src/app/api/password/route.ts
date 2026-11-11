@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { consultations, housing, listings, riders, stores, users, wishlists } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getSessionUser, sessionCookie } from "@/lib/session";
+import { getSessionUser, sessionCookie, encodeSession } from "@/lib/session";
 import { hashPassword, isPasswordStrong, verifyPassword } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -44,12 +44,23 @@ export async function POST(req: Request) {
     return bad("Your new password is the same as your current one — pick a different one.");
   }
 
+  /* Bump the session version so any other device signed in with the old
+     password is signed out, then hand this device a fresh cookie. */
+  const nextVersion = (me.sessionVersion ?? 0) + 1;
   await db
     .update(users)
-    .set({ passwordHash: hashPassword(newPassword) })
+    .set({
+      passwordHash: hashPassword(newPassword),
+      sessionVersion: nextVersion,
+      mustChangePassword: false,
+      failedLoginCount: 0,
+    })
     .where(eq(users.id, me.id));
 
-  return NextResponse.json({ ok: true });
+  const res = NextResponse.json({ ok: true });
+  const cookie = sessionCookie(encodeSession(me.id, nextVersion));
+  res.cookies.set(cookie.name, cookie.value, cookie.options);
+  return res;
 }
 
 interface DeleteBody {

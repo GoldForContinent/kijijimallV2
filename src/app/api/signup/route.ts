@@ -70,7 +70,7 @@ export async function POST(req: Request) {
       .select({ id: users.id })
       .from(users)
       .where(
-        sql`right(regexp_replace(${users.phone}, '\D', '', 'g'), 9) = right(regexp_replace(${phone}, '\D', '', 'g'), 9)`
+        sql`right(regexp_replace(${users.phone}, '\\D', '', 'g'), 9) = right(regexp_replace(${phone}, '\\D', '', 'g'), 9)`
       ),
     db.select({ id: users.id }).from(users).where(eq(users.username, username)),
     db.select({ id: users.id }).from(users).where(eq(users.email, email)),
@@ -193,7 +193,7 @@ export async function POST(req: Request) {
     },
   });
 
-  const cookie = sessionCookie(encodeSession(user.id));
+  const cookie = sessionCookie(encodeSession(user.id, user.sessionVersion));
   res.cookies.set(cookie.name, cookie.value, cookie.options);
   return res;
 }

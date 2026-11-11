@@ -27,7 +27,7 @@ export default async function AdminPage() {
         </div>
       </div>
       <div className="mt-5 pb-12">
-        <AdminClient adminName={user.name} />
+        <AdminClient adminName={user.name} adminId={user.id} />
       </div>
     </div>
   );

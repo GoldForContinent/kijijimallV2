@@ -45,11 +45,13 @@ import {
   Timer,
   Download,
   FileText,
+  Users,
 } from "lucide-react";
 import { cn, ksh, timeAgo } from "@/lib/utils";
 import { useKeyboardShortcuts } from "@/lib/keyboard";
 import { Button, Card, Chip, EmptyState, Field, Notice, Skeleton, SkeletonCircle, SkeletonText, inputCls } from "@/components/ui";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { UsersTab } from "@/components/admin/UsersTab";
 
 /* ================= TYPES ================= */
 
@@ -333,6 +335,17 @@ interface NavGroup {
 
 const NAV: NavGroup[] = [
   {
+    label: "People & Accounts",
+    items: [
+      {
+        key: "users",
+        label: "Users & Roles",
+        icon: <Users className="h-4 w-4" />,
+        blurb: "Every account on the platform — search, verify, suspend, and edit the people behind the orders.",
+      },
+    ],
+  },
+  {
     label: "Operations & Fleet",
     items: [
       {
@@ -443,7 +456,7 @@ const ALL_ITEMS = NAV.flatMap((g) => g.items);
 
 /* ================= MAIN COMPONENT ================= */
 
-export function AdminClient({ adminName }: { adminName: string }) {
+export function AdminClient({ adminName, adminId }: { adminName: string; adminId: number }) {
   const [data, setData] = useState<AData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState("overview");
@@ -704,6 +717,7 @@ export function AdminClient({ adminName }: { adminName: string }) {
             )}
 
             <div className="space-y-4">
+              {tab === "users" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Users tab temporarily unavailable.</div>}><UsersTab adminId={adminId} act={act} /></ErrorBoundary>}
               {tab === "overview" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Overview temporarily unavailable.</div>}><OverviewTab data={data} go={setTab} /></ErrorBoundary>}
               {tab === "orders" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Orders tab temporarily unavailable.</div>}><OrdersTab data={data} act={act} page={page} setPage={setPage} pagination={data.pagination} dateFrom={dateFrom} setDateFrom={setDateFrom} dateTo={dateTo} setDateTo={setDateTo} /></ErrorBoundary>}
               {tab === "verticals" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Verticals tab temporarily unavailable.</div>}><VerticalsTab data={data} act={act} /></ErrorBoundary>}

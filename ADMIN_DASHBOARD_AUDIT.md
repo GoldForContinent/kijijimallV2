@@ -9,7 +9,7 @@
 
 ## 0. TL;DR
 
-> **Phase 0 (Foundation) is shipped** — see §6 for exactly what changed and what is still open.
+> **Phase 0 (Foundation) and Phase 1 (User Management) are shipped** — see §6 for exactly what changed and what is still open.
 
 - The dashboard is **bigger than the other analysis assumed**: 14 tabs and 30 admin actions, not 13 tabs. It missed **Store Monetization** entirely.
 - The 5 priority tabs are real gaps. But **6 of them cannot be built safely until 5 foundation changes land first** — otherwise you will build admin screens on top of data that does not exist or cannot be trusted (see §3).
@@ -212,7 +212,9 @@ Legend: **BUILD** = do it; **PARTIAL** = small extension of an existing tab; **D
 | 11 | Compliance & Legal | **DEFER** | Storage + document schema | 5–7 d |
 | 12 | System Health | **DO NOT BUILD** | — | use Vercel + Supabase dashboards |
 
-### 5.1 User Management — 4–6 d
+### 5.1 User Management — 4–6 d — **BUILT (Phase 1)**
+
+See §6 for the shipped endpoints, actions and safeguards.
 
 - **List/search/filter users** (role, status, joined date, has-password). New `GET /api/admin/users` with SQL pagination.
 - **Detail drawer:** profile, owned stores, rider record, orders (via `user_id` + phone fallback), reviews, consultations, listings, notification count.
@@ -348,8 +350,36 @@ Vercel (functions, logs, analytics), Supabase (DB metrics, logs), and uptime mon
 New admin actions: `userStatus`, `reviewModerate`, `productReviewModerate`, `recomputeRatings`.
 No new UI yet — that is Phase 1 onwards.
 
-### Phase 1 — User Management (4–6 d)
+### Phase 1 — User Management (4–6 d) — **SHIPPED**
 Highest day-to-day operational value; unblocks support, fraud, and analytics (cohorts). Build on B1–B3.
+
+New admin tab **“Users & Roles”** (first group in the sidebar), backed by two new endpoints:
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/admin/users` | Paged account list. Filters: search (name/email/phone/username), role, status, has-password, verification, joined date. Sorts: newest, oldest, name, last login, most orders. `?export=csv` exports the filtered set. Returns headline counts (active / suspended / banned / deleted / no password / verified / new this week). |
+| `GET /api/admin/users/[id]` | One account in full: profile, stores owned, rider record, orders (by `user_id` **and** phone fallback) with spend, store + product reviews, listings, consultations, notification counts, recent sign-in attempts, and every admin action taken on that account. |
+
+Admin actions added (all audited):
+
+| Action | Behaviour |
+|---|---|
+| `userEdit` | Edit name / email / phone / username. Phone and email are normalised and checked for duplicates on the same key the database index uses. |
+| `userRole` | Change role. Refuses to change your own role and refuses to demote the last active admin. |
+| `userStatus` | Suspend (optionally for N days) / ban / restore, with a reason. A timed suspension lifts itself when it expires, and the row is corrected so the admin list tells the truth. |
+| `userVerify` | KYC light: mark a vendor or rider verified, with who and when. |
+| `userPasswordReset` | Hand out a temporary password (there is still no email provider). The password is **never** written to the audit log, the account must change it at next sign-in, and every existing session is revoked. |
+| `userAnonymise` | Danger zone, soft delete: strips name / email / phone / DOB, closes the account, **keeps the orders** so the books stay correct. |
+| `userDelete` | Danger zone, hard delete. Orders survive (the link is cleared by the foreign key). |
+| `userBulk` | One request, not N: suspend / ban / restore / verify a selection (capped at 200, never touches you, never leaves the platform without an active admin). |
+
+Supporting changes:
+
+- **Session versioning** (`users.session_version`) — stamped into the signed cookie and compared on every request. Bumping it signs that account out of every device, so a password reset or a ban actually ends the session instead of leaving it alive until the cookie expires. Changing your own password now also signs out your other devices.
+- **A timed suspension expires by itself**, and login honours that (it used to refuse a lapsed suspension).
+- Two SQL traps found and fixed while building this, both now covered by tests:
+  - a column written inside a `sql` template in the SELECT list renders **unqualified**, so a correlated subquery silently rebound `orders.user_id` to `orders.id` — every account looked like it had one order;
+  - a backslash in a JavaScript template literal is eaten by the language, so the non-digit regex was stripping the letter D instead of every non-digit.
 
 ### Phase 2 — Payments & Ledger (6–10 d)
 Replaces the settings-key ledger and unblocks refunds, reconciliation, and payout history. Also the moment to decide M-Pesa STK vs pay-on-delivery.
@@ -380,8 +410,10 @@ Notifications & Alerts, Fraud & Security, Marketing, Compliance. Quick wins that
 | 0010 | `payment_ledger` | **applied** — `order_payments`, `payouts`, `cod_settlements`; migrate `payout_status:*` / `settled_cod:*` keys |
 | 0011 | `review_moderation` | **applied** — `is_hidden`, `flag_reason`, `moderated_by`, `moderated_at` on both review tables; unique `(store_id, order_id)` / `(product_id, order_id)`; backfill `stores.rating`/`review_count` |
 | 0012 | `auth_events` | **applied** — login telemetry that backs the throttle and the security feed |
-| 0013 | `support_and_disputes` | planned — `support_tickets`, `support_messages`, `disputes`, `dispute_attachments`, `refunds` |
-| 0014 | `inventory_and_documents` | planned — product flags + price history; `store_documents` / licence fields; `orders.delivered_at` |
+| 0013 | `user_management` | **applied** — `users.is_verified` / `verified_at` / `verified_by`, `suspended_until`, `must_change_password`, `anonymised_at`, `deleted_at` + indexes |
+| 0014 | `session_version` | **applied** — `users.session_version`, stamped into the signed cookie so a ban or password reset ends every session |
+| 0015 | `support_and_disputes` | planned — `support_tickets`, `support_messages`, `disputes`, `dispute_attachments`, `refunds` |
+| 0016 | `inventory_and_documents` | planned — product flags + price history; `store_documents` / licence fields; `orders.delivered_at` |
 
 Every migration goes through `supabase db query --linked -f` per AGENTS.md, with a backup taken first.
 
@@ -408,7 +440,7 @@ Every migration goes through `supabase db query --linked -f` per AGENTS.md, with
 1. **Payments:** integrate Safaricom Daraja STK now, or stay pay-on-delivery? This determines whether the Payment tab is a reconciliation tool or a simple ledger, and whether refunds are automated or manual.
 2. **Payouts:** M-Pesa B2C automated, or manual bank/M-Pesa with admin marking paid?
 3. **Email/SMS:** which providers, and do you have a domain + Kenyan sender ID?
-4. **Admin roles:** one admin tier, or RBAC (super-admin / ops / finance / support)? This changes the permissions model in Phase 0 and is expensive to retrofit.
+4. **Admin roles:** one admin tier, or RBAC (super-admin / ops / finance / support)? This changes the permissions model in Phase 0 and is expensive to retrofit. — **built as one admin tier** (Phase 1) with guard rails: nobody can change their own role, and the last active admin cannot be demoted or suspended. If you want tiers, this is the moment to say so — the role field and the audit log are already in place.
 5. **Data retention / privacy:** how long to keep audit logs, deleted-account PII, and prescription images?
 6. **Compliance scope:** do you need document uploads (licences, PPB certificates) or only expiry reminders?
 7. ~~**Store ratings:** recompute from real reviews (recommended) or keep seeded ratings as a merchandising choice?~~ — **decided: recompute from real reviews** (done in Phase 0). Stores with no reviews now show no rating instead of the seeded 4.5; say the word if you want the seeded number back as a merchandising default.

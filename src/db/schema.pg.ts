@@ -7,6 +7,7 @@ import {
   jsonb,
   timestamp,
   date,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 /* ---------- helpers ---------- */
@@ -130,6 +131,19 @@ export const users = pgTable("users", {
     .default("active"),
   statusReason: text("status_reason"),
   statusChangedAt: timestamp("status_changed_at", { withTimezone: true, mode: "date" }),
+  /* a suspension with an end date lifts itself; null means indefinite */
+  suspendedUntil: timestamp("suspended_until", { withTimezone: true, mode: "date" }),
+  /* KYC light: vendors and riders confirm their identity with the admin */
+  isVerified: boolean("is_verified").notNull().default(false),
+  verifiedAt: timestamp("verified_at", { withTimezone: true, mode: "date" }),
+  verifiedBy: integer("verified_by").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+  /* bumped to sign the account out of every device (password reset, ban) */
+  sessionVersion: integer("session_version").notNull().default(0),
+  /* set when an admin hands out a temporary password */
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
+  /* soft delete: PII stripped, order history kept */
+  anonymisedAt: timestamp("anonymised_at", { withTimezone: true, mode: "date" }),
+  deletedAt: timestamp("deleted_at", { withTimezone: true, mode: "date" }),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true, mode: "date" }),
   lastFailedLoginAt: timestamp("last_failed_login_at", { withTimezone: true, mode: "date" }),
   failedLoginCount: integer("failed_login_count").notNull().default(0),

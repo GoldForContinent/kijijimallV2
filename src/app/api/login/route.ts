@@ -4,7 +4,7 @@ import { authEvents, users } from "@/db/schema";
 import { and, count, eq, gte, lt, or } from "drizzle-orm";
 import { normalisePhone, verifyPassword } from "@/lib/auth";
 import { normaliseEmail } from "@/lib/identity";
-import { encodeSession, sessionCookie } from "@/lib/session";
+import { encodeSession, isAccountBlocked, sessionCookie } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -118,7 +118,7 @@ export async function POST(req: Request) {
     const rows = await db.select().from(users).where(eq(users.id, id));
     const demoUser = rows[0];
     if (!demoUser || demoUser.role === "admin") return bad("Unknown account");
-    if (demoUser.status !== "active") return bad("This account is disabled. Contact support.", 403);
+    if (await isAccountBlocked(demoUser)) return bad("This account is disabled. Contact support.", 403);
     await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, demoUser.id));
     return withSession(demoUser);
   }
@@ -151,7 +151,7 @@ export async function POST(req: Request) {
       return bad("Those details don't match an account.", 401);
     }
 
-    if (user.status !== "active") {
+    if (await isAccountBlocked(user)) {
       await recordAuthEvent(throttleKey, ip, false, user.id);
       return bad("This account is disabled. Contact support.", 403);
     }
@@ -196,7 +196,7 @@ function withSession(user: typeof users.$inferSelect) {
     ok: true,
     data: { user: { id: user.id, name: user.name, role: user.role } },
   });
-  const cookie = sessionCookie(encodeSession(user.id));
+  const cookie = sessionCookie(encodeSession(user.id, user.sessionVersion));
   res.cookies.set(cookie.name, cookie.value, cookie.options);
   return res;
 }
