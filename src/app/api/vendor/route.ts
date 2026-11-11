@@ -13,9 +13,11 @@ import {
   settings,
   consultations,
   vendorSettlements,
+  orderPayments,
 } from "@/db/schema";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { feePerUnit } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -24,19 +26,11 @@ export const dynamic = "force-dynamic";
    "deliveryWindows:<storeId>" so no schema change is needed. */
 const DEFAULT_WINDOWS = ["Morning (8-10am)", "Midday (12-2pm)", "Evening (5-7pm)"];
 
-/* Fee per unit for the store's negotiated monetization plan. Must match the
-   checkout logic in src/app/api/orders/route.ts so the dashboard preview
-   (basePrice/platformFee) always agrees with what the customer is charged. */
+/* Fee per unit for the store's negotiated monetization plan. Lives in
+   src/lib/pricing.ts so the dashboard preview (basePrice/platformFee) and
+   checkout always agree on the same number. */
 function vendorFeeFor(store: typeof stores.$inferSelect, price: number): number {
-  const plan = store.monetizationPlan ?? "markup";
-  if (plan === "markup") {
-    const raw = Math.round(price * ((store.markupPercent ?? 5) / 100));
-    return Math.min(store.markupCapKes ?? 50, Math.max(store.markupFloorKes ?? 5, raw));
-  }
-  if (plan === "commission" || plan === "subscription") {
-    return Math.round(price * ((store.commissionPercent ?? 3) / 100));
-  }
-  return 0; // free / lead_fee
+  return feePerUnit(store, price);
 }
 
 async function myStore() {
@@ -321,6 +315,27 @@ export async function POST(req: Request) {
           .update(orders)
           .set({ paymentStatus: "paid", updatedAt: new Date() })
           .where(eq(orders.id, orderId));
+
+        /* Mirror the confirmation in the payment ledger: close the row that
+           checkout opened, or record one if it never existed. */
+        const pendingPayments = await db
+          .select()
+          .from(orderPayments)
+          .where(and(eq(orderPayments.orderId, orderId), eq(orderPayments.status, "pending")));
+        if (pendingPayments.length) {
+          await db
+            .update(orderPayments)
+            .set({ status: "paid", updatedAt: new Date() })
+            .where(eq(orderPayments.id, pendingPayments[0].id));
+        } else {
+          await db.insert(orderPayments).values({
+            orderId,
+            provider: "mpesa",
+            method: "manual",
+            amount: o.total,
+            status: "paid",
+          });
+        }
       }
       await settleIfDone(orderId);
       return ok();

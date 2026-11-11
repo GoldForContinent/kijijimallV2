@@ -63,9 +63,13 @@ export function isAdultDob(input: string): boolean {
 
 /** Latest date of birth that still makes someone 18 today. */
 export function maxDobForAdult(today = new Date()): string {
-  const d = new Date(today);
-  d.setFullYear(d.getFullYear() - MIN_AGE);
-  return d.toISOString().slice(0, 10);
+  /* Built from local date parts: toISOString() shifts the day for anyone east
+     of UTC (Kenya is UTC+3), which would hand out a date one day too early. */
+  const d = new Date(today.getFullYear() - MIN_AGE, today.getMonth(), today.getDate());
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 /** YYYY-MM-DD -> DD/MM/YYYY for display. */

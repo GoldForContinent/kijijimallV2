@@ -29,7 +29,7 @@ export async function GET(
   const rows = await db
     .select()
     .from(productReviews)
-    .where(eq(productReviews.productId, productId))
+    .where(and(eq(productReviews.productId, productId), eq(productReviews.isHidden, false)))
     .orderBy(desc(productReviews.createdAt));
 
   return NextResponse.json({
@@ -106,19 +106,44 @@ export async function POST(
     o.items.some((i) => i.productId === productId)
   );
 
-  const [row] = await db
-    .insert(productReviews)
-    .values({
-      productId,
-      storeId: store.id,
-      customerName: user.name,
-      customerPhone: user.phone,
-      rating: Math.round(rating) * 10,
-      comment: comment || null,
-      orderId: match?.orderId ?? null,
-      isVerified: Boolean(match),
-    })
-    .returning();
+  /* One review per product per order — the database enforces it as well. */
+  if (match?.orderId) {
+    const [already] = await db
+      .select({ id: productReviews.id })
+      .from(productReviews)
+      .where(and(eq(productReviews.productId, productId), eq(productReviews.orderId, match.orderId)));
+    if (already) {
+      return NextResponse.json(
+        { ok: false, error: "You've already reviewed this item from that order." },
+        { status: 409 }
+      );
+    }
+  }
+
+  let row: typeof productReviews.$inferSelect | undefined;
+  try {
+    [row] = await db
+      .insert(productReviews)
+      .values({
+        productId,
+        storeId: store.id,
+        customerName: user.name,
+        customerPhone: user.phone,
+        rating: Math.round(rating) * 10,
+        comment: comment || null,
+        orderId: match?.orderId ?? null,
+        isVerified: Boolean(match),
+      })
+      .returning();
+  } catch (e) {
+    if ((e as { code?: string }).code === "23505") {
+      return NextResponse.json(
+        { ok: false, error: "You've already reviewed this item from that order." },
+        { status: 409 }
+      );
+    }
+    throw e;
+  }
 
   return NextResponse.json({
     ok: true,

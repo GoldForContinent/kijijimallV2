@@ -6,6 +6,7 @@ import {
   boolean,
   jsonb,
   timestamp,
+  date,
 } from "drizzle-orm/pg-core";
 
 /* ---------- helpers ---------- */
@@ -122,6 +123,16 @@ export const users = pgTable("users", {
     .notNull()
     .default("customer"),
   storeId: integer("store_id"),
+  /* account lifecycle — enforced in getSessionUser, so a ban takes effect on
+     the next request without waiting for the cookie to expire */
+  status: text("status", { enum: ["active", "suspended", "banned", "deleted"] })
+    .notNull()
+    .default("active"),
+  statusReason: text("status_reason"),
+  statusChangedAt: timestamp("status_changed_at", { withTimezone: true, mode: "date" }),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true, mode: "date" }),
+  lastFailedLoginAt: timestamp("last_failed_login_at", { withTimezone: true, mode: "date" }),
+  failedLoginCount: integer("failed_login_count").notNull().default(0),
   createdAt: createdAt(),
 });
 
@@ -267,6 +278,9 @@ export const orders = pgTable("orders", {
   orderNo: text("order_no").notNull().unique(),
   zoneId: integer("zone_id").references(() => zones.id).notNull(),
   storeId: integer("store_id").references(() => stores.id).notNull(),
+  /* the signed-in customer, when there is one. Guest checkout keeps this null
+     and falls back to customer_phone. */
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
   flowType: text("flow_type").notNull().default("shop"),
   customerName: text("customer_name").notNull(),
   customerPhone: text("customer_phone").notNull(),
@@ -542,6 +556,12 @@ export const storeReviews = pgTable("store_reviews", {
   comment: text("comment"),
   orderId: integer("order_id").references(() => orders.id),
   isVerified: boolean("is_verified").notNull().default(false), // verified purchase
+  /* moderation — hidden reviews are excluded from public listings and from
+     the store rating aggregate */
+  isHidden: boolean("is_hidden").notNull().default(false),
+  flagReason: text("flag_reason"),
+  moderatedBy: integer("moderated_by").references(() => users.id, { onDelete: "set null" }),
+  moderatedAt: timestamp("moderated_at", { withTimezone: true, mode: "date" }),
   createdAt: createdAt(),
 });
 
@@ -592,6 +612,10 @@ export const productReviews = pgTable("product_reviews", {
   comment: text("comment"),
   orderId: integer("order_id").references(() => orders.id),
   isVerified: boolean("is_verified").notNull().default(false), // verified purchase
+  isHidden: boolean("is_hidden").notNull().default(false),
+  flagReason: text("flag_reason"),
+  moderatedBy: integer("moderated_by").references(() => users.id, { onDelete: "set null" }),
+  moderatedAt: timestamp("moderated_at", { withTimezone: true, mode: "date" }),
   createdAt: createdAt(),
 });
 
@@ -640,4 +664,91 @@ export const wishlistShares = pgTable("wishlist_shares", {
   items: jsonb("items").$type<unknown[]>().notNull().default([]),
   createdAt: createdAt(),
   expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }),
+});
+
+/* ---------- admin audit log ----------
+   Append-only record of every admin mutation. Replaces the `settings.audit_log`
+   JSON blob (capped at 500 entries, not queryable, lost entries on concurrent
+   writes). */
+export const adminAuditLog = pgTable("admin_audit_log", {
+  id: serial("id").primaryKey(),
+  actorId: integer("actor_id").references(() => users.id, { onDelete: "set null" }),
+  actorName: text("actor_name").notNull(),
+  action: text("action").notNull(),
+  targetType: text("target_type").notNull(),
+  targetId: integer("target_id"),
+  meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+});
+
+/* ---------- payment ledger ----------
+   One row per payment attempt/confirmation for an order. Today the only
+   writer is checkout (pending) and the vendor "mark paid" action (paid);
+   the Daraja integration will append STK callbacks here. */
+export const orderPayments = pgTable("order_payments", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id")
+    .references(() => orders.id, { onDelete: "cascade" })
+    .notNull(),
+  provider: text("provider").notNull().default("mpesa"),
+  method: text("method").notNull().default("stk"), // stk | manual | cash | card
+  amount: integer("amount").notNull().default(0),
+  status: text("status").notNull().default("pending"), // pending | paid | failed | refunded
+  providerRef: text("provider_ref"),
+  till: text("till"),
+  rawPayload: jsonb("raw_payload").$type<Record<string, unknown> | null>(),
+  createdAt: createdAt(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+/* ---------- payouts ----------
+   Durable record of what the platform paid a vendor. Replaces the
+   `payout_status:<storeId>` settings key. */
+export const payouts = pgTable("payouts", {
+  id: serial("id").primaryKey(),
+  storeId: integer("store_id")
+    .references(() => stores.id, { onDelete: "cascade" })
+    .notNull(),
+  periodStart: date("period_start"),
+  periodEnd: date("period_end"),
+  amount: integer("amount").notNull().default(0),
+  method: text("method").notNull().default("mpesa"),
+  reference: text("reference"),
+  status: text("status").notNull().default("pending"), // pending | paid | failed
+  paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+});
+
+/* ---------- COD settlements ----------
+   Replaces the `settled_cod:<riderId>` settings key: every settlement is a
+   row, so the debt history is auditable. */
+export const codSettlements = pgTable("cod_settlements", {
+  id: serial("id").primaryKey(),
+  riderId: integer("rider_id")
+    .references(() => riders.id, { onDelete: "cascade" })
+    .notNull(),
+  amount: integer("amount").notNull(),
+  method: text("method").notNull().default("mpesa"),
+  reference: text("reference"),
+  settledAt: timestamp("settled_at", { withTimezone: true, mode: "date" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  recordedBy: integer("recorded_by").references(() => users.id, { onDelete: "set null" }),
+});
+
+/* ---------- auth telemetry ----------
+   Failed/successful login attempts. Backs throttling (shared across
+   serverless instances) and the security event feed. */
+export const authEvents = pgTable("auth_events", {
+  id: serial("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  ip: text("ip"),
+  success: boolean("success").notNull(),
+  userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
 });

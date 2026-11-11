@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { stores, storeReviews, orders, users, businessTypes } from "@/db/schema";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { recomputeStoreRating } from "@/lib/reviews";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export async function GET(
   const reviews = await db
     .select()
     .from(storeReviews)
-    .where(eq(storeReviews.storeId, store.id))
+    .where(and(eq(storeReviews.storeId, store.id), eq(storeReviews.isHidden, false)))
     .orderBy(desc(storeReviews.createdAt));
 
   return NextResponse.json({ ok: true, reviews });
@@ -86,8 +87,10 @@ export async function POST(
   let orderId: number | null = null;
   let isVerified = false;
   if (requiresVerifiedPurchase) {
-    const [order] = await db
-      .select()
+    /* Pick the newest delivered order that has not been reviewed yet, so a
+       customer who bought twice can review both orders. */
+    const deliveredOrders = await db
+      .select({ id: orders.id })
       .from(orders)
       .where(
         and(
@@ -97,23 +100,77 @@ export async function POST(
         )
       )
       .orderBy(desc(orders.createdAt))
-      .limit(1);
-    orderId = order?.id ?? null;
-    isVerified = !!order;
+      .limit(20);
+
+    const alreadyReviewed = deliveredOrders.length
+      ? await db
+          .select({ orderId: storeReviews.orderId })
+          .from(storeReviews)
+          .where(
+            and(
+              eq(storeReviews.storeId, store.id),
+              inArray(
+                storeReviews.orderId,
+                deliveredOrders.map((o) => o.id)
+              )
+            )
+          )
+      : [];
+    const reviewedIds = new Set(alreadyReviewed.map((r) => r.orderId));
+
+    const nextOrder = deliveredOrders.find((o) => !reviewedIds.has(o.id));
+    if (!nextOrder) {
+      return NextResponse.json(
+        { ok: false, error: "You've already reviewed this order." },
+        { status: 409 }
+      );
+    }
+    orderId = nextOrder.id;
+    isVerified = true;
   }
 
-  const [review] = await db
-    .insert(storeReviews)
-    .values({
-      storeId: store.id,
-      customerName: user.name,
-      customerPhone: user.phone,
-      rating: rating * 10,
-      comment: body.comment ?? null,
-      orderId,
-      isVerified,
-    })
-    .returning();
+  /* One review per delivered order. The database enforces it too (unique
+     index), this is the friendly error message for it. */
+  if (orderId) {
+    const [already] = await db
+      .select({ id: storeReviews.id })
+      .from(storeReviews)
+      .where(and(eq(storeReviews.storeId, store.id), eq(storeReviews.orderId, orderId)));
+    if (already) {
+      return NextResponse.json(
+        { ok: false, error: "You've already reviewed this order." },
+        { status: 409 }
+      );
+    }
+  }
+
+  let review: typeof storeReviews.$inferSelect | undefined;
+  try {
+    [review] = await db
+      .insert(storeReviews)
+      .values({
+        storeId: store.id,
+        customerName: user.name,
+        customerPhone: user.phone,
+        rating: rating * 10,
+        comment: body.comment ?? null,
+        orderId,
+        isVerified,
+      })
+      .returning();
+  } catch (e) {
+    /* Lost a race with a second review for the same order. */
+    if ((e as { code?: string }).code === "23505") {
+      return NextResponse.json(
+        { ok: false, error: "You've already reviewed this order." },
+        { status: 409 }
+      );
+    }
+    throw e;
+  }
+
+  /* Keep the storefront rating in step with the reviews underneath it. */
+  await recomputeStoreRating(store.id);
 
   return NextResponse.json({ ok: true, review });
 }

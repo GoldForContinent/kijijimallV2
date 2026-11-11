@@ -9,6 +9,8 @@
 
 ## 0. TL;DR
 
+> **Phase 0 (Foundation) is shipped** — see §6 for exactly what changed and what is still open.
+
 - The dashboard is **bigger than the other analysis assumed**: 14 tabs and 30 admin actions, not 13 tabs. It missed **Store Monetization** entirely.
 - The 5 priority tabs are real gaps. But **6 of them cannot be built safely until 5 foundation changes land first** — otherwise you will build admin screens on top of data that does not exist or cannot be trusted (see §3).
 - The most dangerous findings are not missing features, they are **wrong data already on screen**:
@@ -94,6 +96,9 @@ Also worth knowing: **the live `users` table has 9 accounts and all 9 have no pa
 ---
 
 ## 3. Structural blockers (fix before, or with, the new tabs)
+
+> **Status: B1–B7 resolved in Phase 0** (migrations 0008–0012, shipped to `dev`).
+> B8 is partially resolved — login throttling is done; email/SMS/scheduler still need providers.
 
 ### B1 — Orders are not linked to users
 `orders` stores `customer_name`, `customer_phone` (`schema.pg.ts:271-272`) and nothing else identifying.
@@ -312,18 +317,36 @@ Vercel (functions, logs, analytics), Supabase (DB metrics, logs), and uptime mon
 
 ## 6. Recommended sequence (dependency-ordered)
 
-### Phase 0 — Foundation (4–6 d, no new UI)
-- [ ] `admin_audit_log` table + single write helper; backfill from the settings blob; log all 30 actions
-- [ ] `orders.user_id` + backfill by phone; set at checkout when signed in
-- [ ] `users.status/reason/changed_at/last_login_at`; unique phone index; enforce status in `getSessionUser`
-- [ ] `order_payments`, `payouts`, `cod_settlements` tables; migrate the settings keys
-- [ ] Review moderation columns + unique indexes + rating recompute (with backfill)
-- [ ] Split admin data into paginated/aggregated endpoints
-- [ ] Login rate limiting + failed-login log
-- [ ] Remove `better-sqlite3` from `next.config.ts`; decide on the dependency
-- [ ] Add Vitest with tests for checkout/markup/permissions
+### Phase 0 — Foundation (4–6 d, no new UI) — **SHIPPED**
+- [x] `admin_audit_log` table + single write helper; backfill from the settings blob; **all 34 actions logged** (was 13/30)
+- [x] `orders.user_id` + backfill by phone; set at checkout when signed in
+- [x] `users.status/reason/changed_at/last_login_at`; unique phone index; enforce status in `getSessionUser`
+- [x] `order_payments`, `payouts`, `cod_settlements` tables; migrate the settings keys
+- [x] Review moderation columns + unique indexes + rating recompute (with backfill)
+- [x] Split admin data into paginated/aggregated endpoints — `GET /api/admin/data?resource=…`
+- [x] Login rate limiting + failed-login log — `auth_events`, 10/identifier and 40/IP per 15 min
+- [x] Remove `better-sqlite3` from `next.config.ts`; dependency moved to devDependencies
+- [x] Add Vitest with tests for checkout/markup/permissions — `npm test` (27 tests)
 
 **Why first:** every later tab reads or writes one of these. Doing the tabs first means rebuilding them.
+
+#### What Phase 0 changed on the live site
+
+| Area | Before | After |
+|---|---|---|
+| Audit log | 500-row JSON blob in `settings`, 13/30 actions | `admin_audit_log` table, 34/34 actions, queryable + paged |
+| Orders | no customer link | `orders.user_id`, backfilled by phone, set at checkout |
+| Accounts | no way to disable an account | `users.status` enforced on every request (ban = next request) |
+| Phone numbers | duplicates possible (`0722…` vs `254722…`) | unique index on the last 9 digits, checked at signup |
+| Payments | one string on the order | `order_payments` ledger: pending at checkout → paid on vendor confirm |
+| Payouts / COD | `settings` keys overwritten in place | `payouts` + `cod_settlements` tables; COD settled is recomputed server-side, never trusted from the client |
+| Ratings | permanent seeded 4.5 | recomputed from visible reviews on every review (45 → 48 on Baraka Shop, etc.) |
+| Reviews | unlimited per order | one review per delivered order, enforced in the DB; hidden reviews excluded from listings and ratings |
+| Login | unlimited attempts | throttled + every attempt logged in `auth_events` |
+| Admin data | one full-table payload | `GET /api/admin/data?resource=orders\|users\|audit\|payments\|reviews\|product-reviews\|riders\|overview` — paged, filtered, counted in SQL |
+
+New admin actions: `userStatus`, `reviewModerate`, `productReviewModerate`, `recomputeRatings`.
+No new UI yet — that is Phase 1 onwards.
 
 ### Phase 1 — User Management (4–6 d)
 Highest day-to-day operational value; unblocks support, fraud, and analytics (cohorts). Build on B1–B3.
@@ -352,12 +375,13 @@ Notifications & Alerts, Fraud & Security, Marketing, Compliance. Quick wins that
 
 | # | Migration | Contents |
 |---|---|---|
-| 0008 | `admin_audit_log` | table + indexes; seed from `settings.audit_log`; delete the setting |
-| 0009 | `user_status_and_order_link` | `users.status`, `status_reason`, `status_changed_at`, `last_login_at`; unique normalised phone; `orders.user_id` + index + backfill |
-| 0010 | `payment_ledger` | `order_payments`, `payouts`, `cod_settlements`; migrate `payout_status:*` / `settled_cod:*` keys |
-| 0011 | `review_moderation` | `is_hidden`, `flag_reason`, `moderated_by`, `moderated_at` on both review tables; unique `(store_id, order_id)` / `(product_id, order_id)`; backfill `stores.rating`/`review_count` |
-| 0012 | `support_and_disputes` | `support_tickets`, `support_messages`, `disputes`, `dispute_attachments`, `refunds` |
-| 0013 | `inventory_and_documents` | product flags + price history; `store_documents` / licence fields; `orders.delivered_at` |
+| 0008 | `admin_audit_log` | **applied** — table + indexes; seed from `settings.audit_log`; delete the setting |
+| 0009 | `user_status_order_link` | **applied** — `users.status`, `status_reason`, `status_changed_at`, `last_login_at`, `failed_login_count`; unique normalised phone; `orders.user_id` + index + backfill |
+| 0010 | `payment_ledger` | **applied** — `order_payments`, `payouts`, `cod_settlements`; migrate `payout_status:*` / `settled_cod:*` keys |
+| 0011 | `review_moderation` | **applied** — `is_hidden`, `flag_reason`, `moderated_by`, `moderated_at` on both review tables; unique `(store_id, order_id)` / `(product_id, order_id)`; backfill `stores.rating`/`review_count` |
+| 0012 | `auth_events` | **applied** — login telemetry that backs the throttle and the security feed |
+| 0013 | `support_and_disputes` | planned — `support_tickets`, `support_messages`, `disputes`, `dispute_attachments`, `refunds` |
+| 0014 | `inventory_and_documents` | planned — product flags + price history; `store_documents` / licence fields; `orders.delivered_at` |
 
 Every migration goes through `supabase db query --linked -f` per AGENTS.md, with a backup taken first.
 
@@ -365,17 +389,17 @@ Every migration goes through `supabase db query --linked -f` per AGENTS.md, with
 
 ## 8. Bugs to fix regardless of the roadmap
 
-1. **Store ratings never update.** A review insert does not touch `stores.rating` / `review_count` (`api/store/[slug]/reviews/route.ts:105`). The storefront shows a permanent 4.5.
-2. **Duplicate reviews allowed.** No unique constraint on `(store_id, order_id)` or `(product_id, order_id)`; the same delivered order can be reviewed repeatedly.
-3. **Audit coverage is 13/30.** Settings, banners, sections, listings, riders, deals, types, zones, COD and payouts are unlogged — including destructive actions (`listingDelete`, `bannerDelete`).
-4. **Audit loss under concurrency.** Read-modify-write on one JSON row; two admins acting together can drop entries, and the 500 cap silently discards history.
-5. **Payout/COD state is lossy.** `settings` keys are overwritten; there is no record of when or by whom.
-6. **No login throttling.** Unlimited password attempts against `/api/login` (only demo accounts have no password today, but real signups are coming).
-7. **Deal “approval” is fake.** Vendors insert deals with `isApproved: true` (`api/vendor/route.ts:612`); the admin tab can only toggle featured. Either add an approval queue or delete the field.
-8. **Admin GET scalability.** Full-table load + JS pagination (§1.3); the CSV export also builds the full array in memory.
-9. **Finance GMV includes non-delivered orders.** Confirm the intended definition (GMV vs realised revenue) and separate them; currently cancelled/rejected totals can inflate revenue.
-10. **`better-sqlite3` in `serverExternalPackages`** contradicts the Postgres-only rule and pins a native module in the deploy config.
-11. **Phone uniqueness is app-level only** — add the DB constraint before the user tab ships bulk imports.
+1. ~~**Store ratings never update.**~~ **Fixed** — `recomputeStoreRating()` runs after every review insert and after moderation; the storefront number now matches the reviews underneath it.
+2. ~~**Duplicate reviews allowed.**~~ **Fixed** — unique partial indexes on `(store_id, order_id)` / `(product_id, order_id)`; the API returns 409 with a plain message.
+3. ~~**Audit coverage is 13/30.**~~ **Fixed** — 34/34 actions write to `admin_audit_log`.
+4. ~~**Audit loss under concurrency.**~~ **Fixed** — append-only rows; no read-modify-write.
+5. ~~**Payout/COD state is lossy.**~~ **Fixed** — `payouts` and `cod_settlements` tables; COD settlement is recomputed server-side.
+6. ~~**No login throttling.**~~ **Fixed** — `auth_events` table, 10 failures per identifier and 40 per IP per 15 minutes.
+7. **Deal “approval” is fake.** Vendors insert deals with `isApproved: true` (`api/vendor/route.ts:612`); the admin tab can only toggle featured. Either add an approval queue or delete the field. — *open (Phase 6)*
+8. **Admin GET scalability.** Full-table load + JS pagination (§1.3); the CSV export also builds the full array in memory. — *partly fixed: the paged `/api/admin/data` endpoints exist, the old payload stays until the tabs move over*
+9. **Finance GMV includes non-delivered orders.** Confirm the intended definition (GMV vs realised revenue) and separate them; currently cancelled/rejected totals can inflate revenue. — *open (Phase 2)*
+10. ~~**`better-sqlite3` in `serverExternalPackages`**~~ **Fixed** — removed from `next.config.ts`; the dependency moved to `devDependencies` (only the one-off SQLite migration script uses it).
+11. ~~**Phone uniqueness is app-level only**~~ **Fixed** — unique index on the last 9 digits, plus a signup check on the same key.
 
 ---
 
@@ -387,7 +411,7 @@ Every migration goes through `supabase db query --linked -f` per AGENTS.md, with
 4. **Admin roles:** one admin tier, or RBAC (super-admin / ops / finance / support)? This changes the permissions model in Phase 0 and is expensive to retrofit.
 5. **Data retention / privacy:** how long to keep audit logs, deleted-account PII, and prescription images?
 6. **Compliance scope:** do you need document uploads (licences, PPB certificates) or only expiry reminders?
-7. **Store ratings:** recompute from real reviews (recommended) or keep seeded ratings as a merchandising choice?
+7. ~~**Store ratings:** recompute from real reviews (recommended) or keep seeded ratings as a merchandising choice?~~ — **decided: recompute from real reviews** (done in Phase 0). Stores with no reviews now show no rating instead of the seeded 4.5; say the word if you want the seeded number back as a merchandising default.
 
 ---
 

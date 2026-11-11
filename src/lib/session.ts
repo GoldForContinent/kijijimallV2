@@ -76,5 +76,12 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const id = decodeSession(raw);
   if (!id) return null;
   const rows = await db.select().from(users).where(eq(users.id, id));
-  return rows[0] ?? null;
+  const user = rows[0];
+  if (!user) return null;
+
+  /* Disabled accounts lose access on the very next request: the row is read
+     fresh every time, so a ban does not wait for the cookie to expire. */
+  if (user.status !== "active") return null;
+
+  return user;
 }

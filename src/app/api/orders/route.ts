@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { randomBytes, randomInt } from "node:crypto";
 import { db } from "@/db";
-import { orders, products, deals, stores, zones } from "@/db/schema";
+import { orders, products, deals, stores, zones, orderPayments } from "@/db/schema";
 import { and, eq, gt, gte, sql } from "drizzle-orm";
 import type { OrderItem } from "@/db/schema";
 import { notifyByPhone } from "@/lib/notify";
 import { normalisePhone } from "@/lib/auth";
+import { feePerUnit } from "@/lib/pricing";
+import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +39,6 @@ interface OrderBody {
 
 /** Account tab inline view + /orders history lookup by phone. */
 export async function GET(req: Request) {
-  const { getSessionUser } = await import("@/lib/session");
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ ok: false, error: "Sign in first." }, { status: 401 });
 
@@ -89,11 +90,14 @@ export async function POST(req: Request) {
   }
 
   const items = Array.isArray(body.items) ? body.items : [];
-  if (items.length === 0) return NextResponse.json({ ok: false, error: "Your basket is empty." }, { status: 400 });
-  if (!body.customerName || body.customerName.trim().length < 2)
+  if (items.length === 0) return NextResponse.json({ ok: false, error: "Your basket is empty." }, { status: 400 });  if (!body.customerName || body.customerName.trim().length < 2)
     return NextResponse.json({ ok: false, error: "Please enter your name." }, { status: 400 });
   if (!/^\d{9,12}$/.test(body.customerPhone.replace(/\D/g, "")))
     return NextResponse.json({ ok: false, error: "Please enter a valid phone number." }, { status: 400 });
+
+  /* Link the order to the signed-in customer when there is one. Guest
+     checkout stays open and simply leaves user_id null. */
+  const customerUser = await getSessionUser().catch(() => null);
 
   const slugs = Array.from(new Set(items.map((i) => i.storeSlug)));
   if (slugs.length !== 1)
@@ -129,20 +133,10 @@ export async function POST(req: Request) {
        - commission:   fee = price × % (customer pays vendor's price, we take a cut)
        - subscription: fee = price × % (small commission on top of the flat monthly fee)
        - lead_fee / free: fee = 0 on the order itself (bookings / flat fee handled elsewhere)
+       The rules live in src/lib/pricing.ts (one source of truth, unit tested).
        The fee is frozen onto the order below, so switching the store's plan mid-month
        never rewrites history. */
-    const plan = store.monetizationPlan ?? "markup";
-    const feePerUnit = (unitPrice: number) => {
-      if (plan === "markup") {
-        const raw = Math.round(unitPrice * ((store.markupPercent ?? 5) / 100));
-        const floored = Math.max(store.markupFloorKes ?? 5, raw);
-        return Math.min(store.markupCapKes ?? 50, floored);
-      }
-      if (plan === "commission" || plan === "subscription") {
-        return Math.round(unitPrice * ((store.commissionPercent ?? 3) / 100));
-      }
-      return 0; // free / lead_fee
-    };
+    const feeFor = (unitPrice: number) => feePerUnit(store, unitPrice);
 
     if (it.dealId) {
       const [deal] = await db
@@ -159,7 +153,7 @@ export async function POST(req: Request) {
       name = dealProd.name;
       image = dealProd.image ?? undefined;
       dealId = deal.id;
-      itemPlatformFee = feePerUnit(unit) * qty;
+      itemPlatformFee = feeFor(unit) * qty;
       itemBasePrice = unit - itemPlatformFee / qty;
       /* Reserve inside the transaction below — never before the basket is valid. */
       stockOps.push({ kind: "deal", id: deal.id, qty, name: dealProd.name });
@@ -174,7 +168,7 @@ export async function POST(req: Request) {
       unit = prod.price;
       name = prod.name;
       image = prod.image ?? undefined;
-      itemPlatformFee = feePerUnit(unit) * qty;
+      itemPlatformFee = feeFor(unit) * qty;
       itemBasePrice = unit - itemPlatformFee / qty;
       stockOps.push({ kind: "product", id: prod.id, qty, name: prod.name });
     }
@@ -248,6 +242,7 @@ export async function POST(req: Request) {
           orderNo,
           zoneId: store.zoneId,
           storeId: store.id,
+          userId: customerUser?.id ?? null,
           flowType: "shop",
           customerName: body.customerName.trim(),
           customerPhone,
@@ -268,6 +263,18 @@ export async function POST(req: Request) {
           statusLog: placedLog,
         })
         .returning();
+
+      /* Open the payment record now. It stays `pending` until the vendor
+         confirms the M-Pesa/cash receipt; a Daraja STK callback will update
+         this same row. */
+      await tx.insert(orderPayments).values({
+        orderId: created.id,
+        provider: "mpesa",
+        method: "stk",
+        amount: created.total,
+        status: "pending",
+      });
+
       return created;
     });
   } catch (e) {

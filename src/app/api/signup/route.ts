@@ -63,7 +63,15 @@ export async function POST(req: Request) {
   if (!isPasswordStrong(password)) return bad("Password needs at least 8 characters.");
 
   const [phoneTaken, userTaken, emailTaken] = await Promise.all([
-    db.select({ id: users.id }).from(users).where(eq(users.phone, phone)),
+    /* Compare the subscriber part of the number so 0722…, +254722… and
+       254722… are all recognised as the same person (the database enforces
+       this with a unique index too). */
+    db
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        sql`right(regexp_replace(${users.phone}, '\D', '', 'g'), 9) = right(regexp_replace(${phone}, '\D', '', 'g'), 9)`
+      ),
     db.select({ id: users.id }).from(users).where(eq(users.username, username)),
     db.select({ id: users.id }).from(users).where(eq(users.email, email)),
   ]);
@@ -100,19 +108,28 @@ export async function POST(req: Request) {
   }
 
   /* ---------- create the account ---------- */
-  const [user] = await db
-    .insert(users)
-    .values({
-      name,
-      username,
-      phone,
-      email,
-      sex,
-      dateOfBirth,
-      passwordHash: hashPassword(password),
-      role: accountType === "business" ? "vendor" : "customer",
-    })
-    .returning();
+  let user: typeof users.$inferSelect | undefined;
+  try {
+    [user] = await db
+      .insert(users)
+      .values({
+        name,
+        username,
+        phone,
+        email,
+        sex,
+        dateOfBirth,
+        passwordHash: hashPassword(password),
+        role: accountType === "business" ? "vendor" : "customer",
+      })
+      .returning();
+  } catch (e) {
+    /* Lost a race against a signup with the same phone/email/username. */
+    if ((e as { code?: string }).code === "23505") {
+      return bad("Those details already have an account. Try signing in.", 409);
+    }
+    throw e;
+  }
 
   let createdStore: typeof stores.$inferSelect | undefined;
 

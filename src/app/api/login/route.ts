@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { users } from "@/db/schema";
-import { eq, or } from "drizzle-orm";
+import { authEvents, users } from "@/db/schema";
+import { and, count, eq, gte, lt, or } from "drizzle-orm";
 import { normalisePhone, verifyPassword } from "@/lib/auth";
 import { normaliseEmail } from "@/lib/identity";
 import { encodeSession, sessionCookie } from "@/lib/session";
@@ -11,6 +11,13 @@ export const dynamic = "force-dynamic";
 /* One-tap demo sign-in is OFF unless DEMO_LOGIN=true, and it can never hand
    out an admin session even when enabled. */
 const demoLoginEnabled = () => process.env.DEMO_LOGIN === "true";
+
+/* Brute-force protection. Counted in Postgres so the limit holds across
+   serverless instances instead of resetting with every cold start. */
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILURES_PER_IDENTIFIER = 10;
+const MAX_FAILURES_PER_IP = 40;
+const EVENT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface Body {
   action?: string;
@@ -23,6 +30,66 @@ interface Body {
 
 const bad = (error: string, status = 400) =>
   NextResponse.json({ ok: false, error }, { status });
+
+function clientIp(req: Request): string | null {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim() || null;
+  return req.headers.get("x-real-ip") ?? null;
+}
+
+/** Canonical form used for the throttle key, so 0722…, +254722… and 254722…
+    all count against the same bucket. */
+function canonicalIdentifier(raw: string): string {
+  const value = raw.trim();
+  if (value.includes("@")) return normaliseEmail(value);
+  if (value.replace(/\D/g, "").length >= 9) return normalisePhone(value);
+  return value.toLowerCase();
+}
+
+async function tooManyAttempts(identifier: string, ip: string | null): Promise<boolean> {
+  const since = new Date(Date.now() - WINDOW_MS);
+
+  const [byIdentifier] = await db
+    .select({ n: count() })
+    .from(authEvents)
+    .where(
+      and(
+        eq(authEvents.identifier, identifier),
+        eq(authEvents.success, false),
+        gte(authEvents.createdAt, since)
+      )
+    );
+  if (Number(byIdentifier?.n ?? 0) >= MAX_FAILURES_PER_IDENTIFIER) return true;
+
+  if (ip) {
+    const [byIp] = await db
+      .select({ n: count() })
+      .from(authEvents)
+      .where(
+        and(eq(authEvents.ip, ip), eq(authEvents.success, false), gte(authEvents.createdAt, since))
+      );
+    if (Number(byIp?.n ?? 0) >= MAX_FAILURES_PER_IP) return true;
+  }
+
+  return false;
+}
+
+/** Best-effort: a logging failure must never block a login attempt. */
+async function recordAuthEvent(
+  identifier: string,
+  ip: string | null,
+  success: boolean,
+  userId: number | null
+) {
+  try {
+    await db.insert(authEvents).values({ identifier, ip, success, userId });
+    if (Math.random() < 0.05) {
+      await db.delete(authEvents).where(lt(authEvents.createdAt, new Date(Date.now() - EVENT_RETENTION_MS)));
+    }
+  } catch (e) {
+    console.warn("[auth] event log failed:", (e as Error).message);
+  }
+}
 
 export async function POST(req: Request) {
   let body: Body;
@@ -39,6 +106,8 @@ export async function POST(req: Request) {
     return res;
   }
 
+  const ip = clientIp(req);
+
   /* ---------- demo one-tap (seeded accounts, no password) ----------
      Opt-in only, and admins are explicitly excluded: demo mode must never be
      a route to the admin console. */
@@ -49,6 +118,8 @@ export async function POST(req: Request) {
     const rows = await db.select().from(users).where(eq(users.id, id));
     const demoUser = rows[0];
     if (!demoUser || demoUser.role === "admin") return bad("Unknown account");
+    if (demoUser.status !== "active") return bad("This account is disabled. Contact support.", 403);
+    await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, demoUser.id));
     return withSession(demoUser);
   }
 
@@ -56,6 +127,14 @@ export async function POST(req: Request) {
   if (body.action === "login" || body.identifier) {
     const raw = (body.identifier ?? "").trim();
     if (!raw) return bad("Enter your email, phone number or username.");
+
+    const throttleKey = canonicalIdentifier(raw);
+    if (await tooManyAttempts(throttleKey, ip)) {
+      return NextResponse.json(
+        { ok: false, error: "Too many attempts. Please try again in 15 minutes." },
+        { status: 429, headers: { "Retry-After": String(WINDOW_MS / 1000) } }
+      );
+    }
 
     const rows = raw.includes("@")
       ? await db.select().from(users).where(eq(users.email, normaliseEmail(raw))).limit(1)
@@ -67,12 +146,21 @@ export async function POST(req: Request) {
 
     const user = rows[0];
     /* Same message whether the account exists or not — stops account enumeration. */
-    if (!user) return bad("Those details don't match an account.", 401);
+    if (!user) {
+      await recordAuthEvent(throttleKey, ip, false, null);
+      return bad("Those details don't match an account.", 401);
+    }
+
+    if (user.status !== "active") {
+      await recordAuthEvent(throttleKey, ip, false, user.id);
+      return bad("This account is disabled. Contact support.", 403);
+    }
 
     /* Demo accounts have no hash. If demo mode is on, point at the buttons;
        otherwise answer exactly like "no such account" so the response can't
        be used to enumerate users. */
     if (!user.passwordHash) {
+      await recordAuthEvent(throttleKey, ip, false, user.id);
       if (demoLoginEnabled()) {
         return bad("This is a demo account — use the demo sign-in buttons below.", 403);
       }
@@ -80,8 +168,22 @@ export async function POST(req: Request) {
     }
 
     if (!verifyPassword(body.password ?? "", user.passwordHash)) {
+      await recordAuthEvent(throttleKey, ip, false, user.id);
+      await db
+        .update(users)
+        .set({
+          failedLoginCount: (user.failedLoginCount ?? 0) + 1,
+          lastFailedLoginAt: new Date(),
+        })
+        .where(eq(users.id, user.id));
       return bad("Those details don't match an account.", 401);
     }
+
+    await recordAuthEvent(throttleKey, ip, true, user.id);
+    await db
+      .update(users)
+      .set({ lastLoginAt: new Date(), failedLoginCount: 0 })
+      .where(eq(users.id, user.id));
 
     return withSession(user);
   }

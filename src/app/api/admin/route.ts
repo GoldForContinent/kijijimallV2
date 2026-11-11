@@ -17,10 +17,17 @@ import {
   consultations,
   users,
   viewingRequests,
+  adminAuditLog,
+  codSettlements,
+  payouts,
+  vendorSettlements,
+  storeReviews,
+  productReviews,
   type StatusEntry,
 } from "@/db/schema";
-import { and, asc, desc, eq, gt } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { recomputeAllStoreRatings, recomputeStoreRating } from "@/lib/reviews";
 import { DEFAULT_SETTINGS, type SiteSettings } from "@/lib/settings";
 import { slugify } from "@/lib/utils";
 
@@ -63,6 +70,10 @@ export async function GET(req: Request) {
     userRows,
     viewingRows,
     photoRows,
+    auditRows,
+    codRows,
+    settlementRows,
+    payoutRows,
   ] = await Promise.all([
     db.select().from(stores).$dynamic(),
     db.select().from(orders).orderBy(desc(orders.createdAt)).$dynamic(),
@@ -88,6 +99,10 @@ export async function GET(req: Request) {
       .from(housingPhotos)
       .orderBy(asc(housingPhotos.sortOrder), asc(housingPhotos.id))
       .$dynamic(),
+    db.select().from(adminAuditLog).orderBy(desc(adminAuditLog.createdAt)).limit(500).$dynamic(),
+    db.select().from(codSettlements).$dynamic(),
+    db.select().from(vendorSettlements).$dynamic(),
+    db.select().from(payouts).orderBy(desc(payouts.id)).$dynamic(),
   ]);
 
   let filteredOrderRows = orderRows;
@@ -237,15 +252,14 @@ export async function GET(req: Request) {
         mpesaTill: s.mpesaTill,
         footerNote: s.footerNote,
       },
-      auditLogs: (() => {
-        try {
-          const rows = settingRows.filter((x) => x.key === "audit_log");
-          if (!rows[0]?.value) return [];
-          return JSON.parse(rows[0].value);
-        } catch {
-          return [];
-        }
-      })(),
+      auditLogs: auditRows.map((a) => ({
+        at: a.createdAt.toISOString(),
+        actor: a.actorName,
+        action: a.action,
+        target: a.targetType,
+        targetId: a.targetId,
+        meta: a.meta ?? {},
+      })),
       banners: bannerRows.map((b) => ({
         id: b.id,
         title: b.title,
@@ -459,7 +473,9 @@ export async function GET(req: Request) {
         const codDelivered = orderRows
           .filter((o) => o.riderId === r.id && o.status === "delivered" && o.paymentMethod === "cod")
           .reduce((sum, o) => sum + o.total, 0);
-        const settled = Number(sMap[`settled_cod:${r.id}`] ?? 0);
+        const settled = codRows
+          .filter((c) => c.riderId === r.id)
+          .reduce((sum, c) => sum + c.amount, 0);
         return {
           id: r.id,
           name: r.name,
@@ -493,6 +509,21 @@ export async function GET(req: Request) {
           const sOrders = deliveredOrders.filter((o) => o.storeId === sRow.id);
           const gross = sOrders.reduce((a, o) => a + o.subtotal, 0);
           const comm = Math.round(gross * (s.commission / 100));
+          const storeSettlements = settlementRows.filter((x) => x.storeId === sRow.id);
+          const hasPending = storeSettlements.some((x) => x.status === "pending");
+          /* Delivered revenue with no settlement row is a legacy gap and must
+             not be shown as "settled". */
+          const nothingRecorded = gross > 0 && storeSettlements.length === 0;
+          /* The newest payout row wins (it is the explicit admin decision);
+             otherwise derive the status from unsettled revenue. */
+          const latestPayout = payoutRows.find((p) => p.storeId === sRow.id);
+          const payoutStatus = latestPayout
+            ? latestPayout.status === "paid"
+              ? "settled"
+              : "pending"
+            : hasPending || nothingRecorded
+              ? "pending"
+              : "settled";
           return {
             storeId: sRow.id,
             storeName: sRow.name,
@@ -501,7 +532,7 @@ export async function GET(req: Request) {
             grossSales: gross,
             commission: comm,
             netPayout: gross - comm,
-            payoutStatus: sMap[`payout_status:${sRow.id}`] ?? (gross > 0 ? "pending" : "settled"),
+            payoutStatus,
           };
         }),
       },
@@ -537,20 +568,27 @@ async function upsertSetting(key: string, value: string) {
   }
 }
 
-async function auditLog(actor: string, action: string, target: string, targetId: number | null, meta: Record<string, unknown> = {}) {
-  const rows = await db.select().from(settings).where(eq(settings.key, "audit_log"));
-  let entries: Array<{ at: string; actor: string; action: string; target: string; targetId: number | null; meta: Record<string, unknown> }> = [];
-  if (rows[0]?.value) {
-    try {
-      entries = JSON.parse(rows[0].value);
-      if (!Array.isArray(entries)) entries = [];
-    } catch {
-      entries = [];
-    }
+async function auditLog(
+  actor: { id: number; name: string },
+  action: string,
+  targetType: string,
+  targetId: number | null,
+  meta: Record<string, unknown> = {}
+) {
+  try {
+    await db.insert(adminAuditLog).values({
+      actorId: actor.id,
+      actorName: actor.name,
+      action,
+      targetType,
+      targetId: Number.isInteger(targetId) ? targetId : null,
+      meta,
+    });
+  } catch (e) {
+    /* Never fail the mutation because the audit write failed; surface it in
+       the logs instead. */
+    console.warn("[audit] failed:", (e as Error).message);
   }
-  entries.push({ at: new Date().toISOString(), actor, action, target, targetId, meta });
-  entries = entries.slice(-500);
-  await upsertSetting("audit_log", JSON.stringify(entries));
 }
 
 export async function POST(req: Request) {
@@ -578,6 +616,9 @@ export async function POST(req: Request) {
       if (/^#[0-9a-fA-F]{6}$/.test(String(body.primary ?? ""))) await upsertSetting("primary", String(body.primary));
       if (/^#[0-9a-fA-F]{6}$/.test(String(body.accent ?? ""))) await upsertSetting("accent", String(body.accent));
       if (typeof body.radius === "string" && /\d/.test(String(body.radius))) await upsertSetting("radius", String(body.radius));
+      await auditLog(admin, "saveSettings", "settings", null, {
+        fields: Object.keys(body).filter((k) => k !== "action"),
+      });
       return ok();
     }
 
@@ -598,22 +639,26 @@ export async function POST(req: Request) {
         sortOrder: 99,
         isActive: true,
       });
+      await auditLog(admin, "bannerAdd", "banner", null, { title });
       return ok();
     }
     case "bannerToggle": {
       const [b] = await db.select().from(banners).where(eq(banners.id, Number(body.id)));
       if (!b) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
       await db.update(banners).set({ isActive: !b.isActive }).where(eq(banners.id, b.id));
+      await auditLog(admin, "bannerToggle", "banner", b.id, { isActive: !b.isActive });
       return ok();
     }
     case "bannerDelete":
       await db.delete(banners).where(eq(banners.id, Number(body.id)));
+      await auditLog(admin, "bannerDelete", "banner", Number(body.id));
       return ok();
 
     case "sectionToggle": {
       const [s] = await db.select().from(homepageSections).where(eq(homepageSections.key, String(body.key)));
       if (!s) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
       await db.update(homepageSections).set({ isEnabled: !s.isEnabled }).where(eq(homepageSections.id, s.id));
+      await auditLog(admin, "sectionToggle", "homepage_section", s.id, { key: s.key, isEnabled: !s.isEnabled });
       return ok();
     }
     case "sectionMove": {
@@ -626,7 +671,88 @@ export async function POST(req: Request) {
       const b = all[jdx];
       await db.update(homepageSections).set({ sortOrder: b.sortOrder }).where(eq(homepageSections.id, a.id));
       await db.update(homepageSections).set({ sortOrder: a.sortOrder }).where(eq(homepageSections.id, b.id));
+      await auditLog(admin, "sectionMove", "homepage_section", a.id, { key: a.key, dir });
       return ok();
+    }
+
+    /* ---------- account status: suspend / ban / restore ---------- */
+    case "userStatus": {
+      const userId = Number(body.id);
+      const next = String(body.status ?? "");
+      if (!["active", "suspended", "banned"].includes(next)) {
+        return NextResponse.json({ ok: false, error: "Pick a valid status" }, { status: 400 });
+      }
+      const [target] = await db.select().from(users).where(eq(users.id, userId));
+      if (!target) return NextResponse.json({ ok: false, error: "Account not found" }, { status: 404 });
+      if (target.id === admin.id) {
+        return NextResponse.json({ ok: false, error: "You can't change your own status" }, { status: 400 });
+      }
+      if (target.role === "admin" && next !== "active") {
+        const [otherAdmins] = await db
+          .select({ n: count() })
+          .from(users)
+          .where(and(eq(users.role, "admin"), eq(users.status, "active"), sql`${users.id} <> ${userId}`));
+        if (Number(otherAdmins?.n ?? 0) === 0) {
+          return NextResponse.json(
+            { ok: false, error: "This is the last active admin — promote another admin first" },
+            { status: 400 }
+          );
+        }
+      }
+      const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : null;
+      await db
+        .update(users)
+        .set({ status: next as "active" | "suspended" | "banned", statusReason: reason, statusChangedAt: new Date() })
+        .where(eq(users.id, userId));
+      await auditLog(admin, "userStatus", "user", userId, { status: next, reason, from: target.status });
+      return ok();
+    }
+
+    /* ---------- review moderation ---------- */
+    case "reviewModerate": {
+      const reviewId = Number(body.id);
+      const hidden = Boolean(body.hidden);
+      const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : null;
+      const [review] = await db.select().from(storeReviews).where(eq(storeReviews.id, reviewId));
+      if (!review) return NextResponse.json({ ok: false, error: "Review not found" }, { status: 404 });
+      await db
+        .update(storeReviews)
+        .set({ isHidden: hidden, flagReason: reason, moderatedBy: admin.id, moderatedAt: new Date() })
+        .where(eq(storeReviews.id, reviewId));
+      /* The storefront rating follows the visible reviews. */
+      const rating = await recomputeStoreRating(review.storeId);
+      await auditLog(admin, "reviewModerate", "store_review", reviewId, {
+        hidden,
+        reason,
+        storeId: review.storeId,
+        rating: rating.rating,
+      });
+      return ok();
+    }
+
+    case "productReviewModerate": {
+      const reviewId = Number(body.id);
+      const hidden = Boolean(body.hidden);
+      const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : null;
+      const [review] = await db.select().from(productReviews).where(eq(productReviews.id, reviewId));
+      if (!review) return NextResponse.json({ ok: false, error: "Review not found" }, { status: 404 });
+      await db
+        .update(productReviews)
+        .set({ isHidden: hidden, flagReason: reason, moderatedBy: admin.id, moderatedAt: new Date() })
+        .where(eq(productReviews.id, reviewId));
+      await auditLog(admin, "productReviewModerate", "product_review", reviewId, {
+        hidden,
+        reason,
+        productId: review.productId,
+      });
+      return ok();
+    }
+
+    /* ---------- recompute every store rating from its visible reviews ---------- */
+    case "recomputeRatings": {
+      const results = await recomputeAllStoreRatings();
+      await auditLog(admin, "recomputeRatings", "store", null, { stores: results.length });
+      return NextResponse.json({ ok: true, data: { results } });
     }
 
     /* ---------- Phase 1: verification console ---------- */
@@ -636,7 +762,7 @@ export async function POST(req: Request) {
         .update(stores)
         .set({ isVerified: true, status: "approved", badge })
         .where(eq(stores.id, Number(body.id)));
-      await auditLog(admin.name, "verifyStore", "store", Number(body.id), { badge });
+      await auditLog(admin, "verifyStore", "store", Number(body.id), { badge });
       return ok();
     }
     case "rejectStore": {
@@ -644,7 +770,7 @@ export async function POST(req: Request) {
         .update(stores)
         .set({ isVerified: false, status: "rejected" })
         .where(eq(stores.id, Number(body.id)));
-      await auditLog(admin.name, "rejectStore", "store", Number(body.id));
+      await auditLog(admin, "rejectStore", "store", Number(body.id));
       return ok();
     }
     case "resetStore": {
@@ -652,22 +778,22 @@ export async function POST(req: Request) {
         .update(stores)
         .set({ isVerified: false, status: "pending" })
         .where(eq(stores.id, Number(body.id)));
-      await auditLog(admin.name, "resetStore", "store", Number(body.id));
+      await auditLog(admin, "resetStore", "store", Number(body.id));
       return ok();
     }
     case "verifyHouse": {
       await db.update(housing).set({ status: "verified" }).where(eq(housing.id, Number(body.id)));
-      await auditLog(admin.name, "verifyHouse", "house", Number(body.id));
+      await auditLog(admin, "verifyHouse", "house", Number(body.id));
       return ok();
     }
     case "rejectHouse": {
       await db.update(housing).set({ status: "rejected" }).where(eq(housing.id, Number(body.id)));
-      await auditLog(admin.name, "rejectHouse", "house", Number(body.id));
+      await auditLog(admin, "rejectHouse", "house", Number(body.id));
       return ok();
     }
     case "resetHouse": {
       await db.update(housing).set({ status: "pending" }).where(eq(housing.id, Number(body.id)));
-      await auditLog(admin.name, "resetHouse", "house", Number(body.id));
+      await auditLog(admin, "resetHouse", "house", Number(body.id));
       return ok();
     }
 
@@ -676,14 +802,14 @@ export async function POST(req: Request) {
       const id = Number(body.id);
       const status = String(body.status ?? "new");
       await db.update(viewingRequests).set({ status }).where(eq(viewingRequests.id, id));
-      await auditLog(admin.name, "viewingStatus", "viewing", id, { status });
+      await auditLog(admin, "viewingStatus", "viewing", id, { status });
       return ok();
     }
     case "storeToggleOpen": {
       const [st] = await db.select().from(stores).where(eq(stores.id, Number(body.id)));
       if (!st) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
       await db.update(stores).set({ isOpen: !st.isOpen }).where(eq(stores.id, st.id));
-      await auditLog(admin.name, "storeToggleOpen", "store", st.id, { isOpen: !st.isOpen });
+      await auditLog(admin, "storeToggleOpen", "store", st.id, { isOpen: !st.isOpen });
       return ok();
     }
     case "storePrepMinutes": {
@@ -691,7 +817,7 @@ export async function POST(req: Request) {
       const prepMinutes = Number(body.prepMinutes);
       if (isNaN(prepMinutes) || prepMinutes < 5) return NextResponse.json({ ok: false, error: "Invalid prep time" }, { status: 400 });
       await db.update(stores).set({ prepMinutes }).where(eq(stores.id, id));
-      await auditLog(admin.name, "storePrepMinutes", "store", id, { prepMinutes });
+      await auditLog(admin, "storePrepMinutes", "store", id, { prepMinutes });
       return ok();
     }
 
@@ -732,7 +858,7 @@ export async function POST(req: Request) {
          separately by the vendor (markPaid) after the M-Pesa/cash receipt. */
 
       await db.update(orders).set(updateData).where(eq(orders.id, orderId));
-      await auditLog(admin.name, "orderStatus", "order", orderId, { status: newStatus, note });
+      await auditLog(admin, "orderStatus", "order", orderId, { status: newStatus, note });
       return ok();
     }
 
@@ -761,7 +887,7 @@ export async function POST(req: Request) {
           updatedAt: new Date(),
         })
         .where(eq(orders.id, orderId));
-      await auditLog(admin.name, "orderOverrideOtp", "order", orderId, { reason });
+      await auditLog(admin, "orderOverrideOtp", "order", orderId, { reason });
       return ok();
     }
 
@@ -790,7 +916,7 @@ export async function POST(req: Request) {
           updatedAt: new Date(),
         })
         .where(eq(orders.id, orderId));
-      await auditLog(admin.name, "orderAssignRider", "order", orderId, { riderId });
+      await auditLog(admin, "orderAssignRider", "order", orderId, { riderId });
       return ok();
     }
 
@@ -807,6 +933,7 @@ export async function POST(req: Request) {
       if (note !== undefined) updateData.pharmacistNote = note;
 
       await db.update(consultations).set(updateData).where(eq(consultations.id, consultId));
+      await auditLog(admin, "consultStatus", "consultation", consultId, { status, note: note ?? null });
       return ok();
     }
 
@@ -815,10 +942,12 @@ export async function POST(req: Request) {
       const [l] = await db.select().from(listings).where(eq(listings.id, Number(body.id)));
       if (!l) return NextResponse.json({ ok: false, error: "Listing not found" }, { status: 404 });
       await db.update(listings).set({ isActive: !l.isActive }).where(eq(listings.id, l.id));
+      await auditLog(admin, "listingToggle", "listing", l.id, { isActive: !l.isActive });
       return ok();
     }
     case "listingDelete": {
       await db.delete(listings).where(eq(listings.id, Number(body.id)));
+      await auditLog(admin, "listingDelete", "listing", Number(body.id));
       return ok();
     }
 
@@ -862,6 +991,7 @@ export async function POST(req: Request) {
         await db.update(riders).set({ userId: u.id }).where(eq(riders.id, rider.id));
       }
 
+      await auditLog(admin, "riderAdd", "rider", rider.id, { name, phone, accountCreated: createAccount });
       return ok();
     }
 
@@ -869,6 +999,7 @@ export async function POST(req: Request) {
       const [r] = await db.select().from(riders).where(eq(riders.id, Number(body.id)));
       if (!r) return NextResponse.json({ ok: false, error: "Rider not found" }, { status: 404 });
       await db.update(riders).set({ isActive: !r.isActive }).where(eq(riders.id, r.id));
+      await auditLog(admin, "riderToggle", "rider", r.id, { isActive: !r.isActive });
       return ok();
     }
 
@@ -891,22 +1022,85 @@ export async function POST(req: Request) {
       if (userTaken[0]) return NextResponse.json({ ok: false, error: "Username taken" }, { status: 409 });
       const [u] = await db.insert(users).values({ name: r.name, username, phone: phoneCanon, role: "rider" }).returning();
       await db.update(riders).set({ userId: u.id }).where(eq(riders.id, r.id));
+      await auditLog(admin, "riderCreateAccount", "rider", riderId, { userId: u.id, username });
       return ok();
     }
 
     case "riderSettleCod": {
       const riderId = Number(body.id);
-      const amount = Number(body.amount);
-      if (isNaN(amount) || amount < 0) return NextResponse.json({ ok: false, error: "Invalid amount" }, { status: 400 });
-      await upsertSetting(`settled_cod:${riderId}`, String(amount));
+      const [r] = await db.select().from(riders).where(eq(riders.id, riderId));
+      if (!r) return NextResponse.json({ ok: false, error: "Rider not found" }, { status: 404 });
+
+      /* Recompute server-side instead of trusting the client's figure:
+         outstanding = delivered COD total − everything already recorded. */
+      const codOrders = await db
+        .select()
+        .from(orders)
+        .where(
+          and(
+            eq(orders.riderId, riderId),
+            eq(orders.status, "delivered"),
+            eq(orders.paymentMethod, "cod")
+          )
+        );
+      const collected = codOrders.reduce((sum, o) => sum + o.total, 0);
+      const already = (await db.select().from(codSettlements).where(eq(codSettlements.riderId, riderId)))
+        .reduce((sum, c) => sum + c.amount, 0);
+      const outstanding = Math.max(0, collected - already);
+
+      if (outstanding === 0) {
+        await auditLog(admin, "riderSettleCod", "rider", riderId, { amount: 0, note: "nothing outstanding" });
+        return ok();
+      }
+
+      await db.insert(codSettlements).values({
+        riderId,
+        amount: outstanding,
+        method: "mpesa",
+        reference: typeof body.reference === "string" && body.reference.trim() ? body.reference.trim() : null,
+        recordedBy: admin.id,
+      });
+      await auditLog(admin, "riderSettleCod", "rider", riderId, { amount: outstanding, collected, already });
       return ok();
     }
 
     /* ---------- Phase 2: store payout ledger ---------- */
     case "storePayoutMark": {
       const storeId = Number(body.storeId);
-      const status = body.status === "paid" ? "settled" : "pending";
-      await upsertSetting(`payout_status:${storeId}`, status);
+      const [st] = await db.select().from(stores).where(eq(stores.id, storeId));
+      if (!st) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
+
+      const pending = await db
+        .select()
+        .from(vendorSettlements)
+        .where(and(eq(vendorSettlements.storeId, storeId), eq(vendorSettlements.status, "pending")));
+      const amount = pending.reduce((sum, s) => sum + s.platformFee, 0);
+
+      if (body.status === "paid") {
+        if (pending.length) {
+          await db
+            .update(vendorSettlements)
+            .set({ status: "paid", paidAt: new Date() })
+            .where(and(eq(vendorSettlements.storeId, storeId), eq(vendorSettlements.status, "pending")));
+        }
+        await db.insert(payouts).values({
+          storeId,
+          amount,
+          status: "paid",
+          paidAt: new Date(),
+          createdBy: admin.id,
+          reference:
+            typeof body.reference === "string" && body.reference.trim() ? body.reference.trim() : null,
+        });
+      } else {
+        await db.insert(payouts).values({ storeId, amount, status: "pending", createdBy: admin.id });
+      }
+
+      await auditLog(admin, "storePayoutMark", "store", storeId, {
+        status: body.status === "paid" ? "paid" : "pending",
+        amount,
+        settlements: pending.length,
+      });
       return ok();
     }
 
@@ -963,7 +1157,7 @@ export async function POST(req: Request) {
           planNotes: typeof body.planNotes === "string" ? body.planNotes.trim().slice(0, 500) : st.planNotes,
         })
         .where(eq(stores.id, storeId));
-      await auditLog(admin.name, "storeMonetization", "store", storeId, { plan });
+      await auditLog(admin, "storeMonetization", "store", storeId, { plan });
       return ok();
     }
 
@@ -972,6 +1166,7 @@ export async function POST(req: Request) {
       const [d] = await db.select().from(deals).where(eq(deals.id, Number(body.id)));
       if (!d) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
       await db.update(deals).set({ isFeatured: !d.isFeatured }).where(eq(deals.id, d.id));
+      await auditLog(admin, "dealFeature", "deal", d.id, { isFeatured: !d.isFeatured });
       return ok();
     }
 
@@ -979,6 +1174,7 @@ export async function POST(req: Request) {
       const [t] = await db.select().from(businessTypes).where(eq(businessTypes.id, Number(body.id)));
       if (!t) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
       await db.update(businessTypes).set({ isActive: !t.isActive }).where(eq(businessTypes.id, t.id));
+      await auditLog(admin, "typeToggle", "business_type", t.id, { isActive: !t.isActive });
       return ok();
     }
 
@@ -988,7 +1184,11 @@ export async function POST(req: Request) {
       const slug = slugify(name);
       const existing = await db.select().from(zones).where(eq(zones.slug, slug));
       if (existing[0]) return NextResponse.json({ ok: false, error: "Zone already exists" }, { status: 400 });
-      await db.insert(zones).values({ name, slug, description: "New zone — onboarding soon." });
+      const [zone] = await db
+        .insert(zones)
+        .values({ name, slug, description: "New zone — onboarding soon." })
+        .returning();
+      await auditLog(admin, "zoneAdd", "zone", zone.id, { name, slug });
       return ok();
     }
 
