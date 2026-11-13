@@ -46,12 +46,14 @@ import {
   Download,
   FileText,
   Users,
+  HandCoins,
 } from "lucide-react";
 import { cn, ksh, timeAgo } from "@/lib/utils";
 import { useKeyboardShortcuts } from "@/lib/keyboard";
 import { Button, Card, Chip, EmptyState, Field, Notice, Skeleton, SkeletonCircle, SkeletonText, inputCls } from "@/components/ui";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UsersTab } from "@/components/admin/UsersTab";
+import { VendorFeesTab } from "@/components/admin/VendorFeesTab";
 
 /* ================= TYPES ================= */
 
@@ -386,6 +388,12 @@ const NAV: NavGroup[] = [
         label: "Store Monetization",
         icon: <Receipt className="h-4 w-4" />,
         blurb: "Negotiated plan per shop — markup, commission, subscription, lead fee, or free. Toggle monthly without code.",
+      },
+      {
+        key: "vendorFees",
+        label: "Vendor Fees & Agreements",
+        icon: <HandCoins className="h-4 w-4" />,
+        blurb: "What each vendor earned the platform, day by day, what they still owe, and who has signed the agreement.",
       },
     ],
   },
@@ -724,6 +732,7 @@ export function AdminClient({ adminName, adminId }: { adminName: string; adminId
               {tab === "riders" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Riders tab temporarily unavailable.</div>}><RidersTab data={data} act={act} /></ErrorBoundary>}
               {tab === "finance" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Finance tab temporarily unavailable.</div>}><FinanceTab data={data} act={act} /></ErrorBoundary>}
               {tab === "monetization" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Monetization tab temporarily unavailable.</div>}><MonetizationTab data={data} act={act} /></ErrorBoundary>}
+              {tab === "vendorFees" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Vendor fees temporarily unavailable.</div>}><VendorFeesTab act={act} /></ErrorBoundary>}
               {tab === "verify" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Verify tab temporarily unavailable.</div>}><VerifyTab data={data} act={act} /></ErrorBoundary>}
               {tab === "pharmacy" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Pharmacy tab temporarily unavailable.</div>}><PharmacyTab data={data} act={act} /></ErrorBoundary>}
               {tab === "community" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Community tab temporarily unavailable.</div>}><CommunityTab data={data} act={act} /></ErrorBoundary>}

@@ -20,9 +20,10 @@ import {
   adminAuditLog,
   codSettlements,
   payouts,
-  vendorSettlements,
+  vendorFeeLedger,
   storeReviews,
   productReviews,
+  agreementVersions,
   type StatusEntry,
 } from "@/db/schema";
 import { and, asc, count, desc, eq, gt, inArray, sql } from "drizzle-orm";
@@ -30,6 +31,7 @@ import { getSessionUser } from "@/lib/session";
 import { hashPassword, isPasswordStrong, normalisePhone } from "@/lib/auth";
 import { isValidEmail, normaliseEmail } from "@/lib/identity";
 import { recomputeAllStoreRatings, recomputeStoreRating } from "@/lib/reviews";
+import { dailyFeeLedger, recordVendorPayment, vendorFeeBalance } from "@/lib/fees";
 import { DEFAULT_SETTINGS, type SiteSettings } from "@/lib/settings";
 import { slugify } from "@/lib/utils";
 
@@ -103,7 +105,7 @@ export async function GET(req: Request) {
       .$dynamic(),
     db.select().from(adminAuditLog).orderBy(desc(adminAuditLog.createdAt)).limit(500).$dynamic(),
     db.select().from(codSettlements).$dynamic(),
-    db.select().from(vendorSettlements).$dynamic(),
+    db.select().from(vendorFeeLedger).$dynamic(),
     db.select().from(payouts).orderBy(desc(payouts.id)).$dynamic(),
   ]);
 
@@ -511,21 +513,15 @@ export async function GET(req: Request) {
           const sOrders = deliveredOrders.filter((o) => o.storeId === sRow.id);
           const gross = sOrders.reduce((a, o) => a + o.subtotal, 0);
           const comm = Math.round(gross * (s.commission / 100));
-          const storeSettlements = settlementRows.filter((x) => x.storeId === sRow.id);
-          const hasPending = storeSettlements.some((x) => x.status === "pending");
-          /* Delivered revenue with no settlement row is a legacy gap and must
-             not be shown as "settled". */
-          const nothingRecorded = gross > 0 && storeSettlements.length === 0;
-          /* The newest payout row wins (it is the explicit admin decision);
-             otherwise derive the status from unsettled revenue. */
-          const latestPayout = payoutRows.find((p) => p.storeId === sRow.id);
-          const payoutStatus = latestPayout
-            ? latestPayout.status === "paid"
-              ? "settled"
-              : "pending"
-            : hasPending || nothingRecorded
-              ? "pending"
-              : "settled";
+          const storeFees = settlementRows.filter((x) => x.storeId === sRow.id);
+          const feesOutstanding = storeFees
+            .filter((x) => x.status === "accrued" || x.status === "disputed")
+            .reduce((a, x) => a + x.platformFee, 0);
+          /* Delivered revenue with no fee line is a legacy gap and must not be
+             shown as "settled". */
+          const nothingRecorded = gross > 0 && storeFees.length === 0;
+          const payoutStatus =
+            feesOutstanding > 0 || nothingRecorded ? "pending" : "settled";
           return {
             storeId: sRow.id,
             storeName: sRow.name,
@@ -1103,6 +1099,57 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, data: { results } });
     }
 
+    /* ---------- the vendor agreement: create or publish a version ----------
+       A draft is visible to admins but is never the version a vendor is
+       asked to sign. Publishing is the gate: it is the point where the
+       wording is final. */
+    case "agreementVersion": {
+      const version = String(body.version ?? "").trim();
+      const title = String(body.title ?? "").trim();
+      const text = String(body.body ?? "");
+      const publish = Boolean(body.publish);
+      if (!version || !title || text.trim().length < 50) {
+        return NextResponse.json(
+          { ok: false, error: "A version, a title and the full text are required" },
+          { status: 400 }
+        );
+      }
+      const existing = await db
+        .select()
+        .from(agreementVersions)
+        .where(eq(agreementVersions.version, version))
+        .limit(1);
+
+      let row;
+      if (existing[0]) {
+        /* Editing the text of a published version would break the hash that
+           signed vendors accepted, so only drafts are editable. */
+        if (!existing[0].isDraft) {
+          return NextResponse.json(
+            { ok: false, error: "A published version cannot be edited — create a new version instead" },
+            { status: 400 }
+          );
+        }
+        [row] = await db
+          .update(agreementVersions)
+          .set({ title, body: text, isDraft: !publish })
+          .where(eq(agreementVersions.id, existing[0].id))
+          .returning();
+      } else {
+        [row] = await db
+          .insert(agreementVersions)
+          .values({ version, title, body: text, isDraft: !publish })
+          .returning();
+      }
+
+      await auditLog(admin, publish ? "agreementPublish" : "agreementSave", "agreement", row.id, {
+        version,
+        title,
+        published: publish,
+      });
+      return NextResponse.json({ ok: true, data: { version: row.version, published: !row.isDraft } });
+    }
+
     /* ---------- Phase 1: verification console ---------- */
     case "verifyStore": {
       const badge = body.badge === "licensed" ? "licensed" : "verified";
@@ -1412,44 +1459,118 @@ export async function POST(req: Request) {
       return ok();
     }
 
-    /* ---------- Phase 2: store payout ledger ---------- */
+    /* ---------- Phase 2: the vendor fee ledger ----------
+       Under the direct-to-vendor model the platform collects the fee from the
+       vendor, so "mark paid" means "the vendor paid us". */
     case "storePayoutMark": {
       const storeId = Number(body.storeId);
       const [st] = await db.select().from(stores).where(eq(stores.id, storeId));
       if (!st) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
 
-      const pending = await db
-        .select()
-        .from(vendorSettlements)
-        .where(and(eq(vendorSettlements.storeId, storeId), eq(vendorSettlements.status, "pending")));
-      const amount = pending.reduce((sum, s) => sum + s.platformFee, 0);
-
-      if (body.status === "paid") {
-        if (pending.length) {
-          await db
-            .update(vendorSettlements)
-            .set({ status: "paid", paidAt: new Date() })
-            .where(and(eq(vendorSettlements.storeId, storeId), eq(vendorSettlements.status, "pending")));
-        }
-        await db.insert(payouts).values({
-          storeId,
-          amount,
-          status: "paid",
-          paidAt: new Date(),
-          createdBy: admin.id,
-          reference:
-            typeof body.reference === "string" && body.reference.trim() ? body.reference.trim() : null,
-        });
-      } else {
-        await db.insert(payouts).values({ storeId, amount, status: "pending", createdBy: admin.id });
+      const balance = await vendorFeeBalance(storeId);
+      const amount = body.status === "paid" ? balance.balance : 0;
+      if (amount <= 0) {
+        return NextResponse.json({ ok: false, error: "Nothing outstanding for this store" }, { status: 400 });
       }
 
-      await auditLog(admin, "storePayoutMark", "store", storeId, {
-        status: body.status === "paid" ? "paid" : "pending",
+      const result = await recordVendorPayment({
+        storeId,
         amount,
-        settlements: pending.length,
+        method: "mpesa",
+        reference:
+          typeof body.reference === "string" && body.reference.trim() ? body.reference.trim() : null,
+        recordedBy: admin.id,
+      });
+
+      await auditLog(admin, "storePayoutMark", "store", storeId, {
+        amount,
+        linesSettled: result.settledIds.length,
+        reference: body.reference ?? null,
       });
       return ok();
+    }
+
+    /* ---------- record a vendor's fee payment (any amount, any method) ---------- */
+    case "vendorFeePayment": {
+      const storeId = Number(body.storeId);
+      const amount = Math.round(Number(body.amount));
+      const method = String(body.method ?? "mpesa");
+      if (!Number.isInteger(storeId) || storeId <= 0) {
+        return NextResponse.json({ ok: false, error: "Pick a store" }, { status: 400 });
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return NextResponse.json({ ok: false, error: "Enter an amount" }, { status: 400 });
+      }
+      if (!["mpesa", "cash", "bank", "offset"].includes(method)) {
+        return NextResponse.json({ ok: false, error: "Pick a valid method" }, { status: 400 });
+      }
+      const [st] = await db.select().from(stores).where(eq(stores.id, storeId));
+      if (!st) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
+
+      const result = await recordVendorPayment({
+        storeId,
+        amount,
+        method: method as "mpesa" | "cash" | "bank" | "offset",
+        reference:
+          typeof body.reference === "string" && body.reference.trim() ? body.reference.trim() : null,
+        note: typeof body.note === "string" ? body.note.trim().slice(0, 300) : null,
+        recordedBy: admin.id,
+      });
+
+      await auditLog(admin, "vendorFeePayment", "store", storeId, {
+        amount,
+        method,
+        linesSettled: result.settledIds.length,
+        unapplied: result.remaining,
+      });
+      return NextResponse.json({ ok: true, data: { settled: result.settledIds.length, unapplied: result.remaining } });
+    }
+
+    /* ---------- write a fee off, or mark it disputed ---------- */
+    case "vendorFeeAdjust": {
+      const storeId = Number(body.storeId);
+      const lineId = Number(body.id);
+      /* the sub-action lives in `op`: `action` already carries the dispatch
+         name ("vendorFeeAdjust") */
+      const action = String(body.op ?? "");
+      const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : null;
+      if (!["waive", "dispute", "reinstate"].includes(action)) {
+        return NextResponse.json({ ok: false, error: "Unknown action" }, { status: 400 });
+      }
+      if (action !== "reinstate" && (!reason || reason.length < 3)) {
+        return NextResponse.json({ ok: false, error: "Give a reason (min 3 characters)" }, { status: 400 });
+      }
+      const [line] = await db.select().from(vendorFeeLedger).where(eq(vendorFeeLedger.id, lineId));
+      if (!line) return NextResponse.json({ ok: false, error: "Fee line not found" }, { status: 404 });
+      if (line.storeId !== storeId) {
+        return NextResponse.json({ ok: false, error: "That fee line is not for this store" }, { status: 400 });
+      }
+
+      const nextStatus =
+        action === "waive" ? "waived" : action === "dispute" ? "disputed" : "accrued";
+      await db
+        .update(vendorFeeLedger)
+        .set({ status: nextStatus, note: reason ?? line.note })
+        .where(eq(vendorFeeLedger.id, lineId));
+
+      await auditLog(admin, `vendorFee${action}`, "store", storeId, {
+        lineId,
+        amount: line.platformFee,
+        from: line.status,
+        to: nextStatus,
+        reason,
+      });
+      return ok();
+    }
+
+    /* ---------- the daily fee ledger (what each vendor earned us that day) ---------- */
+    case "vendorFeeLedger": {
+      const day = String(body.day ?? new Date().toISOString().slice(0, 10));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+        return NextResponse.json({ ok: false, error: "Bad date" }, { status: 400 });
+      }
+      const rows = await dailyFeeLedger(day);
+      return NextResponse.json({ ok: true, data: { day, rows } });
     }
 
     /* ---------- per-store monetization plan (negotiated, toggled by admin) ----------

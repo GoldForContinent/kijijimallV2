@@ -7,6 +7,7 @@ import {
   jsonb,
   timestamp,
   date,
+  numeric,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
@@ -158,6 +159,11 @@ export const stores = pgTable("stores", {
     .notNull(),
   /* the vendor account that owns this store; null for seeded partners */
   ownerId: integer("owner_id").references(() => users.id),
+  /* who the vendor is, for the agreement and for any dispute */
+  legalName: text("legal_name"),
+  registrationNumber: text("registration_number"),
+  /* where the platform sends the fee request (defaults to the account phone) */
+  feePhone: text("fee_phone"),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   tagline: text("tagline"),
@@ -354,16 +360,105 @@ export const orders = pgTable("orders", {
    table tracks the platform fee the vendor owes *us*, not the customer
    payment. KijijiMall never holds customer money.
    */
-export const vendorSettlements = pgTable("vendor_settlements", {
+/* ---------- vendor fee ledger ----------
+   The platform's cut, per order. Under the direct-to-vendor model the
+   customer's money goes to the vendor and the vendor owes this fee to the
+   platform, so every row is evidence: which order, which plan and rate
+   applied, what day it accrued, and whether it has been paid. */
+export const vendorFeeLedger = pgTable("vendor_fee_ledger", {
   id: serial("id").primaryKey(),
-  orderId: integer("order_id").references(() => orders.id, { onDelete: "cascade" }).notNull(),
-  storeId: integer("store_id").references(() => stores.id, { onDelete: "cascade" }).notNull(),
+  orderId: integer("order_id").references(() => orders.id, { onDelete: "set null" }),
+  storeId: integer("store_id")
+    .references(() => stores.id, { onDelete: "cascade" })
+    .notNull(),
   /* the platform fee earned on this order, in KES */
   platformFee: integer("platform_fee").notNull().default(0),
-  status: text("status", { enum: ["pending", "paid"] }).notNull().default("pending"),
+  /* order_fee = fee on a sale; subscription = monthly plan; adjustment = manual */
+  kind: text("kind", {
+    enum: ["order_fee", "subscription", "adjustment", "refund"],
+  })
+    .notNull()
+    .default("order_fee"),
+  /* the plan and rate that produced this figure, frozen with it */
+  plan: text("plan"),
+  rate: numeric("rate", { precision: 6, scale: 3 }),
+  /* what the customer paid, and what the vendor keeps */
+  orderTotal: integer("order_total").notNull().default(0),
+  baseAmount: integer("base_amount").notNull().default(0),
+  status: text("status", { enum: ["accrued", "settled", "waived", "disputed"] })
+    .notNull()
+    .default("accrued"),
+  /* the day the fee was earned — this is what the daily ledger reports on */
+  accruedOn: date("accrued_on").notNull().default("current_date"),
   dueAt: timestamp("due_at", { withTimezone: true, mode: "date" }),
   paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),
+  reference: text("reference"),
+  note: text("note"),
+  createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: createdAt(),
+});
+
+/* Money a vendor paid back to the platform against the fees they owe. */
+export const vendorFeePayments = pgTable("vendor_fee_payments", {
+  id: serial("id").primaryKey(),
+  storeId: integer("store_id")
+    .references(() => stores.id, { onDelete: "cascade" })
+    .notNull(),
+  amount: integer("amount").notNull(),
+  method: text("method", { enum: ["mpesa", "cash", "bank", "offset"] })
+    .notNull()
+    .default("mpesa"),
+  reference: text("reference"),
+  note: text("note"),
+  receivedAt: timestamp("received_at", { withTimezone: true, mode: "date" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  recordedBy: integer("recorded_by").references(() => users.id, { onDelete: "set null" }),
+});
+
+/* ---------- vendor agreement ----------
+   A version of the document, and the record of each vendor accepting one.
+   KICA s.83J: a contract is not invalid because it was made electronically.
+   What makes it provable is this trail, not the signature. */
+export const agreementVersions = pgTable("agreement_versions", {
+  id: serial("id").primaryKey(),
+  version: text("version").notNull().unique(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  feeSchedule: jsonb("fee_schedule").$type<Record<string, unknown>>().notNull().default({}),
+  effectiveFrom: timestamp("effective_from", { withTimezone: true, mode: "date" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  /* drafts are visible to admins but are not the version vendors accept */
+  isDraft: boolean("is_draft").notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const vendorAgreements = pgTable("vendor_agreements", {
+  id: serial("id").primaryKey(),
+  storeId: integer("store_id")
+    .references(() => stores.id, { onDelete: "cascade" })
+    .notNull(),
+  userId: integer("user_id")
+    .references(() => users.id, { onDelete: "cascade" })
+    .notNull(),
+  versionId: integer("version_id")
+    .references(() => agreementVersions.id)
+    .notNull(),
+  method: text("method", { enum: ["click_through", "otp", "witnessed"] })
+    .notNull()
+    .default("click_through"),
+  typedName: text("typed_name"),
+  /* sha256 of the exact text accepted, so the document cannot be edited
+     afterwards without it showing */
+  documentHash: text("document_hash").notNull(),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true, mode: "date" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  acceptedIp: text("accepted_ip"),
+  acceptedUserAgent: text("accepted_user_agent"),
+  revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
+  revokedReason: text("revoked_reason"),
 });
 
 export const consultations = pgTable("consultations", {
@@ -712,6 +807,15 @@ export const orderPayments = pgTable("order_payments", {
   status: text("status").notNull().default("pending"), // pending | paid | failed | refunded
   providerRef: text("provider_ref"),
   till: text("till"),
+  /* where the customer was told to pay (the vendor's till or paybill) */
+  payTo: text("pay_to"),
+  /* the customer said "I have paid" and gave their M-Pesa code */
+  claimedAt: timestamp("claimed_at", { withTimezone: true, mode: "date" }),
+  /* unconfirmed | claimed | vendor_confirmed | disputed */
+  verification: text("verification").notNull().default("unconfirmed"),
+  confirmedBy: integer("confirmed_by").references(() => users.id, { onDelete: "set null" }),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true, mode: "date" }),
+  note: text("note"),
   rawPayload: jsonb("raw_payload").$type<Record<string, unknown> | null>(),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })

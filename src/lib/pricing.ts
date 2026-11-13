@@ -55,3 +55,21 @@ export function splitLine(
   const platformFee = unitFee * qty;
   return { platformFee, basePrice: unitPrice - unitFee };
 }
+
+/**
+ * The plan and rate that apply to a store, for the snapshot frozen onto a
+ * fee line. This is the evidence of *why* a fee is what it is, so it must
+ * never be recalculated from the store's current plan.
+ */
+export function feeTermsFor(store: {
+  monetizationPlan?: string | null;
+  markupPercent?: number | null;
+  commissionPercent?: number | null;
+}): { plan: string; rate: number } {
+  const plan = store.monetizationPlan ?? "markup";
+  if (plan === "markup") return { plan, rate: store.markupPercent ?? 5 };
+  if (plan === "commission" || plan === "subscription") {
+    return { plan, rate: store.commissionPercent ?? 3 };
+  }
+  return { plan, rate: 0 };
+}

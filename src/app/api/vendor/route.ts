@@ -12,12 +12,14 @@ import {
   businessTypes,
   settings,
   consultations,
-  vendorSettlements,
+  vendorFeeLedger,
   orderPayments,
 } from "@/db/schema";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 import { feePerUnit } from "@/lib/pricing";
+import { accrueOrderFee, vendorFeeBalance } from "@/lib/fees";
+import { acceptAgreement, currentAgreement, vendorAgreementStatus } from "@/lib/agreement";
 
 export const dynamic = "force-dynamic";
 
@@ -98,9 +100,9 @@ const [categories, orderRows, productRows, dealRows, riderRows, settlementRows] 
     db.select().from(riders).where(and(eq(riders.zoneId, store.zoneId), eq(riders.isActive, true))),
     db
       .select()
-      .from(vendorSettlements)
-      .where(eq(vendorSettlements.storeId, store.id))
-      .orderBy(desc(vendorSettlements.createdAt))
+      .from(vendorFeeLedger)
+      .where(eq(vendorFeeLedger.storeId, store.id))
+      .orderBy(desc(vendorFeeLedger.accruedOn), desc(vendorFeeLedger.id))
       .limit(50),
   ]);
 
@@ -122,6 +124,10 @@ const [categories, orderRows, productRows, dealRows, riderRows, settlementRows] 
         id: store.id,
         name: store.name,
         tagline: store.tagline ?? "",
+        mpesaTill: store.mpesaTill ?? "",
+        legalName: store.legalName ?? "",
+        registrationNumber: store.registrationNumber ?? "",
+        feePhone: store.feePhone ?? "",
         isOpen: store.isOpen,
         deliveryFee: store.deliveryFee,
         minOrder: store.minOrder,
@@ -187,13 +193,33 @@ const [categories, orderRows, productRows, dealRows, riderRows, settlementRows] 
         endsAt: d.endsAt.toISOString(),
       })),
       riders: riderRows.map((r) => ({ id: r.id, name: r.name, phone: r.phone })),
-      settlements: settlementRows.map((s) => ({
+      /* The platform's fee on their sales: what they owe us, what they have
+         paid, and the balance in between. */
+      fees: settlementRows.map((s) => ({
         id: s.id,
+        orderId: s.orderId,
         platformFee: s.platformFee,
+        orderTotal: s.orderTotal,
+        baseAmount: s.baseAmount,
+        plan: s.plan,
+        kind: s.kind,
         status: s.status,
         dueAt: s.dueAt?.toISOString() ?? null,
+        paidAt: s.paidAt?.toISOString() ?? null,
+        accruedOn: String(s.accruedOn).slice(0, 10),
         createdAt: s.createdAt.toISOString(),
       })),
+      feeBalance: await vendorFeeBalance(store.id),
+      agreement: await (async () => {
+        const s = await vendorAgreementStatus(store.id);
+        return {
+          required: s.required,
+          accepted: s.accepted,
+          acceptedAt: s.acceptedAt?.toISOString() ?? null,
+          acceptedVersion: s.acceptedVersion,
+          title: s.version?.title ?? null,
+        };
+      })(),
       deliveryWindows,
       consultations: consultRows.map((c) => ({
         id: c.id,
@@ -254,28 +280,52 @@ export async function POST(req: Request) {
     return ok();
   };
 
-  /* A platform-fee settlement is earned when an order is both delivered and
-     paid, whatever order those two events arrive in. */
+  /* A platform fee is earned when an order is both delivered and paid,
+     whatever order those two events arrive in. The fee is what the vendor
+     owes the platform under their agreement. */
   const settleIfDone = async (orderId: number) => {
     const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
     if (!o || o.storeId !== store.id) return;
     if (o.status !== "delivered" || o.paymentStatus !== "paid") return;
     if (!o.platformFee || o.platformFee <= 0) return;
-    const [existing] = await db
-      .select({ id: vendorSettlements.id })
-      .from(vendorSettlements)
-      .where(eq(vendorSettlements.orderId, orderId));
-    if (existing) return;
-    await db.insert(vendorSettlements).values({
-      orderId: o.id,
-      storeId: o.storeId,
-      platformFee: o.platformFee,
-      status: "pending",
-      dueAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    });
+    await accrueOrderFee(o);
   };
 
   switch (action) {
+    /* ---------- accept the vendor agreement ----------
+       The acceptance is the evidence: which version, when, from where, and
+       the hash of the exact text that was on screen. */
+    case "agreementAccept": {
+      const version = await currentAgreement();
+      if (!version) {
+        return NextResponse.json(
+          { ok: false, error: "There is no agreement version open for acceptance yet" },
+          { status: 400 }
+        );
+      }
+      const typedName = String(body.typedName ?? "").trim();
+      if (typedName.length < 3) {
+        return NextResponse.json(
+          { ok: false, error: "Type your full name to confirm you accept the agreement" },
+          { status: 400 }
+        );
+      }
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+      const userAgent = req.headers.get("user-agent") ?? null;
+      const result = await acceptAgreement({
+        storeId: store.id,
+        userId: auth.user!.id,
+        versionId: version.id,
+        ip,
+        userAgent,
+        typedName,
+      });
+      if ("error" in result) {
+        return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+      }
+      return ok();
+    }
+
     case "accept": {
       const isMenu =
         (await db.select().from(businessTypes).where(eq(businessTypes.id, store.businessTypeId)))[0]?.flowType ===
@@ -325,7 +375,14 @@ export async function POST(req: Request) {
         if (pendingPayments.length) {
           await db
             .update(orderPayments)
-            .set({ status: "paid", updatedAt: new Date() })
+            .set({
+              status: "paid",
+              updatedAt: new Date(),
+              /* the vendor checked their own M-Pesa statement */
+              verification: "vendor_confirmed",
+              confirmedBy: auth.user!.id,
+              confirmedAt: new Date(),
+            })
             .where(eq(orderPayments.id, pendingPayments[0].id));
         } else {
           await db.insert(orderPayments).values({
@@ -334,6 +391,9 @@ export async function POST(req: Request) {
             method: "manual",
             amount: o.total,
             status: "paid",
+            verification: "vendor_confirmed",
+            confirmedBy: auth.user!.id,
+            confirmedAt: new Date(),
           });
         }
       }
@@ -353,6 +413,25 @@ export async function POST(req: Request) {
           deliveryFee: Math.max(0, Number(body.deliveryFee) || 0),
           minOrder: Math.max(0, Number(body.minOrder) || 0),
           prepMinutes: Math.max(5, Number(body.prepMinutes) || 15),
+          /* Where customers send the money. The till number is what the
+             checkout shows them, so it has to be right. */
+          mpesaTill:
+            typeof body.mpesaTill === "string"
+              ? body.mpesaTill.trim().slice(0, 40) || null
+              : undefined,
+          /* Who the vendor is — the agreement is signed by a named business. */
+          legalName:
+            typeof body.legalName === "string"
+              ? body.legalName.trim().slice(0, 120) || null
+              : undefined,
+          registrationNumber:
+            typeof body.registrationNumber === "string"
+              ? body.registrationNumber.trim().slice(0, 60) || null
+              : undefined,
+          feePhone:
+            typeof body.feePhone === "string"
+              ? body.feePhone.trim().slice(0, 20) || null
+              : undefined,
         })
         .where(eq(stores.id, store.id));
       return ok();

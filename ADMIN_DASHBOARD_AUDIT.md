@@ -381,8 +381,21 @@ Supporting changes:
   - a column written inside a `sql` template in the SELECT list renders **unqualified**, so a correlated subquery silently rebound `orders.user_id` to `orders.id` — every account looked like it had one order;
   - a backslash in a JavaScript template literal is eaten by the language, so the non-digit regex was stripping the letter D instead of every non-digit.
 
-### Phase 2 — Payments & Ledger (6–10 d) — **reshaped by `PAYMENT_MODEL.md`**
-Now "Vendor Fees, Agreements & Settlements": 2a agreement + fee ledger + honest checkout (3–4 d, no provider needed), 2b collecting the cut from vendors via Daraja (4–6 d), 2c automatic customer-payment verification (3–5 d + per-transaction cost), 2d the admin tab (2 d).
+### Phase 2 — Vendor Fees, Agreements & Settlements (6–10 d) — **2a SHIPPED (direct-to-vendor)**
+Owner decision: **direct-to-vendor** as the start — the customer's money goes straight to the vendor's till, the platform's cut is always calculated and accrued, and vendors owe it under a signed agreement (enforcement ladder: notice → suspend listing → delist, with the ledger and acceptance trail as evidence).
+
+**2a shipped** (migrations 0015–0016, on `dev`):
+- `vendor_fee_ledger` (renamed from `vendor_settlements`), `vendor_fee_payments`, `agreement_versions`, `vendor_agreements`; `order_payments` extended with claim/confirmation fields (`pay_to`, `claimed_at`, `verification`, `confirmed_by`, `confirmed_at`); `stores` gains `legal_name`, `registration_number`, `fee_phone`.
+- Fee accrual on delivered+paid (`src/lib/fees.ts`), idempotent per order, with the plan/rate snapshot frozen onto the line. Daily ledger per vendor (`GET /api/admin/fees?day=…`) and per-store statements/balances.
+- Agreement mechanism: versioned drafts/published versions, SHA-256 hash of the exact text, click-through acceptance with typed name/IP/device/timestamp (`/vendor/agreement`, `POST /api/vendor agreementAccept`). Seeded v1 draft (`0016`) pending legal review.
+- Customer checkout/tracking: shows the vendor's till + exact goods amount, "I've paid" M-Pesa code claim (`POST /api/orders/payment-claim`), vendor confirms from their statement (`markPaid` records `vendor_confirmed`). `pay_to` set at order creation.
+- Vendor dashboard "Fees & statement" tab (balance, overdue, statement, how-to-pay) + settings for till/legal name; agreement-required banner in the vendor shell.
+- Admin "Vendor Fees & Agreements" tab: daily totals, per-vendor balances/arrears, agreement status, per-store statement drawer with record-payment (applied oldest-first), waive/dispute/reinstate, and `agreementVersion` publish action.
+
+**Still to build (2b–2d follow-ups):**
+- 2b: vendor-side fee collection rail (Daraja STK push to the vendor / standing order) + retry queue — currently recorded manually by admin.
+- 2c: automatic customer→vendor payment verification via aggregator (per-tx cost) — currently manual claim + vendor confirms (free).
+- 2d: richer admin enforcement actions (suspend listing on arrears, agreement revocation UI), subscriptions/adjustments as ledger lines, and daily accrual + weekly collection reminders (pg_cron, needs provider).
 
 ### Phase 3 — Analytics & Reporting (5–8 d)
 Only meaningful once payments and user linkage are truthful. Reuse the Phase 0 aggregate endpoints.
@@ -437,7 +450,7 @@ Every migration goes through `supabase db query --linked -f` per AGENTS.md, with
 
 ## 9. Decisions needed from the owner
 
-1. ~~**Payments:** integrate Safaricom Daraja STK now, or stay pay-on-delivery?~~ — **decided in principle** (see `PAYMENT_MODEL.md`): the platform's fee is **collected from the vendor**, never hidden in the customer's payment and left for the vendor to remit. Two shapes are on the table: **(a) custody** — the customer pays the platform's own till, the fee is deducted at source and vendors are paid on a **batch** schedule (~0.55% inbound, ~KES 0 outbound per order; automatic verification; no vendor ever owes you money; costs a float, reconciliation and a regulatory check), or **(b) direct-to-vendor** — the customer pays the vendor's till, the vendor confirms, and the vendor pays you the fee (KES 0 to the platform; but the fee becomes a debt to collect and enforcement gets hard). *My recommendation: (a) custody with batched weekly payouts, once a lawyer and Safaricom confirm the regulatory position.* Still open: payout cadence, fee schedule default, fee disclosure, and lawyer-drafted agreement wording.
+1. ~~**Payments:** integrate Safaricom Daraja STK now, or stay pay-on-delivery?~~ — **decided: direct-to-vendor (Phase 2a shipped).** The customer pays the vendor's till; the vendor confirms from their statement; the platform's cut is always calculated/accrued daily per vendor and owed under a signed agreement (ledger + acceptance trail = enforcement evidence). See `PAYMENT_MODEL.md`. **Still open:** payout cadence / daily-vs-weekly collection of the vendor's fee, fee schedule default (markup/commission/subscription) and whether fixed/switchable, fee disclosure to the customer, lawyer-drafted/published agreement wording, and the upgrade path to custody with batched weekly payouts (needs lawyer + Safaricom regulatory check) or to an aggregator for automatic verification.
 2. **Payouts:** M-Pesa B2C automated, or manual bank/M-Pesa with admin marking paid?
 3. **Email/SMS:** which providers, and do you have a domain + Kenyan sender ID?
 4. **Admin roles:** one admin tier, or RBAC (super-admin / ops / finance / support)? This changes the permissions model in Phase 0 and is expensive to retrofit. — **built as one admin tier** (Phase 1) with guard rails: nobody can change their own role, and the last active admin cannot be demoted or suspended. If you want tiers, this is the moment to say so — the role field and the audit log are already in place.

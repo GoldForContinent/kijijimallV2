@@ -273,6 +273,8 @@ export async function POST(req: Request) {
         method: "stk",
         amount: created.total,
         status: "pending",
+        /* where the customer is told to send the money */
+        payTo: store.mpesaTill ?? store.phone ?? null,
       });
 
       return created;

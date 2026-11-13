@@ -6,6 +6,7 @@ import "leaflet/dist/leaflet.css";
 import { MapPin, Bike, RefreshCw, Phone, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button, Notice } from "@/components/ui";
 import { cn, ksh, timeAgo } from "@/lib/utils";
+import { PaymentClaim } from "@/components/PaymentClaim";
 
 let L: typeof Leaflet | null = null;
 async function getL(): Promise<typeof Leaflet> {
@@ -46,7 +47,18 @@ type TrackData = {
     dropOffLng: string | null;
     deliveryOtp: string;
     customerPhone: string;
+    paymentStatus: string;
   };
+  payment: {
+    amountDue: number;
+    storeName: string;
+    till: string;
+    status: string;
+    verification: string;
+    code: string | null;
+    claimedAt: string | null;
+    confirmedAt: string | null;
+  } | null;
   rider: {
     id: number;
     name: string;
@@ -284,8 +296,7 @@ export function OrderTracker({ orderId, token }: { orderId: number; token?: stri
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 rounded-(--radius-sm) border border-edge bg-surface2 px-3 py-2 text-sm">
             <Phone className="h-4 w-4" /> <span>{data?.rider?.phone ?? "—"}</span>
-          </div>
-          <div className="flex items-center gap-2 rounded-(--radius-sm) border border-edge bg-emerald-50 px-3 py-2 text-sm">
+          </div>          <div className="flex items-center gap-2 rounded-(--radius-sm) border border-edge bg-emerald-50 px-3 py-2 text-sm">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
             <span className="font-extrabold text-emerald-700">Delivery code: {data?.order.deliveryOtp}</span>
           </div>
@@ -306,6 +317,21 @@ export function OrderTracker({ orderId, token }: { orderId: number; token?: stri
             Refresh
           </button>
         </div>
+
+        {data?.payment && data.order.paymentStatus !== "paid" && (
+          <div className="mt-3">
+            <PaymentClaim
+              orderId={data.order.id}
+              token={token}
+              amountDue={data.payment.amountDue}
+              storeName={data.payment.storeName}
+              till={data.payment.till}
+              status={data.payment.status}
+              verification={data.payment.verification}
+              code={data.payment.code}
+            />
+          </div>
+        )}
 
         {data?.order.status === "delivered" && (
           <p className="mt-3 flex items-center gap-2 rounded-(--radius-md) bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">

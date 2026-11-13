@@ -50,7 +50,7 @@ export function ShopDashboard({ vendor }: { vendor: Vendor }) {
     { key: "prices", label: "Bulk prices", icon: <Tag className="h-4 w-4" /> },
     { key: "shelves", label: "Sections", icon: <LayoutGrid className="h-4 w-4" /> },
     { key: "deals", label: "Deals", icon: <Flame className="h-4 w-4" /> },
-    { key: "settlements", label: "Settlements", icon: <CircleDollarSign className="h-4 w-4" /> },
+    { key: "settlements", label: "Fees & statement", icon: <CircleDollarSign className="h-4 w-4" />, badge: data?.feeBalance?.balance ? data.feeBalance.balance : 0 },
     { key: "settings", label: "Settings", icon: <SlidersHorizontal className="h-4 w-4" /> },
   ];
 
@@ -987,77 +987,121 @@ function DealsTab({ data, act }: { data: VData; act: Act }) {
   );
 }
 
-/* ---------------- settlements ---------------- */
+/* ---------------- platform fees ---------------- */
 
 function SettlementsTab({ data }: { data: VData }) {
-  const pending = data.settlements.filter((s) => s.status === "pending");
-  const paid = data.settlements.filter((s) => s.status === "paid");
-  const pendingTotal = pending.reduce((a, s) => a + s.platformFee, 0);
-  const paidTotal = paid.reduce((a, s) => a + s.platformFee, 0);
+  const balance = data.feeBalance;
+  const open = data.fees.filter((f) => f.status === "accrued" || f.status === "disputed");
+  const settled = data.fees.filter((f) => f.status === "settled");
+  const waived = data.fees.filter((f) => f.status === "waived");
+  const openTotal = open.reduce((a, f) => a + f.platformFee, 0);
 
   return (
     <Card className="p-6">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="font-display text-lg font-extrabold">Settlements</h2>
+        <h2 className="font-display text-lg font-extrabold">KijijiMall fees</h2>
         <span className="font-bold" style={{ color: "var(--km-accent)" }}>
-          KSh {pendingTotal} pending
+          KSh {openTotal} outstanding
         </span>
       </div>
       <p className="text-sm text-quiet mb-6">
-        Every time a rider delivers and the OTP is verified, a settlement row is created for
-        the platform fee on that order. Customer payments go directly to your M-Pesa till;
-        this is what you owe KijijiMall.
+        Customer payments go straight to your M-Pesa till. What KijijiMall charges for the sale is the
+        difference between your price and the platform fee shown here — that difference is what you owe us,
+        and it is listed line by line so there is never a surprise. The payment terms are in your
+        KijijiMall vendor agreement.
       </p>
 
-      <div className="grid grid-cols-2 gap-4 mb-6">
+      <div className="grid grid-cols-2 gap-4 mb-6 sm:grid-cols-4">
         <div className="rounded-(--radius-md) border border-edge p-4">
-          <p className="text-[11px] font-bold text-quiet uppercase">Pending</p>
-          <p className="text-xl font-extrabold">KSh {pendingTotal}</p>
-          <p className="text-xs text-quiet">{pending.length} orders</p>
+          <p className="text-[11px] font-bold text-quiet uppercase">You owe now</p>
+          <p className="text-xl font-extrabold">KSh {balance.balance}</p>
+          <p className="text-xs text-quiet">{open.length} orders</p>
         </div>
         <div className="rounded-(--radius-md) border border-edge p-4">
-          <p className="text-[11px] font-bold text-quiet uppercase">Paid</p>
-          <p className="text-xl font-extrabold">KSh {paidTotal}</p>
-          <p className="text-xs text-quiet">{paid.length} orders</p>
+          <p className="text-[11px] font-bold text-quiet uppercase">Past due</p>
+          <p className="text-xl font-extrabold text-amber-600">KSh {balance.overdue}</p>
+          <p className="text-xs text-quiet">
+            {balance.oldestDays > 0 ? `oldest is ${balance.oldestDays} days` : "all within terms"}
+          </p>
+        </div>
+        <div className="rounded-(--radius-md) border border-edge p-4">
+          <p className="text-[11px] font-bold text-quiet uppercase">Paid to us</p>
+          <p className="text-xl font-extrabold">KSh {balance.paid}</p>
+          <p className="text-xs text-quiet">{settled.length} orders settled</p>
+        </div>
+        <div className="rounded-(--radius-md) border border-edge p-4">
+          <p className="text-[11px] font-bold text-quiet uppercase">Earned for us</p>
+          <p className="text-xl font-extrabold">KSh {balance.accrued + balance.settled}</p>
+          <p className="text-xs text-quiet">{balance.orders} sales</p>
         </div>
       </div>
 
+      {balance.balance > 0 && (
+        <div className="mb-6 rounded-(--radius-md) border border-(--km-accent)/40 bg-(--km-accent)/5 p-4">
+          <p className="text-sm font-bold">How to pay</p>
+          <p className="mt-1 text-xs text-quiet">
+            Send the outstanding amount to the KijijiMall M-Pesa till shown on your statement, or ask
+            your account manager for the paybill number. Payments are matched to your oldest fees first.
+          </p>
+        </div>
+      )}
+
       <div className="space-y-2">
-        {pending.length === 0 ? (
-          <p className="text-sm text-quiet text-center py-4">No pending settlements.</p>
+        {data.fees.length === 0 ? (
+          <p className="text-sm text-quiet text-center py-4">
+            No fees yet — they appear here after a sale is delivered and paid.
+          </p>
         ) : (
           <ul className="space-y-2">
-            {pending.map((s) => (
-              <li key={s.id} className="flex items-center justify-between p-3 rounded-(--radius-md) border border-edge bg-surface">
-                <div>
-                  <p className="text-sm font-semibold">Order-related settlement</p>
+            {data.fees.slice(0, 40).map((f) => (
+              <li
+                key={f.id}
+                className={cn(
+                  "flex items-center justify-between gap-3 p-3 rounded-(--radius-md) border",
+                  f.status === "accrued" || f.status === "disputed"
+                    ? "border-edge bg-surface"
+                    : "border-edge bg-mist/40"
+                )}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">
+                    {f.kind === "order_fee" ? "Platform fee on a sale" : f.kind}
+                    {f.plan ? <span className="text-quiet font-normal"> · {f.plan}</span> : null}
+                  </p>
                   <p className="text-xs text-quiet">
-                    Due {s.dueAt ? new Date(s.dueAt).toLocaleDateString() : "on delivery"}
+                    {f.accruedOn} · order total KSh {f.orderTotal} ·{" "}
+                    {f.status === "accrued"
+                      ? f.dueAt
+                        ? `due ${new Date(f.dueAt).toLocaleDateString()}`
+                        : "due on delivery"
+                      : f.status === "settled"
+                        ? `paid ${f.paidAt ? new Date(f.paidAt).toLocaleDateString() : ""}`
+                        : f.status}
                   </p>
                 </div>
-                <span className="font-bold" style={{ color: "var(--km-accent)" }}>
-                  KSh {s.platformFee}
+                <span
+                  className={cn(
+                    "font-bold",
+                    f.status === "accrued" || f.status === "disputed" ? "" : "text-quiet"
+                  )}
+                  style={
+                    f.status === "accrued" || f.status === "disputed"
+                      ? { color: "var(--km-accent)" }
+                      : undefined
+                  }
+                >
+                  KSh {f.platformFee}
                 </span>
               </li>
             ))}
           </ul>
         )}
 
-        {paid.length > 0 && (
-          <>
-            <p className="text-[11px] font-bold text-quiet uppercase mt-6 mb-2">Recently paid</p>
-            <ul className="space-y-2">
-              {paid.map((s) => (
-                <li key={s.id} className="flex items-center justify-between p-3 rounded-(--radius-md) border border-edge bg-mist/40">
-                  <div>
-                    <p className="text-sm font-semibold">Settlement paid</p>
-                    <p className="text-xs text-quiet">{new Date(s.createdAt).toLocaleDateString()}</p>
-                  </div>
-                  <span className="text-sm font-bold text-quiet">KSh {s.platformFee}</span>
-                </li>
-              ))}
-            </ul>
-          </>
+        {waived.length > 0 && (
+          <p className="mt-4 text-xs text-quiet">
+            {waived.length} line{waived.length === 1 ? "" : "s"} were written off by KijijiMall and are
+            not payable.
+          </p>
         )}
       </div>
     </Card>
@@ -1071,6 +1115,10 @@ function ShopSettingsTab({ data, act }: { data: VData; act: Act }) {
     tagline: data.store.tagline,
     deliveryFee: String(data.store.deliveryFee),
     minOrder: String(data.store.minOrder),
+    mpesaTill: data.store.mpesaTill ?? "",
+    legalName: data.store.legalName ?? "",
+    registrationNumber: data.store.registrationNumber ?? "",
+    feePhone: data.store.feePhone ?? "",
   });
   const [saved, setSaved] = useState(false);
 
@@ -1083,6 +1131,10 @@ function ShopSettingsTab({ data, act }: { data: VData; act: Act }) {
           deliveryFee: Number(form.deliveryFee) || 0,
           minOrder: Number(form.minOrder) || 0,
           prepMinutes: data.store.prepMinutes,
+          mpesaTill: form.mpesaTill,
+          legalName: form.legalName,
+          registrationNumber: form.registrationNumber,
+          feePhone: form.feePhone,
         });
         if (ok) {
           setSaved(true);
@@ -1091,6 +1143,45 @@ function ShopSettingsTab({ data, act }: { data: VData; act: Act }) {
       }}
       className="card space-y-4 p-5"
     >
+      <div className="rounded-(--radius-md) border border-edge bg-surface2 p-3">
+        <p className="text-xs font-extrabold">Where customers pay you</p>
+        <p className="mt-0.5 text-[11px] text-quiet">
+          Customers send the money straight to this till. KijijiMall shows it at checkout and on the order
+          screen, so it has to be the number your business actually receives.
+        </p>
+      </div>
+      <Field label="M-Pesa till / paybill number">
+        <input
+          value={form.mpesaTill}
+          onChange={(e) => setForm({ ...form, mpesaTill: e.target.value })}
+          placeholder="e.g. 123456 or 174379-2"
+          className={inputCls}
+        />
+      </Field>
+      <Field label="Business / legal name">
+        <input
+          value={form.legalName}
+          onChange={(e) => setForm({ ...form, legalName: e.target.value })}
+          placeholder="As it appears on your agreement"
+          className={inputCls}
+        />
+      </Field>
+      <Field label="Registration number (optional)">
+        <input
+          value={form.registrationNumber}
+          onChange={(e) => setForm({ ...form, registrationNumber: e.target.value })}
+          placeholder="Business registration / permit number"
+          className={inputCls}
+        />
+      </Field>
+      <Field label="Phone for fee settlement (optional)">
+        <input
+          value={form.feePhone}
+          onChange={(e) => setForm({ ...form, feePhone: e.target.value })}
+          placeholder="Where we send the fee statement and payment request"
+          className={inputCls}
+        />
+      </Field>
       <Field label="Store tagline">
         <input
           value={form.tagline}

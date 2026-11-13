@@ -1,8 +1,9 @@
 # Payment Model — Direct-to-Vendor, Fee Collected Vendor-Side
 
-> **Status:** recommendation for the owner. Nothing here is built yet.
+> **Status:** **decided — direct-to-vendor, Phase 2a shipped on `dev`.**
+> **Decision (owner):** start with direct-to-vendor. The customer's money goes straight to the vendor's till, the platform's cut is always calculated (and frozen onto each order), and vendors owe it under a signed agreement — with daily tracking of orders and the cut per vendor and an enforcement ladder if they don't pay. Custody/batched payouts remain the recommended upgrade path once regulatory position and provider onboarding are settled (see §4, §7).
 > **Related:** `ADMIN_DASHBOARD_AUDIT.md` §5.2, §6 Phase 2, §9 decision 1.
-> **Date:** 12 Nov 2026.
+> **Date:** 12 Nov 2026 (decided & 2a built 13 Nov 2026).
 
 ---
 
@@ -194,14 +195,15 @@ Store it in an `agreements` table with a version history — this is Phase 2 wor
 
 Phase 2 stops being "Payments & Ledger" and becomes **"Vendor Fees, Agreements & Settlements"**.
 
-### 2a — Agreement + fee ledger + honest checkout (3–4 days, no provider needed)
-Works under every variant of the model, so build it first:
+### 2a — Agreement + fee ledger + honest checkout (3–4 days, no provider needed) — **SHIPPED**
+Built under the **direct-to-vendor** model (owner's decision):
 
-- `agreements` + `agreement_versions` tables (version, body, effective date, hash) and a `vendor_agreements` acceptance record (who, when, ip, device, hash, revoked_at).
-- `vendor_fee_ledger`: `store_id`, `order_id` (nullable), `kind` (markup_difference | commission | subscription), `amount`, `accrued_on`, `settled_on`, `status` (accrued | settled | waived | disputed), `reference`.
-- Checkout shows the **vendor's till/paybill and the exact amount**, plus the disclosed fee line ("includes KSh 50 KijijiMall fee"), and an **M-Pesa code field** + "I have paid" button.
-- Vendor dashboard: **"Confirm payment"** action, and the accept/preparing action is blocked until payment is confirmed.
-- `order_payments` gains: `pay_to` (till/paybill), `customer_code`, `claimed_at`, `verification` (claimed | vendor_confirmed | disputed), `confirmed_by`, `confirmed_at`.
+- `agreement_versions` + `vendor_agreements` (version, body, SHA-256 hash, effective date, draft/published; acceptance records who, when, ip, device/user-agent, typed name, hash, revoked_at). Seeded draft v1 (`0016`) — publish a lawyer-reviewed version before asking vendors to sign in force.
+- `vendor_fee_ledger` (renamed from `vendor_settlements`) with `order_id`, `store_id`, `kind` (order_fee | subscription | adjustment | refund), `plan`/`rate` snapshot, `order_total`, `base_amount`, `platform_fee`, `accrued_on`, `status` (accrued | settled | waived | disputed), `due_at`/`paid_at`, `reference`, `note`; plus `vendor_fee_payments`. Accrual is idempotent (one fee line per order).
+- Customer sees the **vendor's till and the exact goods amount** on the order tracker, enters their M-Pesa confirmation code and claims "I've paid" (`POST /api/orders/payment-claim`); the vendor confirms from their statement (`markPaid` → `vendor_confirmed`).
+- `order_payments` extended: `pay_to`, `claimed_at`, `verification` (unconfirmed | claimed | vendor_confirmed | disputed), `confirmed_by`, `confirmed_at`, `note`. `pay_to` set at order creation.
+- Vendor dashboard: "Fees & statement" (balance, overdue, statement, how-to-pay) + till/legal-name settings and agreement banner/page (`/vendor/agreement`).
+- Admin "Vendor Fees & Agreements" tab + `GET /api/admin/fees`: daily ledger, per-vendor balances/arrears, agreement status, record payment (oldest-first), waive/dispute/reinstate, `agreementVersion` save/publish.
 
 ### 2b — Custody: your paybill + Daraja (4–6 days, needs Safaricom onboarding)
 *Only if you pick the custody model.* Prerequisites: your own paybill/till, a Daraja app (sandbox first, 2–5 business days to go live), and a `DATABASE_URL`-style secret for the consumer key/secret/passkey.

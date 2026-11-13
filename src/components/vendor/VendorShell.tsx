@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Bell,
   Store,
@@ -124,6 +125,23 @@ export function VendorShell({
 }) {
   return (
     <div className="space-y-5">
+      {data.agreement?.required && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-md) border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <div>
+            <p className="text-sm font-extrabold">Your vendor agreement needs signing</p>
+            <p className="mt-0.5 text-xs text-quiet">
+              The KijijiMall vendor agreement sets the platform fee and how it is paid. Sign it so your
+              store can trade and your fee account is settled on the agreed terms.
+            </p>
+          </div>
+          <Link
+            href="/vendor/agreement"
+            className="tap shrink-0 rounded-full bg-ink px-4 py-2 text-xs font-extrabold text-white"
+          >
+            Read and sign
+          </Link>
+        </div>
+      )}
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">

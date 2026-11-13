@@ -64,6 +64,12 @@ export interface VStore {
   name: string;
   slug: string;
   tagline: string;
+  /* where customers send the money */
+  mpesaTill: string;
+  /* who the vendor is, for the agreement */
+  legalName: string;
+  registrationNumber: string;
+  feePhone: string;
   isOpen: boolean;
   deliveryFee: number;
   minOrder: number;
@@ -108,6 +114,41 @@ export interface VData {
   deliveryWindows: string[];
   consultations: VConsult[];
   settlements: { id: number; platformFee: number; status: string; dueAt: string | null; createdAt: string }[];
+  /* the platform's fee on this vendor's sales — what they owe us */
+  fees: {
+    id: number;
+    orderId: number | null;
+    platformFee: number;
+    orderTotal: number;
+    baseAmount: number;
+    plan: string | null;
+    kind: string;
+    status: string;
+    dueAt: string | null;
+    paidAt: string | null;
+    accruedOn: string;
+    createdAt: string;
+  }[];
+  feeBalance: {
+    storeId: number;
+    accrued: number;
+    settled: number;
+    waived: number;
+    disputed: number;
+    paid: number;
+    balance: number;
+    overdue: number;
+    oldestDays: number;
+    orders: number;
+  };
+  /* the vendor agreement: whether they still have to sign */
+  agreement: {
+    required: boolean;
+    accepted: boolean;
+    acceptedAt: string | null;
+    acceptedVersion: string | null;
+    title: string | null;
+  };
   today: { orders: number; revenue: number; pending: number; unitsSold: number };
 }
 

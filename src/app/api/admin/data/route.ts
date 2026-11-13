@@ -10,7 +10,7 @@ import {
   stores,
   storeReviews,
   users,
-  vendorSettlements,
+  vendorFeeLedger,
 } from "@/db/schema";
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
@@ -77,9 +77,10 @@ export async function GET(req: Request) {
       .from(orders);
 
     const [pendingPayouts] = await db
-      .select({ amount: sql<number>`coalesce(sum(${vendorSettlements.platformFee}), 0)::int` })
-      .from(vendorSettlements)
-      .where(eq(vendorSettlements.status, "pending"));
+      .select({
+        amount: sql<number>`coalesce(sum(${vendorFeeLedger.platformFee}) filter (where ${vendorFeeLedger.status} in ('accrued','disputed')), 0)::int`,
+      })
+      .from(vendorFeeLedger);
 
     const [codCollected] = await db
       .select({
