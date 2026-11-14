@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
+import { and, count, gte } from "drizzle-orm";
 import { db } from "@/db";
-import { housing, housingPhotos, zones } from "@/db/schema";
+import { authEvents, housing, housingPhotos, zones } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { MAX_HOUSE_PHOTOS } from "@/lib/housingPhotos";
 import { getSessionUser } from "@/lib/session";
@@ -9,9 +10,41 @@ import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
+const PUBLIC_SUBMIT_WINDOW_MS = 60 * 60 * 1000;
+const MAX_HOUSING_SUBMITS_PER_IP = 10;
+
+function clientIp(req: Request): string | null {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim() || null;
+  return req.headers.get("x-real-ip") ?? null;
+}
+
+async function tooManyHousingSubmits(ip: string | null): Promise<boolean> {
+  if (!ip) return false;
+  const since = new Date(Date.now() - PUBLIC_SUBMIT_WINDOW_MS);
+  const [byIp] = await db
+    .select({ n: count() })
+    .from(authEvents)
+    .where(and(eq(authEvents.identifier, `housing:submit:ip:${ip}`), gte(authEvents.createdAt, since)));
+  return Number(byIp?.n ?? 0) >= MAX_HOUSING_SUBMITS_PER_IP;
+}
+
+async function recordHousingSubmit(ip: string | null) {
+  if (!ip) return;
+  try {
+    await db.insert(authEvents).values({ identifier: `housing:submit:ip:${ip}`, ip, success: true, userId: null });
+  } catch {
+    /* best effort */
+  }
+}
+
 export async function POST(req: Request) {
   const csrf = rejectCrossSite(req);
   if (csrf) return csrf;
+  const ip = clientIp(req);
+  if (await tooManyHousingSubmits(ip)) {
+    return NextResponse.json({ ok: false, error: "Too many submissions. Please try again later." }, { status: 429 });
+  }
   let body: Record<string, unknown> = {};
   try {
     body = await req.json();
@@ -77,5 +110,6 @@ export async function POST(req: Request) {
     );
   }
 
+  await recordHousingSubmit(ip);
   return NextResponse.json({ ok: true, id: row.id, manageToken: row.manageToken });
 }

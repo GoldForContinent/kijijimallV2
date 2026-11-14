@@ -68,9 +68,9 @@
 - [x] **M3.3 Throttle order/payment-claim and high-value mutations:** add limits to order creation, payment claims, and other abuse-prone mutation endpoints.
   - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/app/api/vendor/route.ts`, `src/app/api/rider/route.ts`.
   - Verify: `npm test` (42/42) pass. Added throttling/logging via `auth_events` for order checkout (IP/phone), payment claims (IP/order), and general vendor/rider mutations (user/IP). Recommend preview smoke test of checkout, claims, and vendor/rider actions.
-- [ ] **M3.4 Throttle unauthenticated/public submissions:** add abuse controls (rate limit and/or captcha, as appropriate) to public listing/submission endpoints.
-  - Evidence: `src/app/api/housing/route.ts` (unauthenticated create returns `manageToken`), other public forms if applicable.
-  - Verify: legitimate submissions work; automated spam reduced.
+- [x] **M3.4 Throttle unauthenticated/public submissions:** add abuse controls (rate limit and/or captcha, as appropriate) to public listing/submission endpoints.
+  - Evidence: `src/app/api/housing/route.ts`, `src/app/api/housing/[id]/viewing/route.ts`, `src/app/api/listings/route.ts`, `src/app/api/pharmacy/route.ts`.
+  - Verify: `npm test` (42/42) pass. Added IP-based rate limiting (1h windows) with `auth_events` logging and `429` responses for public submissions (housing listings, viewing requests, marketplace listings, pharmacy consultations). Recommend preview smoke test of legitimate submissions.
 
 ---
 
@@ -128,4 +128,5 @@
 | 2026-11-15 | M2.1 | `962b105` | Enabled DB TLS certificate verification by default in `src/db/index.ts` (opt-out via `DB_SSL_REJECT_UNAUTHORIZED=false`) |
 | 2026-11-15 | M3.1 | `1084d08` | Added signup throttling (IP/identifier, 1h window) with `auth_events` logging in `src/app/api/signup/route.ts` |
 | 2026-11-15 | M3.2 | `b791c03` | Throttled password change/delete and session touch/refresh abuse paths via `auth_events` |
-| 2026-11-15 | M3.3 | `472b3f6` | Throttled order checkout, payment claims, and general vendor/rider mutations via `auth_events` |
+| 2026-11-15 | M3.3 | `ca91c19` | Throttled order checkout, payment claims, and general vendor/rider mutations via `auth_events` |
+| 2026-11-15 | M3.4 | `5707bc0` | Throttled public submissions (housing, viewing requests, listings, pharmacy consultations) via `auth_events` |

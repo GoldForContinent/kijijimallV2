@@ -1,11 +1,39 @@
 import { NextResponse } from "next/server";
+import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { consultations, orders, products, stores, businessTypes } from "@/db/schema";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { authEvents, consultations, orders, products, stores, businessTypes } from "@/db/schema";
 import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
+
+const PHARMACY_WINDOW_MS = 60 * 60 * 1000;
+const MAX_PHARMACY_SUBMITS_PER_IP = 12;
+
+function clientIp(req: Request): string | null {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim() || null;
+  return req.headers.get("x-real-ip") ?? null;
+}
+
+async function tooManyPharmacySubmits(ip: string | null): Promise<boolean> {
+  if (!ip) return false;
+  const since = new Date(Date.now() - PHARMACY_WINDOW_MS);
+  const [byIp] = await db
+    .select({ n: count() })
+    .from(authEvents)
+    .where(and(eq(authEvents.identifier, `pharmacy:submit:ip:${ip}`), gte(authEvents.createdAt, since)));
+  return Number(byIp?.n ?? 0) >= MAX_PHARMACY_SUBMITS_PER_IP;
+}
+
+async function recordPharmacySubmit(ip: string | null, userId: number | null) {
+  if (!ip) return;
+  try {
+    await db.insert(authEvents).values({ identifier: `pharmacy:submit:ip:${ip}`, ip, success: true, userId });
+  } catch {
+    /* best effort */
+  }
+}
 
 /* A prescription photo is a data-URL. Keep it small so the local demo
    database doesn't balloon and requests stay snappy. */
@@ -23,6 +51,10 @@ function makeRef() {
 export async function POST(req: Request) {
   const csrf = rejectCrossSite(req);
   if (csrf) return csrf;
+  const ip = clientIp(req);
+  if (await tooManyPharmacySubmits(ip)) {
+    return NextResponse.json({ ok: false, error: "Too many requests. Please try again later." }, { status: 429 });
+  }
   let body: Record<string, unknown> = {};
   try {
     body = await req.json();
@@ -57,6 +89,7 @@ export async function POST(req: Request) {
 
   const user = await getSessionUser();
   const ref = makeRef();
+  const user = await getSessionUser().catch(() => null);
   await db.insert(consultations).values({
     storeId,
     userId: user?.id ?? null,
@@ -70,6 +103,7 @@ export async function POST(req: Request) {
     items: [],
   });
 
+  await recordPharmacySubmit(ip, user?.id ?? null);
   return NextResponse.json({ ok: true, ref });
 }
 

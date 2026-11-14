@@ -1,11 +1,39 @@
 import { NextResponse } from "next/server";
+import { and, count, desc, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
-import { listings, zones } from "@/db/schema";
-import { and, desc, eq } from "drizzle-orm";
+import { authEvents, listings, zones } from "@/db/schema";
 import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
+
+const LISTING_WINDOW_MS = 60 * 60 * 1000;
+const MAX_LISTINGS_PER_IP = 15;
+
+function clientIp(req: Request): string | null {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim() || null;
+  return req.headers.get("x-real-ip") ?? null;
+}
+
+async function tooManyListingSubmits(ip: string | null): Promise<boolean> {
+  if (!ip) return false;
+  const since = new Date(Date.now() - LISTING_WINDOW_MS);
+  const [byIp] = await db
+    .select({ n: count() })
+    .from(authEvents)
+    .where(and(eq(authEvents.identifier, `listing:submit:ip:${ip}`), gte(authEvents.createdAt, since)));
+  return Number(byIp?.n ?? 0) >= MAX_LISTINGS_PER_IP;
+}
+
+async function recordListingSubmit(ip: string | null, userId: number | null) {
+  if (!ip) return;
+  try {
+    await db.insert(authEvents).values({ identifier: `listing:submit:ip:${ip}`, ip, success: true, userId });
+  } catch {
+    /* best effort */
+  }
+}
 
 /* Paginated marketplace feed for infinite scroll. */
 export async function GET(req: Request) {
@@ -53,6 +81,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const csrf = rejectCrossSite(req);
   if (csrf) return csrf;
+  const ip = clientIp(req);
+  if (await tooManyListingSubmits(ip)) {
+    return NextResponse.json({ ok: false, error: "Too many submissions. Please try again later." }, { status: 429 });
+  }
   let body: Record<string, unknown> = {};
   try {
     body = await req.json();
@@ -93,5 +125,6 @@ export async function POST(req: Request) {
     })
     .returning();
 
+  await recordListingSubmit(ip, user?.id ?? null);
   return NextResponse.json({ ok: true, id: row.id });
 }
