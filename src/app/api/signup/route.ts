@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { businessTypes, storeCategories, stores, users, zones } from "@/db/schema";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { authEvents, businessTypes, storeCategories, stores, users, zones } from "@/db/schema";
+import { and, asc, count, eq, gte, lt, sql } from "drizzle-orm";
 import { hashPassword, isPasswordStrong, normalisePhone } from "@/lib/auth";
 import { ageFromDob, isSex, isValidEmail, MIN_AGE, normaliseEmail } from "@/lib/identity";
 import { CATALOGUE_BY_SLUG } from "@/lib/catalogue";
@@ -10,6 +10,11 @@ import { encodeSession, sessionCookie, sessionMaxAge } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
+
+const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
+const MAX_SIGNUPS_PER_IP = 10;
+const MAX_SIGNUPS_PER_IDENTIFIER = 5;
+const EVENT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface Body {
   accountType?: "customer" | "business";
@@ -30,6 +35,65 @@ interface Body {
 const bad = (error: string, status = 400) =>
   NextResponse.json({ ok: false, error }, { status });
 
+function clientIp(req: Request): string | null {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim() || null;
+  return req.headers.get("x-real-ip") ?? null;
+}
+
+function signupIdentifier(body: Body): string {
+  const email = normaliseEmail(body.email ?? "");
+  if (email) return `signup:email:${email}`;
+  const phone = normalisePhone(body.phone ?? "");
+  if (phone) return `signup:phone:${phone}`;
+  const username = (body.username ?? "").trim().toLowerCase();
+  return username ? `signup:user:${username}` : "signup:unknown";
+}
+
+async function tooManySignupAttempts(identifier: string, ip: string | null): Promise<boolean> {
+  const since = new Date(Date.now() - SIGNUP_WINDOW_MS);
+
+  const [byIdentifier] = await db
+    .select({ n: count() })
+    .from(authEvents)
+    .where(
+      and(
+        eq(authEvents.identifier, identifier),
+        eq(authEvents.success, true),
+        gte(authEvents.createdAt, since)
+      )
+    );
+  if (Number(byIdentifier?.n ?? 0) >= MAX_SIGNUPS_PER_IDENTIFIER) return true;
+
+  if (ip) {
+    const [byIp] = await db
+      .select({ n: count() })
+      .from(authEvents)
+      .where(
+        and(
+          eq(authEvents.identifier, `signup:ip:${ip}`),
+          gte(authEvents.createdAt, since)
+        )
+      );
+    if (Number(byIp?.n ?? 0) >= MAX_SIGNUPS_PER_IP) return true;
+  }
+  return false;
+}
+
+async function recordSignupEvent(identifier: string, ip: string | null, success: boolean, userId: number | null) {
+  try {
+    await db.insert(authEvents).values({ identifier, ip, success, userId });
+    if (ip) {
+      await db.insert(authEvents).values({ identifier: `signup:ip:${ip}`, ip, success, userId });
+    }
+    if (Math.random() < 0.05) {
+      await db.delete(authEvents).where(lt(authEvents.createdAt, new Date(Date.now() - EVENT_RETENTION_MS)));
+    }
+  } catch (e) {
+    console.warn("[signup] event log failed:", (e as Error).message);
+  }
+}
+
 export async function POST(req: Request) {
   const csrf = rejectCrossSite(req);
   if (csrf) return csrf;
@@ -38,6 +102,12 @@ export async function POST(req: Request) {
     body = await req.json();
   } catch {
     return bad("Bad request");
+  }
+
+  const ip = clientIp(req);
+  const identifier = signupIdentifier(body);
+  if (await tooManySignupAttempts(identifier, ip)) {
+    return bad("Too many signup attempts. Please try again later.", 429);
   }
 
   const accountType = body.accountType === "business" ? "business" : "customer";
@@ -195,6 +265,8 @@ export async function POST(req: Request) {
       redirect: accountType === "business" ? "/vendor" : "/account",
     },
   });
+
+  await recordSignupEvent(identifier, ip, true, user.id);
 
   const remember = true;
   const cookie = sessionCookie(

@@ -59,9 +59,9 @@
   - Verify: `npm test` (42/42) pass. TLS cert verification now enabled by default (`ssl.rejectUnauthorized=true`) with explicit opt-out `DB_SSL_REJECT_UNAUTHORIZED=false` for local troubleshooting if needed. **Must verify DB connectivity** in dev/preview/prod after deploy.
 
 ### M3. Rate limiting & abuse controls beyond login
-- [ ] **M3.1 Throttle signup:** add rate limiting/bot-abuse controls to account creation.
+- [x] **M3.1 Throttle signup:** add rate limiting/bot-abuse controls to account creation.
   - Evidence: `src/app/api/signup/route.ts`.
-  - Verify: normal signups work; bursts/automation are limited.
+  - Verify: `npm test` (42/42) pass. Added IP and identifier-based signup throttling (1h window) with `auth_events` logging on successful signup; returns `429` on excess attempts. Recommend preview smoke test of normal signup.
 - [ ] **M3.2 Throttle password and sensitive auth-adjacent endpoints:** add limits to password change/delete and session touch/refresh abuse paths.
   - Evidence: `src/app/api/password/route.ts`, `src/app/api/session/route.ts`.
   - Verify: legitimate use unaffected; abusive bursts limited.
@@ -125,4 +125,5 @@
 | 2026-11-14 | H2.4 | `f1a8e4e` | Applied origin guard to remaining mutating API routes (orders, vendor, rider, profile, addresses, wishlist, notifications, posts, housing, listings, pharmacy, store, etc.) |
 | 2026-11-14 | M1.1 | `afab4cb` | Added baseline security headers in `next.config.ts` (nosniff, frame/referrer/permissions, prod HSTS) |
 | 2026-11-15 | M1.2 | `fb6b413` | Added baseline CSP in `next.config.ts` (theme-script hash, Supabase/images/Leaflet/OSM allowances) |
-| 2026-11-15 | M2.1 | `417a5b0` | Enabled DB TLS certificate verification by default in `src/db/index.ts` (opt-out via `DB_SSL_REJECT_UNAUTHORIZED=false`) |
+| 2026-11-15 | M2.1 | `962b105` | Enabled DB TLS certificate verification by default in `src/db/index.ts` (opt-out via `DB_SSL_REJECT_UNAUTHORIZED=false`) |
+| 2026-11-15 | M3.1 | `3bdbaa3` | Added signup throttling (IP/identifier, 1h window) with `auth_events` logging in `src/app/api/signup/route.ts` |
