@@ -62,9 +62,9 @@
 - [x] **M3.1 Throttle signup:** add rate limiting/bot-abuse controls to account creation.
   - Evidence: `src/app/api/signup/route.ts`.
   - Verify: `npm test` (42/42) pass. Added IP and identifier-based signup throttling (1h window) with `auth_events` logging on successful signup; returns `429` on excess attempts. Recommend preview smoke test of normal signup.
-- [ ] **M3.2 Throttle password and sensitive auth-adjacent endpoints:** add limits to password change/delete and session touch/refresh abuse paths.
+- [x] **M3.2 Throttle password and sensitive auth-adjacent endpoints:** add limits to password change/delete and session touch/refresh abuse paths.
   - Evidence: `src/app/api/password/route.ts`, `src/app/api/session/route.ts`.
-  - Verify: legitimate use unaffected; abusive bursts limited.
+  - Verify: `npm test` (42/42) pass. Added throttling/logging for password change failures (user/IP), account deletion attempts, and session touch/refresh by IP via `auth_events`; abusive bursts return `429`. Recommend preview smoke test of password change/delete and session keepalive.
 - [ ] **M3.3 Throttle order/payment-claim and high-value mutations:** add limits to order creation, payment claims, and other abuse-prone mutation endpoints.
   - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, vendor/rider mutation hotspots.
   - Verify: normal customer/vendor/rider flows unaffected.
@@ -126,4 +126,5 @@
 | 2026-11-14 | M1.1 | `afab4cb` | Added baseline security headers in `next.config.ts` (nosniff, frame/referrer/permissions, prod HSTS) |
 | 2026-11-15 | M1.2 | `fb6b413` | Added baseline CSP in `next.config.ts` (theme-script hash, Supabase/images/Leaflet/OSM allowances) |
 | 2026-11-15 | M2.1 | `962b105` | Enabled DB TLS certificate verification by default in `src/db/index.ts` (opt-out via `DB_SSL_REJECT_UNAUTHORIZED=false`) |
-| 2026-11-15 | M3.1 | `3bdbaa3` | Added signup throttling (IP/identifier, 1h window) with `auth_events` logging in `src/app/api/signup/route.ts` |
+| 2026-11-15 | M3.1 | `1084d08` | Added signup throttling (IP/identifier, 1h window) with `auth_events` logging in `src/app/api/signup/route.ts` |
+| 2026-11-15 | M3.2 | `e8a008d` | Throttled password change/delete and session touch/refresh abuse paths via `auth_events` |

@@ -1,15 +1,73 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { consultations, housing, listings, riders, stores, users, wishlists } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { authEvents, consultations, housing, listings, riders, stores, users, wishlists } from "@/db/schema";
+import { and, count, eq, gte, lt } from "drizzle-orm";
 import { getSessionUser, sessionCookie, encodeSession } from "@/lib/session";
 import { hashPassword, isPasswordStrong, verifyPassword } from "@/lib/auth";
 import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
+const PWD_WINDOW_MS = 15 * 60 * 1000;
+const MAX_PWD_FAILURES_PER_USER = 10;
+const MAX_PWD_FAILURES_PER_IP = 30;
+const MAX_DELETE_PER_USER = 5;
+const EVENT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
 const bad = (error: string, status = 400) =>
   NextResponse.json({ ok: false, error }, { status });
+
+function clientIp(req: Request): string | null {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim() || null;
+  return req.headers.get("x-real-ip") ?? null;
+}
+
+async function tooManyPasswordAttempts(userId: number, ip: string | null): Promise<boolean> {
+  const since = new Date(Date.now() - PWD_WINDOW_MS);
+  const identifier = `password:${userId}`;
+  const [byUser] = await db
+    .select({ n: count() })
+    .from(authEvents)
+    .where(and(eq(authEvents.identifier, identifier), eq(authEvents.success, false), gte(authEvents.createdAt, since)));
+  if (Number(byUser?.n ?? 0) >= MAX_PWD_FAILURES_PER_USER) return true;
+  if (ip) {
+    const [byIp] = await db
+      .select({ n: count() })
+      .from(authEvents)
+      .where(and(eq(authEvents.identifier, `password:ip:${ip}`), eq(authEvents.success, false), gte(authEvents.createdAt, since)));
+    if (Number(byIp?.n ?? 0) >= MAX_PWD_FAILURES_PER_IP) return true;
+  }
+  return false;
+}
+
+async function tooManyDeleteAttempts(userId: number, ip: string | null): Promise<boolean> {
+  const since = new Date(Date.now() - PWD_WINDOW_MS);
+  const [byUser] = await db
+    .select({ n: count() })
+    .from(authEvents)
+    .where(and(eq(authEvents.identifier, `account-delete:${userId}`), gte(authEvents.createdAt, since)));
+  if (Number(byUser?.n ?? 0) >= MAX_DELETE_PER_USER) return true;
+  if (ip) {
+    const [byIp] = await db
+      .select({ n: count() })
+      .from(authEvents)
+      .where(and(eq(authEvents.identifier, `account-delete:ip:${ip}`), gte(authEvents.createdAt, since)));
+    if (Number(byIp?.n ?? 0) >= MAX_DELETE_PER_USER) return true;
+  }
+  return false;
+}
+
+async function recordPasswordEvent(identifier: string, ip: string | null, success: boolean, userId: number | null) {
+  try {
+    await db.insert(authEvents).values({ identifier, ip, success, userId });
+    if (Math.random() < 0.05) {
+      await db.delete(authEvents).where(lt(authEvents.createdAt, new Date(Date.now() - EVENT_RETENTION_MS)));
+    }
+  } catch (e) {
+    console.warn("[password] event log failed:", (e as Error).message);
+  }
+}
 
 interface ChangeBody {
   currentPassword?: string;
@@ -22,6 +80,11 @@ export async function POST(req: Request) {
   if (csrf) return csrf;
   const me = await getSessionUser();
   if (!me) return bad("Sign in to change your password.", 401);
+  const ip = clientIp(req);
+
+  if (await tooManyPasswordAttempts(me.id, ip)) {
+    return bad("Too many attempts. Please try again later.", 429);
+  }
 
   let body: ChangeBody;
   try {
@@ -40,6 +103,8 @@ export async function POST(req: Request) {
     );
   }
   if (!verifyPassword(currentPassword, me.passwordHash)) {
+    await recordPasswordEvent(`password:${me.id}`, ip, false, me.id);
+    if (ip) await recordPasswordEvent(`password:ip:${ip}`, ip, false, me.id);
     return bad("Your current password doesn't match.", 401);
   }
   if (!isPasswordStrong(newPassword)) return bad("New password needs at least 8 characters.");
@@ -60,6 +125,8 @@ export async function POST(req: Request) {
     })
     .where(eq(users.id, me.id));
 
+  await recordPasswordEvent(`password:${me.id}`, ip, true, me.id);
+
   const res = NextResponse.json({ ok: true });
   const cookie = sessionCookie(encodeSession(me.id, nextVersion));
   res.cookies.set(cookie.name, cookie.value, cookie.options);
@@ -76,6 +143,14 @@ export async function DELETE(req: Request) {
   if (csrf) return csrf;
   const me = await getSessionUser();
   if (!me) return bad("Sign in to delete your account.", 401);
+  const ip = clientIp(req);
+
+  if (await tooManyDeleteAttempts(me.id, ip)) {
+    return bad("Too many attempts. Please try again later.", 429);
+  }
+
+  await recordPasswordEvent(`account-delete:${me.id}`, ip, true, me.id);
+  if (ip) await recordPasswordEvent(`account-delete:ip:${ip}`, ip, true, me.id);
 
   let body: DeleteBody;
   try {
