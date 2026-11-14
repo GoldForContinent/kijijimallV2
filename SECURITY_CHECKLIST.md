@@ -28,9 +28,9 @@
   - Verify: `npm test` (42/42) pass; `deliverWithOtp` throttles by rider+IP (15m window) and records failed attempts in `auth_events` (`deliveryOtp:rider:*`). Legitimate flows unchanged.
 
 ### H2. CSRF / origin protection for cookie-authenticated mutations
-- [ ] **H2.1 Add a shared origin/Sec-Fetch-Site guard:** implement a reusable helper that validates `Origin` (and `Sec-Fetch-Site`/`Referer` fallback) against allowed app origins for unsafe methods.
-  - Evidence: create/use from `src/lib/*` and apply in API routes; cookies are `SameSite=Lax`, `httpOnly` (`src/lib/session.ts`).
-  - Verify: same-origin requests succeed; cross-origin/missing-origin unsafe requests are rejected (with safe exceptions only if required).
+- [x] **H2.1 Add a shared origin/Sec-Fetch-Site guard:** implement a reusable helper that validates `Origin` (and `Sec-Fetch-Site`/`Referer` fallback) against allowed app origins for unsafe methods.
+  - Evidence: `src/lib/csrf.ts` (`rejectCrossSite`); to be applied in H2.2–H2.4; cookies are `SameSite=Lax`, `httpOnly` (`src/lib/session.ts`).
+  - Verify: `npm test` (42/42) pass; helper blocks cross-site/cross-origin unsafe requests and allows same-origin (H2.2–H2.4 will wire it into routes).
 - [ ] **H2.2 Protect admin mutation endpoints:** enforce the origin guard on all state-changing admin routes/actions.
   - Evidence: `src/app/api/admin/route.ts`, `src/app/api/admin/data/route.ts` (if mutating), `src/app/api/admin/fees/route.ts`, `src/app/api/admin/users/route.ts`, `src/app/api/admin/users/[id]/route.ts`.
   - Verify: admin actions work from the app; forged cross-origin POSTs are blocked.
@@ -118,4 +118,5 @@
 |---|---|---|---|
 | 2026-11-14 | H1.1 | `100c391` | 6-digit secure delivery codes; generation/UI updated; tests+tsc clean |
 | 2026-11-14 | H1.2 | `005a94f` | Per-order OTP attempt tracking + lock at 5 failures; added migration `0017_delivery_otp_attempt_limits.sql` (apply to DB before use) |
-| 2026-11-14 | H1.3 | `340e498` | Throttled/logged `deliverWithOtp` attempts by rider+IP via `auth_events` |
+| 2026-11-14 | H1.3 | `efe28aa` | Throttled/logged `deliverWithOtp` attempts by rider+IP via `auth_events` |
+| 2026-11-14 | H2.1 | `04cfb04` | Added shared origin/Sec-Fetch-Site guard helper `src/lib/csrf.ts` (`rejectCrossSite`) |
