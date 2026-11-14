@@ -87,9 +87,9 @@
   - Verify: `npm test` (42/42) pass. Conflict responses (phone/username/email taken and unique-constraint races) now use a generic message to reduce field-level enumeration; signup throttling remains in place (M3.1). Recommend UX/product review on preview.
 
 ### L3. Privileged/operational access controls
-- [ ] **L3.1 Formalize and audit admin-as-rider behavior:** make rider impersonation/assumption explicit, audited, and avoid implicit phone-based binding side effects for admins.
-  - Evidence: `src/app/api/rider/route.ts` (`myRider`), admin/rider view UX.
-  - Verify: admin can still perform intended ops; actions are attributable/audited.
+- [x] **L3.1 Formalize and audit admin-as-rider behavior:** make rider impersonation/assumption explicit, audited, and avoid implicit phone-based binding side effects for admins.
+  - Evidence: `src/app/api/rider/route.ts` (`myRider`, admin view check + `adminAuditLog` `riderAssume` on mutations), `src/lib/adminView.ts`.
+  - Verify: `npm test` (42/42) pass. Admins must be in explicit rider view to access rider tools; admin rider mutations are audited (best-effort); phone-based rider auto-linking is limited to rider-role accounts. Recommend preview smoke test of admin rider-view workflow.
 
 ### L4. Configuration & dependency hygiene
 - [ ] **L4.1 Tighten image remote patterns:** restrict `remotePatterns` to specific trusted hosts/projects where feasible.
@@ -131,4 +131,5 @@
 | 2026-11-15 | M3.3 | `ca91c19` | Throttled order checkout, payment claims, and general vendor/rider mutations via `auth_events` |
 | 2026-11-15 | M3.4 | `d0fe6a8` | Throttled public submissions (housing, viewing requests, listings, pharmacy consultations) via `auth_events` |
 | 2026-11-15 | L1.1 | `30da91a` | Preserved session remember/inactivity policy when reissuing cookie after password change |
-| 2026-11-15 | L2.1 | `f8c1717` | Reduced signup enumeration with generic conflict responses (throttling still in place) |
+| 2026-11-15 | L2.1 | `4e86c9f` | Reduced signup enumeration with generic conflict responses (throttling still in place) |
+| 2026-11-15 | L3.1 | `6e4aba0` | Formalized admin-as-rider access (explicit rider view), audited admin rider mutations, and prevented admin phone auto-binding |
