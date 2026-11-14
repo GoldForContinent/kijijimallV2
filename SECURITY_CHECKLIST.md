@@ -46,9 +46,9 @@
 ## P1 — Medium priority
 
 ### M1. Security headers & CSP
-- [ ] **M1.1 Add baseline security headers:** configure `X-Content-Type-Options`, frame protection (`X-Frame-Options` / `frame-ancestors`), `Referrer-Policy`, `Permissions-Policy`, and HSTS in production.
-  - Evidence: `next.config.ts` (currently images only).
-  - Verify: headers present on responses; app (including embeds/iframes if any intended) still functions.
+- [x] **M1.1 Add baseline security headers:** configure `X-Content-Type-Options`, frame protection (`X-Frame-Options` / `frame-ancestors`), `Referrer-Policy`, `Permissions-Policy`, and HSTS in production.
+  - Evidence: `next.config.ts` (`headers()` for `/:path*`).
+  - Verify: `npm test` (42/42) pass; baseline headers configured (`nosniff`, `X-Frame-Options: DENY`, referrer/permissions policy, HSTS in prod). Recommend verifying response headers on preview/prod.
 - [ ] **M1.2 Introduce a Content Security Policy:** add a tuned CSP (nonce/hash for the inline theme script, allow required origins for maps/Leaflet, Supabase/images, etc.).
   - Evidence: `src/app/layout.tsx` (`dangerouslySetInnerHTML` theme script), `src/components/ThemeToggle.tsx`, external resources.
   - Verify: no blocked legitimate resources; inline theme script works via nonce/hash; XSS blast radius reduced.
@@ -122,4 +122,5 @@
 | 2026-11-14 | H2.1 | `4e261c2` | Added shared origin/Sec-Fetch-Site guard helper `src/lib/csrf.ts` (`rejectCrossSite`) |
 | 2026-11-14 | H2.2 | `414d5f2` | Applied origin guard to admin `POST /api/admin`; other admin routes verified GET-only |
 | 2026-11-14 | H2.3 | `d4c7a3d` | Guarded login/signup/password mutations with origin checks; session route GET-only |
-| 2026-11-14 | H2.4 | `c530e38` | Applied origin guard to remaining mutating API routes (orders, vendor, rider, profile, addresses, wishlist, notifications, posts, housing, listings, pharmacy, store, etc.) |
+| 2026-11-14 | H2.4 | `f1a8e4e` | Applied origin guard to remaining mutating API routes (orders, vendor, rider, profile, addresses, wishlist, notifications, posts, housing, listings, pharmacy, store, etc.) |
+| 2026-11-14 | M1.1 | `28b4e8f` | Added baseline security headers in `next.config.ts` (nosniff, frame/referrer/permissions, prod HSTS) |
