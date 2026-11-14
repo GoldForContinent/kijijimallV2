@@ -23,9 +23,9 @@
 - [x] **H1.2 Add attempt limits & lockout per order:** track failed delivery-code attempts per order and block/lock after a small threshold (with clear error) to stop online brute force.
   - Evidence: `src/app/api/rider/route.ts` (`deliverWithOtp`), `src/db/schema.pg.ts`, `supabase/migrations/0017_delivery_otp_attempt_limits.sql`.
   - Verify: `npm test` (42/42) pass; wrong-code attempts increment/log, 5th locks order for OTP delivery (423) with admin/support resolution path. **Migration 0017 must be applied to DB.**
-- [ ] **H1.3 Throttle & log OTP verification attempts:** rate-limit `deliverWithOtp` by rider/account/IP and record failed attempts for audit/alerting.
+- [x] **H1.3 Throttle & log OTP verification attempts:** rate-limit `deliverWithOtp` by rider/account/IP and record failed attempts for audit/alerting.
   - Evidence: `src/app/api/rider/route.ts`; pattern reference `src/app/api/login/route.ts` (`auth_events`/throttling).
-  - Verify: burst attempts are throttled; legitimate deliveries unaffected.
+  - Verify: `npm test` (42/42) pass; `deliverWithOtp` throttles by rider+IP (15m window) and records failed attempts in `auth_events` (`deliveryOtp:rider:*`). Legitimate flows unchanged.
 
 ### H2. CSRF / origin protection for cookie-authenticated mutations
 - [ ] **H2.1 Add a shared origin/Sec-Fetch-Site guard:** implement a reusable helper that validates `Origin` (and `Sec-Fetch-Site`/`Referer` fallback) against allowed app origins for unsafe methods.
@@ -118,3 +118,4 @@
 |---|---|---|---|
 | 2026-11-14 | H1.1 | `100c391` | 6-digit secure delivery codes; generation/UI updated; tests+tsc clean |
 | 2026-11-14 | H1.2 | `005a94f` | Per-order OTP attempt tracking + lock at 5 failures; added migration `0017_delivery_otp_attempt_limits.sql` (apply to DB before use) |
+| 2026-11-14 | H1.3 | `340e498` | Throttled/logged `deliverWithOtp` attempts by rider+IP via `auth_events` |

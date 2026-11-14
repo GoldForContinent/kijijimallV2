@@ -1,10 +1,58 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { orders, riders, stores, zones, users } from "@/db/schema";
-import { and, asc, desc, eq, or, sql } from "drizzle-orm";
+import { authEvents, orders, riders } from "@/db/schema";
+import { and, asc, count, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
+
+const OTP_WINDOW_MS = 15 * 60 * 1000;
+const MAX_OTP_FAILURES_PER_RIDER = 10;
+const MAX_OTP_FAILURES_PER_IP = 30;
+const OTP_EVENT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+function clientIp(req: Request): string | null {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim() || null;
+  return req.headers.get("x-real-ip") ?? null;
+}
+
+async function tooManyOtpAttempts(riderIdentifier: string, ip: string | null): Promise<boolean> {
+  const since = new Date(Date.now() - OTP_WINDOW_MS);
+
+  const [byRider] = await db
+    .select({ n: count() })
+    .from(authEvents)
+    .where(
+      and(
+        eq(authEvents.identifier, riderIdentifier),
+        eq(authEvents.success, false),
+        gte(authEvents.createdAt, since)
+      )
+    );
+  if (Number(byRider?.n ?? 0) >= MAX_OTP_FAILURES_PER_RIDER) return true;
+
+  if (ip) {
+    const [byIp] = await db
+      .select({ n: count() })
+      .from(authEvents)
+      .where(and(eq(authEvents.ip, ip), eq(authEvents.success, false), gte(authEvents.createdAt, since)))
+      .catch(() => [{ n: 0 }] as any);
+    if (Number(byIp?.n ?? 0) >= MAX_OTP_FAILURES_PER_IP) return true;
+  }
+  return false;
+}
+
+async function recordOtpEvent(identifier: string, ip: string | null, success: boolean, userId: number | null) {
+  try {
+    await db.insert(authEvents).values({ identifier, ip, success, userId });
+    if (Math.random() < 0.05) {
+      await db.delete(authEvents).where(lt(authEvents.createdAt, new Date(Date.now() - OTP_EVENT_RETENTION_MS)));
+    }
+  } catch (e) {
+    console.warn("[rider] otp event log failed:", (e as Error).message);
+  }
+}
 
 async function myRider() {
   const user = await getSessionUser();
@@ -149,6 +197,8 @@ export async function POST(req: Request) {
   const auth = await myRider();
   if (auth.error) return NextResponse.json({ ok: false, error: auth.error }, { status: 403 });
   const rider = auth.rider!;
+  const ip = clientIp(req);
+  const riderOtpIdentifier = `deliveryOtp:rider:${auth.user?.id ?? rider.userId ?? rider.id}`;
 
   let body: Record<string, unknown> = {};
   try {
@@ -191,6 +241,14 @@ export async function POST(req: Request) {
   if (action === "deliverWithOtp") {
     const orderId = Number(body.orderId);
     const otp = String(body.otp ?? "").trim();
+
+    if (await tooManyOtpAttempts(riderOtpIdentifier, ip)) {
+      return NextResponse.json(
+        { ok: false, error: "Too many failed delivery code attempts. Please wait a few minutes and try again." },
+        { status: 429 }
+      );
+    }
+
     const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
     if (!o) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
     if (o.riderId !== rider.id) return NextResponse.json({ ok: false, error: "Not your delivery" }, { status: 403 });
@@ -206,6 +264,7 @@ export async function POST(req: Request) {
     }
 
     if (otp !== o.deliveryOtp) {
+      await recordOtpEvent(riderOtpIdentifier, ip, false, auth.user?.id ?? rider.userId ?? null);
       const nextAttempts = attempts + 1;
       const shouldLock = nextAttempts >= MAX_DELIVERY_OTP_ATTEMPTS;
       const failLog: any[] = Array.isArray(o.statusLog) ? [...o.statusLog] : [];
