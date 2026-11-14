@@ -116,4 +116,5 @@
 
 | Date | Item(s) | Commit | Notes |
 |---|---|---|---|
-| 2026-11-14 | H1.1 | `da55c5f` | 6-digit secure delivery codes; generation/UI updated; tests+tsc clean |
+| 2026-11-14 | H1.1 | `100c391` | 6-digit secure delivery codes; generation/UI updated; tests+tsc clean |
+| 2026-11-14 | H1.2 | `005a94f` | Per-order OTP attempt tracking + lock at 5 failures; added migration `0017_delivery_otp_attempt_limits.sql` (apply to DB before use) |
