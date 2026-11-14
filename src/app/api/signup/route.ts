@@ -148,9 +148,9 @@ export async function POST(req: Request) {
     db.select({ id: users.id }).from(users).where(eq(users.username, username)),
     db.select({ id: users.id }).from(users).where(eq(users.email, email)),
   ]);
-  if (phoneTaken[0]) return bad("That phone number already has an account. Try signing in.", 409);
-  if (userTaken[0]) return bad("That username is taken. Pick another.", 409);
-  if (emailTaken[0]) return bad("That email already has an account. Try signing in.", 409);
+  if (phoneTaken[0] || userTaken[0] || emailTaken[0]) {
+    return bad("We couldn't create an account with those details. Try signing in or use different details.", 409);
+  }
 
   /* ---------- business branch ---------- */
   let businessType: typeof businessTypes.$inferSelect | undefined;
@@ -199,7 +199,7 @@ export async function POST(req: Request) {
   } catch (e) {
     /* Lost a race against a signup with the same phone/email/username. */
     if ((e as { code?: string }).code === "23505") {
-      return bad("Those details already have an account. Try signing in.", 409);
+      return bad("We couldn't create an account with those details. Try signing in or use different details.", 409);
     }
     throw e;
   }
