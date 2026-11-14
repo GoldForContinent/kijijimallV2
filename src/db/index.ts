@@ -48,10 +48,22 @@ function buildConnectionString(): string {
 
   if (localUrl.includes("@")) return localUrl;
   if (localUrl && localPassword) {
+    const poolerHost = process.env.SUPABASE_POOLER_HOST?.trim() || process.env.DATABASE_POOLER_HOST?.trim();
+    const envRef = process.env.SUPABASE_PROJECT_REF?.trim();
     const ref = localUrl.includes("postgres.")
-      ? localUrl.split("postgres.")[1]?.split(":")[0]?.split("/")[0] ?? ""
-      : "fvmubuvujowmhotxjcak";
-    return `postgresql://postgres.${ref}:${encodeURIComponent(localPassword)}@aws-0-eu-west-1.pooler.supabase.com:6543/postgres`;
+      ? localUrl.split("postgres.")[1]?.split(":")[0]?.split("/")[0] ?? envRef ?? ""
+      : envRef ?? "";
+
+    if (poolerHost && ref) {
+      return `postgresql://postgres.${ref}:${encodeURIComponent(localPassword)}@${poolerHost}/postgres`;
+    }
+
+    // Dev-only fallback for this project's known pooler (avoid hardcoded infra in prod).
+    if (process.env.NODE_ENV !== "production") {
+      const fallbackRef = ref || "fvmubuvujowmhotxjcak";
+      const fallbackHost = poolerHost || "aws-0-eu-west-1.pooler.supabase.com:6543";
+      return `postgresql://postgres.${fallbackRef}:${encodeURIComponent(localPassword)}@${fallbackHost}/postgres`;
+    }
   }
 
   throw new Error(

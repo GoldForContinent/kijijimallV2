@@ -95,9 +95,9 @@
 - [x] **L4.1 Tighten image remote patterns:** restrict `remotePatterns` to specific trusted hosts/projects where feasible.
   - Evidence: `next.config.ts` (`images.remotePatterns`).
   - Verify: `npm test` (42/42) pass. Restricted Supabase image hosts to project-specific `fvmubuvujowmhotxjcak.supabase.co` (kept `images.unsplash.com`). Recommend preview verification that product/storage images still load.
-- [ ] **L4.2 Reduce hardcoded infra fallbacks:** prefer environment-driven DB/Supabase config; keep fallbacks dev-only if needed.
+- [x] **L4.2 Reduce hardcoded infra fallbacks:** prefer environment-driven DB/Supabase config; keep fallbacks dev-only if needed.
   - Evidence: `src/db/index.ts`, `drizzle.config.ts`.
-  - Verify: dev/prod environments connect correctly via config.
+  - Verify: `npm test` (42/42) pass. Added env-driven pooler/ref support (`SUPABASE_POOLER_HOST`, `DATABASE_POOLER_HOST`, `SUPABASE_PROJECT_REF`) and gated hardcoded project/host fallback to non-production. **Verify DB/drizzle connectivity in dev/prod configs.**
 - [ ] **L4.3 Add dependency security scanning to CI:** run `npm audit` (or equivalent SCA) in CI and track/remediate findings.
   - Evidence: `package.json`, CI/workflow (if present).
   - Verify: scan runs on PRs/main; process defined for vulnerabilities.
@@ -133,4 +133,5 @@
 | 2026-11-15 | L1.1 | `30da91a` | Preserved session remember/inactivity policy when reissuing cookie after password change |
 | 2026-11-15 | L2.1 | `4e86c9f` | Reduced signup enumeration with generic conflict responses (throttling still in place) |
 | 2026-11-15 | L3.1 | `70a2689` | Formalized admin-as-rider access (explicit rider view), audited admin rider mutations, and prevented admin phone auto-binding |
-| 2026-11-15 | L4.1 | `8a54bd1` | Tightened Next image remote patterns to project-specific Supabase host |
+| 2026-11-15 | L4.1 | `89d54f5` | Tightened Next image remote patterns to project-specific Supabase host |
+| 2026-11-15 | L4.2 | `c2220a0` | Reduced hardcoded DB infra fallbacks; prefer env config and keep project-specific fallback dev-only |

@@ -29,9 +29,20 @@ if (!dbUrl.includes("@")) {
       }
     })();
   if (pass) {
-    dbUrl = `postgresql://postgres.fvmubuvujowmhotxjcak:${encodeURIComponent(
-      pass
-    )}@aws-0-eu-west-1.pooler.supabase.com:6543/postgres`;
+    const poolerHost = process.env.SUPABASE_POOLER_HOST?.trim() || process.env.DATABASE_POOLER_HOST?.trim();
+    const envRef = process.env.SUPABASE_PROJECT_REF?.trim();
+    const ref = dbUrl.includes("postgres.")
+      ? dbUrl.split("postgres.")[1]?.split(":")[0]?.split("/")[0] ?? envRef ?? ""
+      : envRef ?? "";
+
+    if (poolerHost && ref) {
+      dbUrl = `postgresql://postgres.${ref}:${encodeURIComponent(pass)}@${poolerHost}/postgres`;
+    } else if (process.env.NODE_ENV !== "production") {
+      // Dev-only fallback for this project's known pooler (avoid hardcoded infra in prod).
+      dbUrl = `postgresql://postgres.${ref || "fvmubuvujowmhotxjcak"}:${encodeURIComponent(
+        pass
+      )}@${poolerHost || "aws-0-eu-west-1.pooler.supabase.com:6543"}/postgres`;
+    }
   }
 }
 
