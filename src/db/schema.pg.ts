@@ -332,6 +332,8 @@ export const orders = pgTable("orders", {
     .notNull()
     .default("placed"),
   deliveryOtp: text("delivery_otp").notNull(),
+  deliveryOtpAttempts: integer("delivery_otp_attempts").notNull().default(0),
+  deliveryOtpLockedAt: timestamp("delivery_otp_locked_at", { withTimezone: true, mode: "date" }),
   /* Random per-order secret embedded in the customer's tracking link. Order
      ids are sequential, so this is what stops anyone reading someone else's
      address, phone and delivery code by walking /order/1, /order/2, … */

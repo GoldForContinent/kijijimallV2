@@ -195,7 +195,46 @@ export async function POST(req: Request) {
     if (!o) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
     if (o.riderId !== rider.id) return NextResponse.json({ ok: false, error: "Not your delivery" }, { status: 403 });
     if (o.status !== "on_the_way") return NextResponse.json({ ok: false, error: "Mark on the way first" }, { status: 400 });
-    if (otp !== o.deliveryOtp) return NextResponse.json({ ok: false, error: "Wrong delivery code" }, { status: 400 });
+
+    const MAX_DELIVERY_OTP_ATTEMPTS = 5;
+    const attempts = o.deliveryOtpAttempts ?? 0;
+    if (o.deliveryOtpLockedAt || attempts >= MAX_DELIVERY_OTP_ATTEMPTS) {
+      return NextResponse.json(
+        { ok: false, error: "Delivery code locked after too many attempts. Contact support/admin for help." },
+        { status: 423 }
+      );
+    }
+
+    if (otp !== o.deliveryOtp) {
+      const nextAttempts = attempts + 1;
+      const shouldLock = nextAttempts >= MAX_DELIVERY_OTP_ATTEMPTS;
+      const failLog: any[] = Array.isArray(o.statusLog) ? [...o.statusLog] : [];
+      failLog.push({
+        status: o.status,
+        at: new Date().toISOString(),
+        note: shouldLock
+          ? `Delivery code verification locked after ${nextAttempts} failed attempts`
+          : `Wrong delivery code attempt (${nextAttempts}/${MAX_DELIVERY_OTP_ATTEMPTS})`,
+      });
+      await db
+        .update(orders)
+        .set({
+          deliveryOtpAttempts: nextAttempts,
+          deliveryOtpLockedAt: shouldLock ? new Date() : o.deliveryOtpLockedAt,
+          statusLog: failLog,
+          updatedAt: new Date(),
+        })
+        .where(eq(orders.id, o.id));
+      return NextResponse.json(
+        {
+          ok: false,
+          error: shouldLock
+            ? "Delivery code locked after too many attempts. Contact support/admin for help."
+            : "Wrong delivery code",
+        },
+        { status: shouldLock ? 423 : 400 }
+      );
+    }
 
     /* Delivery does not settle payment: the vendor confirms the M-Pesa/cash
        receipt on their dashboard. Setting paid here marked unpaid orders paid. */
@@ -203,7 +242,13 @@ export async function POST(req: Request) {
     log.push({ status: "delivered", at: new Date().toISOString(), note: `Delivered by ${rider.name}, OTP verified` });
     await db
       .update(orders)
-      .set({ status: "delivered", statusLog: log, updatedAt: new Date() })
+      .set({
+        status: "delivered",
+        statusLog: log,
+        deliveryOtpAttempts: 0,
+        deliveryOtpLockedAt: null,
+        updatedAt: new Date(),
+      })
       .where(eq(orders.id, o.id));
     await db.update(riders).set({ jobsCount: sql`${riders.jobsCount} + 1` }).where(eq(riders.id, rider.id));
     return ok();
