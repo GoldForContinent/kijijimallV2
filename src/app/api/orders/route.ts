@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { randomBytes, randomInt } from "node:crypto";
 import { db } from "@/db";
-import { orders, products, deals, stores, zones, orderPayments } from "@/db/schema";
-import { and, eq, gt, gte, sql } from "drizzle-orm";
+import { authEvents, orders, products, deals, stores, zones, orderPayments } from "@/db/schema";
+import { and, count, eq, gt, gte, sql } from "drizzle-orm";
 import type { OrderItem } from "@/db/schema";
 import { notifyByPhone } from "@/lib/notify";
 import { generateDeliveryCode, normalisePhone } from "@/lib/auth";
@@ -11,6 +11,43 @@ import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
+
+const ORDER_WINDOW_MS = 60 * 60 * 1000;
+const MAX_ORDERS_PER_IP = 20;
+const MAX_ORDERS_PER_PHONE = 10;
+
+function clientIp(req: Request): string | null {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim() || null;
+  return req.headers.get("x-real-ip") ?? null;
+}
+
+async function tooManyOrders(phone: string, ip: string | null): Promise<boolean> {
+  const since = new Date(Date.now() - ORDER_WINDOW_MS);
+  const phoneKey = `order:phone:${phone}`;
+  const [byPhone] = await db
+    .select({ n: count() })
+    .from(authEvents)
+    .where(and(eq(authEvents.identifier, phoneKey), gte(authEvents.createdAt, since)));
+  if (Number(byPhone?.n ?? 0) >= MAX_ORDERS_PER_PHONE) return true;
+  if (ip) {
+    const [byIp] = await db
+      .select({ n: count() })
+      .from(authEvents)
+      .where(and(eq(authEvents.identifier, `order:ip:${ip}`), gte(authEvents.createdAt, since)));
+    if (Number(byIp?.n ?? 0) >= MAX_ORDERS_PER_IP) return true;
+  }
+  return false;
+}
+
+async function recordOrderEvent(phone: string, ip: string | null, userId: number | null) {
+  try {
+    await db.insert(authEvents).values({ identifier: `order:phone:${phone}`, ip, success: true, userId });
+    if (ip) await db.insert(authEvents).values({ identifier: `order:ip:${ip}`, ip, success: true, userId });
+  } catch {
+    /* best effort */
+  }
+}
 
 /** Thrown inside the checkout transaction to roll back stock reservations. */
 class CheckoutError extends Error {}
@@ -93,10 +130,17 @@ export async function POST(req: Request) {
   }
 
   const items = Array.isArray(body.items) ? body.items : [];
-  if (items.length === 0) return NextResponse.json({ ok: false, error: "Your basket is empty." }, { status: 400 });  if (!body.customerName || body.customerName.trim().length < 2)
+  if (items.length === 0) return NextResponse.json({ ok: false, error: "Your basket is empty." }, { status: 400 });
+  if (!body.customerName || body.customerName.trim().length < 2)
     return NextResponse.json({ ok: false, error: "Please enter your name." }, { status: 400 });
   if (!/^\d{9,12}$/.test(body.customerPhone.replace(/\D/g, "")))
     return NextResponse.json({ ok: false, error: "Please enter a valid phone number." }, { status: 400 });
+
+  const ip = clientIp(req);
+  const normalizedPhone = normalisePhone(body.customerPhone);
+  if (await tooManyOrders(normalizedPhone, ip)) {
+    return NextResponse.json({ ok: false, error: "Too many orders. Please try again later." }, { status: 429 });
+  }
 
   /* Link the order to the signed-in customer when there is one. Guest
      checkout stays open and simply leaves user_id null. */
@@ -292,6 +336,8 @@ export async function POST(req: Request) {
       { status: 500 }
     );
   }
+
+  await recordOrderEvent(customerPhone, ip, customerUser?.id ?? null);
 
   void notifyByPhone(
     customerPhone,

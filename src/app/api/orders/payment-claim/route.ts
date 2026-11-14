@@ -1,11 +1,48 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
-import { orderPayments, orders, stores } from "@/db/schema";
+import { authEvents, orderPayments, orders, stores } from "@/db/schema";
 import { canSeeOrder } from "@/lib/orderAccess";
+import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
+
+const CLAIM_WINDOW_MS = 60 * 60 * 1000;
+const MAX_CLAIMS_PER_IP = 20;
+const MAX_CLAIMS_PER_ORDER = 8;
+
+function clientIp(req: Request): string | null {
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim() || null;
+  return req.headers.get("x-real-ip") ?? null;
+}
+
+async function tooManyPaymentClaims(orderId: number, ip: string | null): Promise<boolean> {
+  const since = new Date(Date.now() - CLAIM_WINDOW_MS);
+  const [byOrder] = await db
+    .select({ n: count() })
+    .from(authEvents)
+    .where(and(eq(authEvents.identifier, `payclaim:order:${orderId}`), gte(authEvents.createdAt, since)));
+  if (Number(byOrder?.n ?? 0) >= MAX_CLAIMS_PER_ORDER) return true;
+  if (ip) {
+    const [byIp] = await db
+      .select({ n: count() })
+      .from(authEvents)
+      .where(and(eq(authEvents.identifier, `payclaim:ip:${ip}`), gte(authEvents.createdAt, since)));
+    if (Number(byIp?.n ?? 0) >= MAX_CLAIMS_PER_IP) return true;
+  }
+  return false;
+}
+
+async function recordPaymentClaim(orderId: number, ip: string | null, userId: number | null) {
+  try {
+    await db.insert(authEvents).values({ identifier: `payclaim:order:${orderId}`, ip, success: true, userId });
+    if (ip) await db.insert(authEvents).values({ identifier: `payclaim:ip:${ip}`, ip, success: true, userId });
+  } catch {
+    /* best effort */
+  }
+}
 
 /* ==========================================================================
    "I have paid".
@@ -42,6 +79,11 @@ export async function POST(req: Request) {
     );
   }
 
+  const ip = clientIp(req);
+  if (await tooManyPaymentClaims(orderId, ip)) {
+    return NextResponse.json({ ok: false, error: "Too many payment claims. Please try again later." }, { status: 429 });
+  }
+
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
 
@@ -76,6 +118,8 @@ export async function POST(req: Request) {
       claimedAt: new Date(),
       verification: "claimed",
     });
+    const claimUser = await getSessionUser().catch(() => null);
+    await recordPaymentClaim(order.id, ip, claimUser?.id ?? null);
     return NextResponse.json({ ok: true, data: { claimed: true } });
   }
 
@@ -88,6 +132,9 @@ export async function POST(req: Request) {
       payTo: payment.payTo ?? store?.mpesaTill ?? store?.phone ?? null,
     })
     .where(eq(orderPayments.id, payment.id));
+
+  const claimUser = await getSessionUser().catch(() => null);
+  await recordPaymentClaim(order.id, ip, claimUser?.id ?? null);
 
   return NextResponse.json({ ok: true, data: { claimed: true } });
 }

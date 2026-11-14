@@ -11,6 +11,9 @@ const OTP_WINDOW_MS = 15 * 60 * 1000;
 const MAX_OTP_FAILURES_PER_RIDER = 10;
 const MAX_OTP_FAILURES_PER_IP = 30;
 const OTP_EVENT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const RIDER_MUTATION_WINDOW_MS = 15 * 60 * 1000;
+const MAX_RIDER_MUTATIONS_PER_USER = 180;
+const MAX_RIDER_MUTATIONS_PER_IP = 240;
 
 function clientIp(req: Request): string | null {
   const forwarded = req.headers.get("x-forwarded-for");
@@ -52,6 +55,34 @@ async function recordOtpEvent(identifier: string, ip: string | null, success: bo
     }
   } catch (e) {
     console.warn("[rider] otp event log failed:", (e as Error).message);
+  }
+}
+
+async function tooManyRiderMutations(userId: number | null, ip: string | null): Promise<boolean> {
+  const since = new Date(Date.now() - RIDER_MUTATION_WINDOW_MS);
+  if (userId != null) {
+    const [byUser] = await db
+      .select({ n: count() })
+      .from(authEvents)
+      .where(and(eq(authEvents.identifier, `rider:mut:${userId}`), gte(authEvents.createdAt, since)));
+    if (Number(byUser?.n ?? 0) >= MAX_RIDER_MUTATIONS_PER_USER) return true;
+  }
+  if (ip) {
+    const [byIp] = await db
+      .select({ n: count() })
+      .from(authEvents)
+      .where(and(eq(authEvents.identifier, `rider:mut:ip:${ip}`), gte(authEvents.createdAt, since)));
+    if (Number(byIp?.n ?? 0) >= MAX_RIDER_MUTATIONS_PER_IP) return true;
+  }
+  return false;
+}
+
+async function recordRiderMutation(userId: number | null, ip: string | null) {
+  try {
+    if (userId != null) await db.insert(authEvents).values({ identifier: `rider:mut:${userId}`, ip, success: true, userId });
+    if (ip) await db.insert(authEvents).values({ identifier: `rider:mut:ip:${ip}`, ip, success: true, userId });
+  } catch {
+    /* best effort */
   }
 }
 
@@ -197,10 +228,14 @@ export async function GET() {
 export async function POST(req: Request) {
   const csrf = rejectCrossSite(req);
   if (csrf) return csrf;
+  const ip = clientIp(req);
+  const preAuth = await getSessionUser().catch(() => null);
+  if (await tooManyRiderMutations(preAuth?.id ?? null, ip)) {
+    return NextResponse.json({ ok: false, error: "Too many requests. Please try again later." }, { status: 429 });
+  }
   const auth = await myRider();
   if (auth.error) return NextResponse.json({ ok: false, error: auth.error }, { status: 403 });
   const rider = auth.rider!;
-  const ip = clientIp(req);
   const riderOtpIdentifier = `deliveryOtp:rider:${auth.user?.id ?? rider.userId ?? rider.id}`;
 
   let body: Record<string, unknown> = {};
@@ -211,6 +246,7 @@ export async function POST(req: Request) {
   }
   const action = String(body.action ?? "");
   const ok = () => NextResponse.json({ ok: true });
+  await recordRiderMutation(auth.user?.id ?? preAuth?.id ?? rider.userId ?? null, ip);
 
   if (action === "acceptJob") {
     const orderId = Number(body.orderId);
