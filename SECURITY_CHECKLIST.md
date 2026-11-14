@@ -77,9 +77,9 @@
 ## P2 — Low priority / hardening & consistency
 
 ### L1. Account/session behavior consistency
-- [ ] **L1.1 Preserve session policy on password change:** when reissuing the cookie after password change, preserve the session’s remember/inactivity intent (or require explicit re-auth choice) instead of defaulting to remembered/long-lived.
-  - Evidence: `src/app/api/password/route.ts` (`encodeSession`/`sessionCookie` called without remember/maxAge).
-  - Verify: password change revokes other devices but keeps the current device’s session behavior consistent.
+- [x] **L1.1 Preserve session policy on password change:** when reissuing the cookie after password change, preserve the session’s remember/inactivity intent (or require explicit re-auth choice) instead of defaulting to remembered/long-lived.
+  - Evidence: `src/app/api/password/route.ts` (uses `getSessionWithData`, reissues cookie with existing `session.remember` and `sessionMaxAge`).
+  - Verify: `npm test` (42/42) pass. Password change still revokes other devices (session version bump) but preserves current session remember/inactivity behavior on this device. Recommend preview smoke test.
 
 ### L2. Enumeration & disclosure
 - [ ] **L2.1 Reduce signup enumeration (if desired):** reconsider specific “already has an account” conflicts vs generic responses/verification flows, balanced with UX.
@@ -129,4 +129,5 @@
 | 2026-11-15 | M3.1 | `1084d08` | Added signup throttling (IP/identifier, 1h window) with `auth_events` logging in `src/app/api/signup/route.ts` |
 | 2026-11-15 | M3.2 | `b791c03` | Throttled password change/delete and session touch/refresh abuse paths via `auth_events` |
 | 2026-11-15 | M3.3 | `ca91c19` | Throttled order checkout, payment claims, and general vendor/rider mutations via `auth_events` |
-| 2026-11-15 | M3.4 | `5707bc0` | Throttled public submissions (housing, viewing requests, listings, pharmacy consultations) via `auth_events` |
+| 2026-11-15 | M3.4 | `d0fe6a8` | Throttled public submissions (housing, viewing requests, listings, pharmacy consultations) via `auth_events` |
+| 2026-11-15 | L1.1 | `4051486` | Preserved session remember/inactivity policy when reissuing cookie after password change |

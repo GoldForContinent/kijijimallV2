@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { authEvents, consultations, housing, listings, riders, stores, users, wishlists } from "@/db/schema";
 import { and, count, eq, gte, lt } from "drizzle-orm";
-import { getSessionUser, sessionCookie, encodeSession } from "@/lib/session";
+import { getSessionUser, getSessionWithData, sessionCookie, sessionMaxAge, encodeSession } from "@/lib/session";
 import { hashPassword, isPasswordStrong, verifyPassword } from "@/lib/auth";
 import { rejectCrossSite } from "@/lib/csrf";
 
@@ -78,8 +78,9 @@ interface ChangeBody {
 export async function POST(req: Request) {
   const csrf = rejectCrossSite(req);
   if (csrf) return csrf;
-  const me = await getSessionUser();
-  if (!me) return bad("Sign in to change your password.", 401);
+  const sessionData = await getSessionWithData();
+  if (!sessionData) return bad("Sign in to change your password.", 401);
+  const { user: me, session } = sessionData;
   const ip = clientIp(req);
 
   if (await tooManyPasswordAttempts(me.id, ip)) {
@@ -128,7 +129,10 @@ export async function POST(req: Request) {
   await recordPasswordEvent(`password:${me.id}`, ip, true, me.id);
 
   const res = NextResponse.json({ ok: true });
-  const cookie = sessionCookie(encodeSession(me.id, nextVersion));
+  const cookie = sessionCookie(
+    encodeSession(me.id, nextVersion, session.remember, Date.now()),
+    sessionMaxAge(me.role, session.remember)
+  );
   res.cookies.set(cookie.name, cookie.value, cookie.options);
   return res;
 }
