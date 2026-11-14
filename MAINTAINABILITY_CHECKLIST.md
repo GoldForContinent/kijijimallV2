@@ -1,0 +1,163 @@
+# Maintainability & Code-Cleaning Checklist
+
+> Work through this list **one item at a time** (after the security checklist, unless a small refactor is required to implement a security fix safely). Mark an item done (`- [x]`) only after the change is implemented, behavior-preserving checks pass (typecheck/tests/manual verification), and committed.
+>
+> **Goal:** improve structure, readability, and safety of change **without breaking behavior**. Prefer incremental extraction over rewrites.
+>
+> **Source:** maintainability review (2026-11-14). Track progress on `dev` per `AGENTS.md`.
+
+---
+
+## How to use
+
+- [ ] = not started / in progress
+- [x] = done and verified (no behavior change intended)
+- Default workflow per item: **add/confirm tests or characterization checks → extract/move in small steps → keep handlers/components thin → verify → commit → check off**.
+
+---
+
+## P0 — Safety net (do before or alongside refactors)
+
+### T1. Characterization & regression tests
+- [ ] **T1.1 Add API characterization tests for critical flows:** lock in current behavior for checkout/order creation, order/payment claim & vendor confirmation, fee accrual/settlement, and key admin mutations.
+  - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/app/api/vendor/route.ts`, `src/app/api/admin/route.ts`, `src/lib/fees.ts`, `src/lib/pricing.ts`.
+  - Verify: tests pass on current behavior and fail on unintended changes.
+- [ ] **T1.2 Add route/handler tests for authz & session rules:** cover admin/vendor/rider guards, order access (`canSeeOrder`), and session remember/inactivity behavior.
+  - Evidence: `src/app/api/admin/*`, `src/app/api/vendor/route.ts`, `src/app/api/rider/route.ts`, `src/lib/orderAccess.ts`, `src/lib/session.ts`, `src/app/api/session/route.ts`.
+  - Verify: authorized/unauthorized/expired cases behave as today (or as intentionally fixed).
+- [ ] **T1.3 Add smoke/contract checks for high-risk UI flows:** at least lightweight component/integration or scripted checks for admin console actions, vendor dashboard actions, and checkout/tracking.
+  - Evidence: `src/components/admin/AdminClient.tsx`, `src/components/admin/*`, `src/components/vendor/*`, `src/components/checkout/*`, `src/components/OrderTracker.tsx`, `src/components/PaymentClaim.tsx`.
+  - Verify: key interactions still work after refactors.
+
+### T2. Refactoring guardrails
+- [ ] **T2.1 Define and enforce “thin handler/component” conventions:** routes parse/authorize/delegate/respond; domain logic lives in `src/lib`/`src/server` modules; UI components split by concern.
+  - Evidence: `AGENTS.md` (working rules) and new module boundaries established during refactors.
+  - Verify: convention documented and applied to new/touched code.
+- [ ] **T2.2 Ratchet quality gates:** ensure `tsc --noEmit`, `npm test`, and lint run reliably (CI or pre-push routine) and fix lint/type issues in touched files as you go.
+  - Evidence: `package.json`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`.
+  - Verify: checks pass on each refactor commit.
+
+---
+
+## P1 — Backend: split large route handlers
+
+### B1. Admin API (`src/app/api/admin/route.ts`, ~1553 lines, large `GET` + ~45-case `POST`)
+- [ ] **B1.1 Extract shared admin infrastructure:** move `requireAdmin`, `auditLog`, common response helpers, and shared parsing/validation into a dedicated module.
+  - Evidence: `src/app/api/admin/route.ts` (`requireAdmin`, `auditLog`, helpers); consumers `src/app/api/admin/*`.
+  - Verify: behavior unchanged; all admin routes still authorize/audit identically.
+- [ ] **B1.2 Split admin mutations by domain:** extract `POST` action cases into domain modules (e.g. users, orders/riders, fees/agreements, catalog/content/settings, verification/moderation) with typed inputs/outputs; keep route as a thin dispatcher.
+  - Evidence: `src/app/api/admin/route.ts` `POST` switch.
+  - Verify: every action responds the same (status/body/side effects) per characterization checks.
+- [ ] **B1.3 Split admin dashboard/aggregation `GET`:** extract aggregation/export/resource assembly into focused functions/modules, reusing existing paged endpoints where possible.
+  - Evidence: `src/app/api/admin/route.ts` `GET`; related `src/app/api/admin/data/route.ts`, `src/app/api/admin/fees/route.ts`, `src/app/api/admin/users/route.ts`.
+  - Verify: dashboard payload/export unchanged for existing consumers.
+- [ ] **B1.4 Standardize admin action validation:** replace ad-hoc `Record<string, unknown>` handling with per-action typed parsing/validation at the boundary.
+  - Evidence: admin action handlers and request bodies.
+  - Verify: invalid inputs rejected consistently; valid inputs behave as before.
+
+### B2. Vendor API (`src/app/api/vendor/route.ts`, ~694 lines)
+- [ ] **B2.1 Extract vendor auth/store resolution:** isolate `myStore`/ownership checks into a reusable, testable module.
+  - Evidence: `src/app/api/vendor/route.ts`.
+  - Verify: same access rules (vendor/admin/ownership) preserved.
+- [ ] **B2.2 Separate vendor read models from mutations:** split dashboard/read assembly and mutation handlers (products, categories, orders, pricing/fees, agreements/settings) into focused modules.
+  - Evidence: `src/app/api/vendor/route.ts` `GET`/`POST`.
+  - Verify: responses and side effects unchanged.
+- [ ] **B2.3 Apply typed validation to vendor actions:** per-action input parsing/validation at the boundary.
+  - Evidence: vendor `POST` actions.
+  - Verify: behavior preserved for valid inputs; clearer failures for invalid ones.
+
+### B3. Other route handlers (apply same pattern)
+- [ ] **B3.1 Refactor rider API:** split auth/rider resolution, reads, and mutations (job accept, status transitions, OTP/delivery, location) into modules; keep route thin.
+  - Evidence: `src/app/api/rider/route.ts`.
+  - Verify: rider and admin-as-rider flows behave the same.
+- [ ] **B3.2 Refactor orders & payment-claim APIs:** isolate checkout validation/pricing/stock/creation and claim/confirm logic into testable domain functions.
+  - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/lib/orderAccess.ts`, `src/lib/pricing.ts`, `src/lib/fees.ts`.
+  - Verify: pricing, stock, access control, and state transitions unchanged.
+- [ ] **B3.3 Refactor remaining high-complexity routes:** apply thin-handler pattern to housing/landlord, store/product/review, listings, notifications/profile/addresses/wishlist as touched or prioritized.
+  - Evidence: `src/app/api/housing/*`, `src/app/api/landlord/*`, `src/app/api/store/*`, `src/app/api/listings/*`, etc.
+  - Verify: no behavior regressions in covered flows.
+- [ ] **B3.4 Introduce shared API utilities:** common `ok/bad/parseJson`, auth guard wrappers, and error mapping to reduce duplication and drift.
+  - Evidence: repeated patterns across `src/app/api/**/route.ts`.
+  - Verify: consistent responses/status codes where intended.
+
+---
+
+## P2 — Frontend: split large components
+
+### F1. Admin console UI (`src/components/admin/AdminClient.tsx`, ~3245 lines)
+- [ ] **F1.1 Extract data/command layer:** move fetch, refresh, and `act`/mutation handling into a hook or context shared by admin tabs.
+  - Evidence: `src/components/admin/AdminClient.tsx`.
+  - Verify: data loading, refresh, and actions behave identically.
+- [ ] **F1.2 Split by tab/feature:** move each tab/section into its own component/module (building on existing `src/components/admin/UsersTab.tsx`, `VendorFeesTab.tsx`, etc.) with clear props.
+  - Evidence: `src/components/admin/AdminClient.tsx` and `src/components/admin/*`.
+  - Verify: each tab renders and functions the same after extraction.
+- [ ] **F1.3 Extract shared UI/view helpers:** tables, filters, badges, formatters, and repeated UI patterns into reusable pieces.
+  - Evidence: admin components.
+  - Verify: no visual/behavioral regressions.
+
+### F2. Vendor & account dashboards
+- [ ] **F2.1 Split `ShopDashboard.tsx` (~1157) and other large vendor dashboards:** separate by panel/feature (orders, catalog/products, pricing, fees/agreements, settings) with hooks for data/actions.
+  - Evidence: `src/components/vendor/ShopDashboard.tsx`, `MenuDashboard.tsx`, `PharmacyDashboard.tsx`, `ReorderDashboard.tsx`, `StoreSettings.tsx`.
+  - Verify: vendor flows (including fees/agreements and order handling) unchanged.
+- [ ] **F2.2 Split `AccountClient.tsx` (~1607):** separate profile, addresses, orders/history, favorites/wishlist, posts/listings, security/settings into focused components.
+  - Evidence: `src/components/account/AccountClient.tsx`.
+  - Verify: account tabs and actions behave the same (including admin view-mode behavior).
+- [ ] **F2.3 Tidy other large UI modules as touched:** e.g. `Header.tsx`, `rider/RiderClient.tsx`, `community/*`, `store/*`, `OrderTracker.tsx` — extract subcomponents/hooks incrementally.
+  - Evidence: respective large files in `src/components/**`.
+  - Verify: no regressions in touched flows.
+
+---
+
+## P3 — Types, boundaries, and shared domain logic
+
+### D1. Typed contracts
+- [ ] **D1.1 Define typed request/response contracts for key APIs:** shared DTO/types (or a single source) for admin, vendor, orders, and session-facing endpoints.
+  - Evidence: `src/app/api/**`, `src/components/**` consumers.
+  - Verify: compile-time coverage improves; runtime behavior unchanged.
+- [ ] **D1.2 Derive view models at the edge:** map DB/entities to UI/API view models in dedicated mappers instead of ad-hoc object shaping in handlers/components.
+  - Evidence: admin/vendor/order read models.
+  - Verify: payloads remain compatible for existing clients.
+
+### D2. Domain boundaries
+- [ ] **D2.1 Consolidate duplicated auth/ownership/validation logic:** single-source helpers for common guards and checks used across routes.
+  - Evidence: repeated patterns in `src/app/api/**`.
+  - Verify: identical authorization/validation outcomes.
+- [ ] **D2.2 Group domain logic under clear modules:** organize `src/lib` (and/or `src/server`) by domain (auth/session, orders/payments/fees, catalog/store, users/admin) with stable exports.
+  - Evidence: `src/lib/*`.
+  - Verify: imports updated, behavior unchanged.
+
+---
+
+## P4 — Data, cleanup, and hygiene
+
+### C1. Schema & data organization
+- [ ] **C1.1 Organize schema by domain (when safe):** split `src/db/schema.pg.ts` into domain modules with a single re-export entrypoint, backed by tests covering queries/migrations.
+  - Evidence: `src/db/schema.pg.ts` (~822 lines).
+  - Verify: generated types/queries/migrations unaffected.
+- [ ] **C1.2 Tidy seed and catalogue data:** split or structure `src/db/seed.ts` and `src/lib/catalogue.ts` for easier review/diffs (data/config separated from logic where possible).
+  - Evidence: `src/db/seed.ts`, `src/lib/catalogue.ts`.
+  - Verify: seeding/catalog behavior unchanged.
+
+### C2. Dead code & dependency cleanup
+- [ ] **C2.1 Remove or archive obsolete SQLite-era artifacts:** retire one-off scripts and leftover references once confirmed unused; drop `better-sqlite3` devDependency if safe.
+  - Evidence: `package.json` (`better-sqlite3`), `scripts/migrate-data.mjs`, `scripts/pharmacy-migration.ts` (if present), docs/notes.
+  - Verify: build, tests, and Postgres workflows still work.
+- [ ] **C2.2 Clean dependency/config drift:** remove unused deps/config (e.g. redundant `dotenv` usage if fully replaced), and align scripts/config with current Postgres-only setup.
+  - Evidence: `package.json`, `drizzle.config.ts`, `src/db/index.ts`, scripts.
+  - Verify: dev/build/db/test commands behave as before.
+- [ ] **C2.3 Fix pre-existing lint/type issues in touched files:** ratchet cleanup by resolving warnings/errors in files modified during refactors (avoid drive-by breakage elsewhere).
+  - Evidence: `eslint.config.mjs`, prior lint output.
+  - Verify: touched files lint/typecheck clean.
+
+### C3. Documentation
+- [ ] **C3.1 Keep architecture and runbooks current:** document module boundaries, key flows (auth/orders/fees/agreements), and refactor conventions as they land.
+  - Evidence: `AGENTS.md`, `ADMIN_DASHBOARD_AUDIT.md`, `PAYMENT_MODEL.md`, this checklist.
+  - Verify: docs match the codebase and help future changes.
+
+---
+
+## Completion log
+
+| Date | Item(s) | Commit | Notes |
+|---|---|---|---|
+|  |  |  |  |

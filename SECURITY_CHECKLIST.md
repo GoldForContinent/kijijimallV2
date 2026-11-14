@@ -1,0 +1,119 @@
+# Security Checklist
+
+> Work through this list **one item at a time**, in order. Mark an item done (`- [x]`) only after the fix is implemented, verified (typecheck/tests/manual check as relevant), and committed.
+>
+> **Source:** security audit (2026-11-14, codebase review). Track progress on `dev` per `AGENTS.md`.
+
+---
+
+## How to use
+
+- [ ] = not started / in progress
+- [x] = fixed and verified
+- For each item: implement → verify → commit → check it off here (in the same or a follow-up commit).
+
+---
+
+## P0 — High priority (fix first)
+
+### H1. Harden delivery handoff (OTP)
+- [ ] **H1.1 Strengthen delivery code:** replace 4-digit OTP with higher-entropy code (≥6 digits or alphanumeric) and update generation, storage, and all verification/display paths.
+  - Evidence: `src/app/api/orders/route.ts` (OTP generation), `src/app/api/rider/route.ts` (`deliverWithOtp`), `src/app/api/vendor/route.ts`, `src/app/api/admin/route.ts` (override), tracking/order/vendor/rider/admin UI.
+  - Verify: new orders get stronger codes; rider delivery, admin override, and customer/vendor/rider displays still work end-to-end.
+- [ ] **H1.2 Add attempt limits & lockout per order:** track failed delivery-code attempts per order and block/lock after a small threshold (with clear error) to stop online brute force.
+  - Evidence: `src/app/api/rider/route.ts` (`deliverWithOtp`).
+  - Verify: repeated wrong codes are rejected/locked as designed; correct code still works within limit.
+- [ ] **H1.3 Throttle & log OTP verification attempts:** rate-limit `deliverWithOtp` by rider/account/IP and record failed attempts for audit/alerting.
+  - Evidence: `src/app/api/rider/route.ts`; pattern reference `src/app/api/login/route.ts` (`auth_events`/throttling).
+  - Verify: burst attempts are throttled; legitimate deliveries unaffected.
+
+### H2. CSRF / origin protection for cookie-authenticated mutations
+- [ ] **H2.1 Add a shared origin/Sec-Fetch-Site guard:** implement a reusable helper that validates `Origin` (and `Sec-Fetch-Site`/`Referer` fallback) against allowed app origins for unsafe methods.
+  - Evidence: create/use from `src/lib/*` and apply in API routes; cookies are `SameSite=Lax`, `httpOnly` (`src/lib/session.ts`).
+  - Verify: same-origin requests succeed; cross-origin/missing-origin unsafe requests are rejected (with safe exceptions only if required).
+- [ ] **H2.2 Protect admin mutation endpoints:** enforce the origin guard on all state-changing admin routes/actions.
+  - Evidence: `src/app/api/admin/route.ts`, `src/app/api/admin/data/route.ts` (if mutating), `src/app/api/admin/fees/route.ts`, `src/app/api/admin/users/route.ts`, `src/app/api/admin/users/[id]/route.ts`.
+  - Verify: admin actions work from the app; forged cross-origin POSTs are blocked.
+- [ ] **H2.3 Protect auth/session/password mutations:** enforce the origin guard on login, signup, logout, session touch/refresh, and password change/delete flows.
+  - Evidence: `src/app/api/login/route.ts`, `src/app/api/signup/route.ts`, `src/app/api/session/route.ts`, `src/app/api/password/route.ts`.
+  - Verify: sign-in/out, session keepalive, and password changes work normally; cross-origin attempts blocked.
+- [ ] **H2.4 Protect order/payment/vendor/rider mutations:** enforce the origin guard on order creation/claims and vendor/rider/admin-operational mutation endpoints.
+  - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/app/api/vendor/route.ts`, `src/app/api/vendor/agreement/route.ts`, `src/app/api/rider/route.ts`, and other user-mutation APIs as applicable (`profile`, `addresses`, `wishlist`, `notifications`, `my-posts`, `housing`, `listings`, etc.).
+  - Verify: normal app flows succeed; cross-origin mutations blocked.
+
+---
+
+## P1 — Medium priority
+
+### M1. Security headers & CSP
+- [ ] **M1.1 Add baseline security headers:** configure `X-Content-Type-Options`, frame protection (`X-Frame-Options` / `frame-ancestors`), `Referrer-Policy`, `Permissions-Policy`, and HSTS in production.
+  - Evidence: `next.config.ts` (currently images only).
+  - Verify: headers present on responses; app (including embeds/iframes if any intended) still functions.
+- [ ] **M1.2 Introduce a Content Security Policy:** add a tuned CSP (nonce/hash for the inline theme script, allow required origins for maps/Leaflet, Supabase/images, etc.).
+  - Evidence: `src/app/layout.tsx` (`dangerouslySetInnerHTML` theme script), `src/components/ThemeToggle.tsx`, external resources.
+  - Verify: no blocked legitimate resources; inline theme script works via nonce/hash; XSS blast radius reduced.
+
+### M2. Database transport security
+- [ ] **M2.1 Enable DB TLS certificate verification:** stop using `rejectUnauthorized: false` in production and configure proper CA/SSL settings for Supabase (keep safe local-dev behavior if needed).
+  - Evidence: `src/db/index.ts` (`ssl: { rejectUnauthorized: false }`).
+  - Verify: app connects successfully in dev/prod environments; TLS verification active where intended.
+
+### M3. Rate limiting & abuse controls beyond login
+- [ ] **M3.1 Throttle signup:** add rate limiting/bot-abuse controls to account creation.
+  - Evidence: `src/app/api/signup/route.ts`.
+  - Verify: normal signups work; bursts/automation are limited.
+- [ ] **M3.2 Throttle password and sensitive auth-adjacent endpoints:** add limits to password change/delete and session touch/refresh abuse paths.
+  - Evidence: `src/app/api/password/route.ts`, `src/app/api/session/route.ts`.
+  - Verify: legitimate use unaffected; abusive bursts limited.
+- [ ] **M3.3 Throttle order/payment-claim and high-value mutations:** add limits to order creation, payment claims, and other abuse-prone mutation endpoints.
+  - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, vendor/rider mutation hotspots.
+  - Verify: normal customer/vendor/rider flows unaffected.
+- [ ] **M3.4 Throttle unauthenticated/public submissions:** add abuse controls (rate limit and/or captcha, as appropriate) to public listing/submission endpoints.
+  - Evidence: `src/app/api/housing/route.ts` (unauthenticated create returns `manageToken`), other public forms if applicable.
+  - Verify: legitimate submissions work; automated spam reduced.
+
+---
+
+## P2 — Low priority / hardening & consistency
+
+### L1. Account/session behavior consistency
+- [ ] **L1.1 Preserve session policy on password change:** when reissuing the cookie after password change, preserve the session’s remember/inactivity intent (or require explicit re-auth choice) instead of defaulting to remembered/long-lived.
+  - Evidence: `src/app/api/password/route.ts` (`encodeSession`/`sessionCookie` called without remember/maxAge).
+  - Verify: password change revokes other devices but keeps the current device’s session behavior consistent.
+
+### L2. Enumeration & disclosure
+- [ ] **L2.1 Reduce signup enumeration (if desired):** reconsider specific “already has an account” conflicts vs generic responses/verification flows, balanced with UX.
+  - Evidence: `src/app/api/signup/route.ts`.
+  - Verify: chosen behavior documented; throttling in place.
+
+### L3. Privileged/operational access controls
+- [ ] **L3.1 Formalize and audit admin-as-rider behavior:** make rider impersonation/assumption explicit, audited, and avoid implicit phone-based binding side effects for admins.
+  - Evidence: `src/app/api/rider/route.ts` (`myRider`), admin/rider view UX.
+  - Verify: admin can still perform intended ops; actions are attributable/audited.
+
+### L4. Configuration & dependency hygiene
+- [ ] **L4.1 Tighten image remote patterns:** restrict `remotePatterns` to specific trusted hosts/projects where feasible.
+  - Evidence: `next.config.ts` (`**.supabase.co`, `**.supabase.in`).
+  - Verify: legitimate images still load.
+- [ ] **L4.2 Reduce hardcoded infra fallbacks:** prefer environment-driven DB/Supabase config; keep fallbacks dev-only if needed.
+  - Evidence: `src/db/index.ts`, `drizzle.config.ts`.
+  - Verify: dev/prod environments connect correctly via config.
+- [ ] **L4.3 Add dependency security scanning to CI:** run `npm audit` (or equivalent SCA) in CI and track/remediate findings.
+  - Evidence: `package.json`, CI/workflow (if present).
+  - Verify: scan runs on PRs/main; process defined for vulnerabilities.
+
+### L5. Verification & assurance
+- [ ] **L5.1 Add security-focused tests:** cover authz boundaries, origin/CSRF guard behavior, OTP attempt limiting/throttling, and session inactivity/remember rules.
+  - Evidence: `vitest.config.ts`, `test/*`.
+  - Verify: tests pass and catch regressions.
+- [ ] **L5.2 Maintain an endpoint authorization matrix:** document who can call each mutating/read-sensitive endpoint and verify coverage.
+  - Evidence: `src/app/api/**/route.ts`, `src/lib/orderAccess.ts`, admin/vendor/rider guards.
+  - Verify: matrix reviewed against code; gaps tracked as issues.
+
+---
+
+## Completion log
+
+| Date | Item(s) | Commit | Notes |
+|---|---|---|---|
+|  |  |  |  |
