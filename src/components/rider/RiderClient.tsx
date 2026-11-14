@@ -641,10 +641,10 @@ function JobCard({
             <KeyRound className="h-4 w-4" style={{ color: "var(--km-primary)" }} />
             <input
               value={otp[job.id] ?? ""}
-              onChange={(e) => setOtp((s) => ({ ...s, [job.id]: e.target.value }))}
-              placeholder="Enter 4-digit delivery code"
+              onChange={(e) => setOtp((s) => ({ ...s, [job.id]: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
+              placeholder="Enter 6-digit delivery code"
               className="w-full bg-transparent text-sm outline-none placeholder:text-faint"
-              maxLength={4}
+              maxLength={6}
             />
           </div>
           <Button

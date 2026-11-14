@@ -29,6 +29,13 @@ export function verifyPassword(password: string, stored: string | null): boolean
 
 /** Kenyan numbers reach us as 0722…, +254722…, 254722… or 722…. Normalise
     them to a single canonical 0XXXXXXXXX form so lookups never miss. */
+
+/** Secure 6-digit delivery handoff code. */
+export function generateDeliveryCode(): string {
+  return String(randomInt(100000, 1000000));
+}
+
+
 export function normalisePhone(input: string): string {
   const digits = input.replace(/\D/g, "");
   if (digits.startsWith("254")) return "0" + digits.slice(3);

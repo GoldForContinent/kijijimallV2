@@ -116,4 +116,4 @@
 
 | Date | Item(s) | Commit | Notes |
 |---|---|---|---|
-|  |  |  |  |
+| 2026-11-14 | H1.1 | `da55c5f` | 6-digit secure delivery codes; generation/UI updated; tests+tsc clean |

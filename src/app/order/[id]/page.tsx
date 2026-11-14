@@ -142,7 +142,7 @@ export default async function OrderPage({
       )}
 
       <Notice icon={<ShieldCheck className="h-4 w-4" />} className="mt-4 mb-6">
-        Only accept delivery when your rider enters the <strong>4-digit code</strong> shown above. This keeps your
+        Only accept delivery when your rider enters the <strong>6-digit code</strong> shown above. This keeps your
         order with the right hands, every time.
       </Notice>
     </div>

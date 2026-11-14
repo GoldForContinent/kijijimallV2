@@ -5,7 +5,7 @@ import { orders, products, deals, stores, zones, orderPayments } from "@/db/sche
 import { and, eq, gt, gte, sql } from "drizzle-orm";
 import type { OrderItem } from "@/db/schema";
 import { notifyByPhone } from "@/lib/notify";
-import { normalisePhone } from "@/lib/auth";
+import { generateDeliveryCode, normalisePhone } from "@/lib/auth";
 import { feePerUnit } from "@/lib/pricing";
 import { getSessionUser } from "@/lib/session";
 
@@ -200,7 +200,7 @@ export async function POST(req: Request) {
 
   const deliveryFee = store.deliveryFee;
   const total = subtotal + deliveryFee;
-  const otp = String(randomInt(1000, 10000));
+  const otp = generateDeliveryCode();
   const orderNo = `KM-${(zone?.slug ?? "RFK").toUpperCase()}-${randomInt(1000, 10000)}`;
   const platformFee = resolved.reduce((a, i) => a + (i.platformFee ?? 0), 0);
   /* Random tracking secret: the customer's link carries it, so the delivery

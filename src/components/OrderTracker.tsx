@@ -341,7 +341,7 @@ export function OrderTracker({ orderId, token }: { orderId: number; token?: stri
       </div>
 
       <Notice icon={<AlertCircle className="h-4 w-4" />} className="mb-6">
-        Meet your rider at your gate and share the 4-digit code above when they arrive. Only hand over once the code matches.
+        Meet your rider at your gate and share the 6-digit code above when they arrive. Only hand over once the code matches.
       </Notice>
     </div>
   );

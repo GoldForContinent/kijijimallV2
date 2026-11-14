@@ -240,11 +240,11 @@ function PackCard({
               <input
                 value={otp}
                 onChange={(e) => {
-                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 4));
+                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 6));
                   setOtpErr(false);
                 }}
                 inputMode="numeric"
-                placeholder="4-digit delivery code"
+                placeholder="6-digit delivery code"
                 className={cn(
                   "price flex-1 rounded-full border bg-surface2 px-4 py-3 text-sm font-bold outline-none transition placeholder:text-faint focus:bg-surface",
                   otpErr ? "border-rose-400" : "border-edge focus:border-(--km-primary)"
@@ -255,7 +255,7 @@ function PackCard({
                   if (otp !== o.deliveryOtp) return setOtpErr(true);
                   await run("deliver", { orderId: o.id });
                 }}
-                disabled={busy || otp.length !== 4}
+                disabled={busy || otp.length !== 6}
                 size="lg"
               >
                 <Check className="h-4 w-4" /> Delivered

@@ -17,6 +17,7 @@ import {
 } from "@/db/schema";
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { generateDeliveryCode } from "@/lib/auth";
 import { feePerUnit } from "@/lib/pricing";
 import { accrueOrderFee, vendorFeeBalance } from "@/lib/fees";
 import { acceptAgreement, currentAgreement, vendorAgreementStatus } from "@/lib/agreement";
@@ -679,7 +680,7 @@ export async function POST(req: Request) {
           paymentMethod: "cod",
           paymentStatus: "pending",
           status: "accepted",
-          deliveryOtp: String(Math.floor(1000 + Math.random() * 9000)),
+          deliveryOtp: generateDeliveryCode(),
           statusLog: [{ status: "accepted", at: new Date().toISOString(), note: "Dispensed after pharmacist review" }],
         })
         .returning();
