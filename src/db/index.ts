@@ -67,9 +67,14 @@ function createPool(): Pool {
   const connectionString = /prepared=false/.test(raw)
     ? raw
     : `${raw}${raw.includes("?") ? "&" : "?"}prepared=false`;
+
+  // Verify TLS certificates by default. Allow explicit opt-out only for
+  // local/dev troubleshooting: DB_SSL_REJECT_UNAUTHORIZED=false
+  const sslRejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false";
+
   const pool = new Pool({
     connectionString,
-    ssl: { rejectUnauthorized: false },
+    ssl: { rejectUnauthorized: sslRejectUnauthorized },
     max: 3,
     idleTimeoutMillis: 15_000,
     connectionTimeoutMillis: 30_000,

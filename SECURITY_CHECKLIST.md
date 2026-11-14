@@ -54,9 +54,9 @@
   - Verify: `npm test` (42/42) pass; CSP added with theme-script hash and allowed origins for Supabase/images/unpkg/OpenStreetMap tiles. **Recommend preview smoke test** (maps/Leaflet, images, uploads/requests) and tune directives if anything is blocked.
 
 ### M2. Database transport security
-- [ ] **M2.1 Enable DB TLS certificate verification:** stop using `rejectUnauthorized: false` in production and configure proper CA/SSL settings for Supabase (keep safe local-dev behavior if needed).
-  - Evidence: `src/db/index.ts` (`ssl: { rejectUnauthorized: false }`).
-  - Verify: app connects successfully in dev/prod environments; TLS verification active where intended.
+- [x] **M2.1 Enable DB TLS certificate verification:** stop using `rejectUnauthorized: false` in production and configure proper CA/SSL settings for Supabase (keep safe local-dev behavior if needed).
+  - Evidence: `src/db/index.ts` (DB pool SSL config).
+  - Verify: `npm test` (42/42) pass. TLS cert verification now enabled by default (`ssl.rejectUnauthorized=true`) with explicit opt-out `DB_SSL_REJECT_UNAUTHORIZED=false` for local troubleshooting if needed. **Must verify DB connectivity** in dev/preview/prod after deploy.
 
 ### M3. Rate limiting & abuse controls beyond login
 - [ ] **M3.1 Throttle signup:** add rate limiting/bot-abuse controls to account creation.
@@ -124,4 +124,5 @@
 | 2026-11-14 | H2.3 | `d4c7a3d` | Guarded login/signup/password mutations with origin checks; session route GET-only |
 | 2026-11-14 | H2.4 | `f1a8e4e` | Applied origin guard to remaining mutating API routes (orders, vendor, rider, profile, addresses, wishlist, notifications, posts, housing, listings, pharmacy, store, etc.) |
 | 2026-11-14 | M1.1 | `afab4cb` | Added baseline security headers in `next.config.ts` (nosniff, frame/referrer/permissions, prod HSTS) |
-| 2026-11-14 | M1.2 | `e8e4100` | Added baseline CSP in `next.config.ts` (theme-script hash, Supabase/images/Leaflet/OSM allowances) |
+| 2026-11-15 | M1.2 | `fb6b413` | Added baseline CSP in `next.config.ts` (theme-script hash, Supabase/images/Leaflet/OSM allowances) |
+| 2026-11-15 | M2.1 | `417a5b0` | Enabled DB TLS certificate verification by default in `src/db/index.ts` (opt-out via `DB_SSL_REJECT_UNAUTHORIZED=false`) |
