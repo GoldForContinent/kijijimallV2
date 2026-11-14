@@ -74,6 +74,14 @@ const STAFF_NAV: NavItem[] = [
   { key: "settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
 ];
 
+/* In admin view the account shows only what matters to running the platform;
+   in customer view it shows the full customer account so the admin can test. */
+const ADMIN_NAV: NavItem[] = [
+  { key: "profile", label: "Profile", icon: <User2 className="h-4 w-4" /> },
+  { key: "security", label: "Security", icon: <ShieldCheck className="h-4 w-4" /> },
+  { key: "settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
+];
+
 interface ProfileUser {
   id: number;
   name: string;
@@ -96,14 +104,33 @@ function roleLabel(role: string) {
           : "Customer";
 }
 
-export function AccountClient({ user }: { user: ProfileUser }) {
+export function AccountClient({
+  user,
+  adminView,
+}: {
+  user: ProfileUser;
+  adminView?: "admin" | "customer" | "rider";
+}) {
   const [tab, setTab] = useState<Tab>("profile");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
 
-  const isStaff = user.role === "admin" || user.role === "rider";
-  const navItems = isStaff ? STAFF_NAV : CUSTOMER_NAV;
+  const isAdminUser = user.role === "admin";
+  const viewMode = isAdminUser ? (adminView ?? "admin") : "customer";
+  const navItems = isAdminUser
+    ? viewMode === "customer"
+      ? CUSTOMER_NAV
+      : ADMIN_NAV
+    : user.role === "rider"
+      ? STAFF_NAV
+      : CUSTOMER_NAV;
+
+  /* If the active tab is hidden in this view (e.g. switched to admin view while
+     on Orders), fall back to Profile. */
+  useEffect(() => {
+    if (!navItems.some((t) => t.key === tab)) setTab("profile");
+  }, [navItems, tab]);
 
   const closeDrawer = () => setDrawerOpen(false);
 
@@ -207,27 +234,27 @@ export function AccountClient({ user }: { user: ProfileUser }) {
                   <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
                 </Link>
               )}
-              {user.role === "admin" && (
-                <>
-                  <Link
-                    href="/admin"
-                    onClick={closeDrawer}
-                    className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold transition hover:bg-surface"
-                  >
-                    <ShieldCheck className="h-4 w-4" /> Admin Control Centre
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
-                  </Link>
-                  <Link
-                    href="/rider"
-                    onClick={closeDrawer}
-                    className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold transition hover:bg-surface"
-                  >
-                    <Bike className="h-4 w-4" /> Rider View
-                    <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
-                  </Link>
-                </>
+              {isAdminUser && viewMode === "admin" && (
+                <Link
+                  href="/admin"
+                  onClick={closeDrawer}
+                  className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold transition hover:bg-surface"
+                >
+                  <ShieldCheck className="h-4 w-4" /> Admin Control Centre
+                  <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                </Link>
               )}
-              {user.role === "rider" && (
+              {isAdminUser && viewMode === "rider" && (
+                <Link
+                  href="/rider"
+                  onClick={closeDrawer}
+                  className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold transition hover:bg-surface"
+                >
+                  <Bike className="h-4 w-4" /> Rider Dashboard
+                  <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                </Link>
+              )}
+              {!isAdminUser && user.role === "rider" && (
                 <Link
                   href="/rider"
                   onClick={closeDrawer}

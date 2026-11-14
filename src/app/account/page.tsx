@@ -1,11 +1,12 @@
 import { getSessionUser } from "@/lib/session";
+import { getAdminViewMode } from "@/lib/adminView";
 import { redirect } from "next/navigation";
 import { AccountClient } from "@/components/account/AccountClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccountPage() {
-  const user = await getSessionUser();
+  const [user, adminView] = await Promise.all([getSessionUser(), getAdminViewMode()]);
   if (!user) redirect("/login?next=%2Faccount");
   return (
     <AccountClient
@@ -18,6 +19,7 @@ export default async function AccountPage() {
         dateOfBirth: user.dateOfBirth,
         role: user.role,
       }}
+      adminView={user.role === "admin" ? adminView : undefined}
     />
   );
 }

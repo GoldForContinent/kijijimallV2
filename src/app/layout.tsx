@@ -4,6 +4,7 @@ import { Sora, Inter } from "next/font/google";
 import "./globals.css";
 import { getSettings, themeVars } from "@/lib/settings";
 import { getSessionUser } from "@/lib/session";
+import { getAdminViewMode } from "@/lib/adminView";
 import { db } from "@/db";
 import { zones } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -43,13 +44,19 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [settings, user, zoneRows] = await Promise.all([
+  const [settings, user, zoneRows, adminView] = await Promise.all([
     getSettings(),
     getSessionUser(),
     db.select().from(zones).where(eq(zones.isActive, true)).$dynamic(),
+    getAdminViewMode(),
   ]);
 
-  const isStaff = user?.role === "admin" || user?.role === "rider";
+  /* An admin can switch into a customer or rider view to test the full
+     experience. Only admins have this switch; for everyone else the view is
+     irrelevant and the real role decides the chrome. */
+  const effectiveView = user?.role === "admin" ? adminView : "admin";
+  const isCustomerChrome = user?.role === "admin" ? effectiveView === "customer" : user?.role !== "rider";
+  const showStorefrontChrome = !user || (user.role === "admin" ? effectiveView === "customer" : user.role === "customer" || user.role === "vendor" || user.role === "landlord");
 
   return (
     <html lang="en" className={`${sora.variable} ${inter.variable}`} style={themeVars(settings) as CSSProperties}>
@@ -64,9 +71,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               nav={settings.nav}
               zones={zoneRows.map((z) => ({ id: z.id, name: z.name, slug: z.slug }))}
               user={user ? { id: user.id, name: user.name, role: user.role } : null}
+              adminView={user?.role === "admin" ? effectiveView : undefined}
             />
-            <main className={isStaff ? "" : "pb-[84px] md:pb-16"}>{children}</main>
-            {!isStaff && (
+            <main className={showStorefrontChrome ? "pb-[84px] md:pb-16" : ""}>{children}</main>
+            {showStorefrontChrome && (
               <Footer
                 siteName={settings.siteName}
                 tagline={settings.tagline}
@@ -75,9 +83,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 footerNote={settings.footerNote}
               />
             )}
-            {!isStaff && <BottomNav user={user ? { id: user.id, name: user.name, role: user.role } : null} />}
-            {!isStaff && <CartDrawer />}
-            {!isStaff && <WishlistToast />}
+            {showStorefrontChrome && (
+              <BottomNav
+                user={user ? { id: user.id, name: user.name, role: user.role } : null}
+                adminView={user?.role === "admin" ? effectiveView : undefined}
+              />
+            )}
+            {showStorefrontChrome && <CartDrawer />}
+            {showStorefrontChrome && <WishlistToast />}
             <OfflineBanner />
           </WishlistProvider>
         </CartProvider>

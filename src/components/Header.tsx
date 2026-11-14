@@ -44,6 +44,8 @@ interface HeaderProps {
   nav: NavItem[];
   zones: ZoneOpt[];
   user: { id: number; name: string; role: string } | null;
+  /** Only set for admins: which experience they are currently viewing. */
+  adminView?: "admin" | "customer" | "rider";
 }
 
 function useZone(zones: ZoneOpt[]) {
@@ -83,7 +85,7 @@ function useZone(zones: ZoneOpt[]) {
   return { zone, open, setOpen, pick, ref };
 }
 
-export function Header({ nav, zones, user }: HeaderProps) {
+export function Header({ nav, zones, user, adminView }: HeaderProps) {
   const { count, setOpen } = useCart();
   const { count: wishCount } = useWishlist();
   const [mounted, setMounted] = useState(false);
@@ -96,9 +98,29 @@ export function Header({ nav, zones, user }: HeaderProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const { zone, open: zoneOpen, setOpen: setZoneOpen, pick, ref: zoneRef } = useZone(zones);
 
-  const isStaff = user?.role === "admin" || user?.role === "rider";
-  const isAdmin = user?.role === "admin";
-  const isRider = user?.role === "rider";
+  const isAdminUser = user?.role === "admin";
+  /* An admin can switch between admin, customer and rider experiences. Everyone
+     else sees their real role. */
+  const viewMode = isAdminUser ? (adminView ?? "admin") : user?.role === "rider" ? "rider" : "customer";
+  const isStaffChrome = isAdminUser ? viewMode !== "customer" : user?.role === "rider";
+  const homeHref = isAdminUser
+    ? viewMode === "rider"
+      ? "/rider"
+      : viewMode === "customer"
+        ? "/"
+        : "/admin"
+    : user?.role === "rider"
+      ? "/rider"
+      : "/";
+
+  const setView = (next: "admin" | "customer" | "rider") => {
+    document.cookie = `km_view=${next}; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
+    setMenuOpen(false);
+    if (next === "rider") router.push("/rider");
+    else if (next === "admin") router.push("/admin");
+    else router.push("/");
+    router.refresh();
+  };
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
@@ -186,18 +208,19 @@ export function Header({ nav, zones, user }: HeaderProps) {
       <div className="mx-auto max-w-6xl px-3 sm:px-4">
         {/* top row */}
         <div className="flex h-14 items-center gap-1.5 md:h-16 md:gap-2.5">
-          <Link href={isStaff ? (isRider ? "/rider" : "/admin") : "/"} aria-label="KijijiMall home" className="tap shrink-0">
+          <Link href={homeHref} aria-label="KijijiMall home" className="tap shrink-0">
             <Logo />
           </Link>
-          {isStaff && (
+          {isStaffChrome && (
             <span className="hidden items-center gap-1 rounded-full border border-edge bg-surface px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-quiet sm:inline-flex">
-              {isAdmin ? <ShieldCheck className="h-3 w-3" /> : <Bike className="h-3 w-3" />}
-              {isAdmin ? "Admin" : "Rider"}
+              {viewMode === "rider" ? <Bike className="h-3 w-3" /> : <ShieldCheck className="h-3 w-3" />}
+              {viewMode === "rider" ? "Rider" : "Admin"}
             </span>
           )}
+          {isAdminUser && <ViewSwitcher view={viewMode} onChange={setView} />}
 
           {/* zone selector */}
-          {!isStaff && (
+          {!isStaffChrome && (
           <div className="relative" ref={zoneRef}>
             <button
               onClick={() => setZoneOpen(!zoneOpen)}
@@ -242,7 +265,7 @@ export function Header({ nav, zones, user }: HeaderProps) {
           )}
 
           {/* desktop search */}
-          {isStaff ? (
+          {isStaffChrome ? (
             <div className="ml-auto hidden flex-1 md:block" />
           ) : (
             <form onSubmit={submitSearch} className="ml-auto hidden max-w-xs flex-1 md:block lg:max-w-sm">
@@ -259,10 +282,10 @@ export function Header({ nav, zones, user }: HeaderProps) {
             </form>
           )}
 
-          <div className={cn("flex items-center gap-1.5", isStaff ? "ml-auto" : "ml-auto md:ml-0")}>
+          <div className={cn("flex items-center gap-1.5", isStaffChrome ? "ml-auto" : "ml-auto md:ml-0")}>
             <ThemeToggle />
 
-            {!isStaff && (
+            {!isStaffChrome && (
               <>
                 {/* wishlist */}
                 <Link
@@ -333,43 +356,117 @@ export function Header({ nav, zones, user }: HeaderProps) {
                         <div className="min-w-0">
                           <p className="truncate text-sm font-bold">{user.name}</p>
                           <p className="text-[11px] font-bold uppercase tracking-wider text-quiet">
-                            {user.role === "admin" ? "Super admin" : user.role === "vendor" ? "Vendor" : user.role === "rider" ? "Rider" : "Customer"}
+                            {isAdminUser
+                              ? `Super admin · ${viewMode === "customer" ? "customer view" : viewMode === "rider" ? "rider view" : "admin view"}`
+                              : user.role === "vendor"
+                                ? "Vendor"
+                                : user.role === "rider"
+                                  ? "Rider"
+                                  : user.role === "landlord"
+                                    ? "Landlord"
+                                    : "Customer"}
                           </p>
                         </div>
                       </div>
-                      <Link
-                        href="/account?tab=profile"
-                        onClick={() => setMenuOpen(false)}
-                        className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
-                      >
-                        <User2 className="h-4 w-4" /> Profile
-                        <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
-                      </Link>
-                      <Link
-                        href="/account?tab=orders"
-                        onClick={() => setMenuOpen(false)}
-                        className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
-                      >
-                        <Package className="h-4 w-4" /> Orders
-                        <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
-                      </Link>
-                      <Link
-                        href="/account?tab=favourites"
-                        onClick={() => setMenuOpen(false)}
-                        className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
-                      >
-                        <Heart className="h-4 w-4" /> Favourites
-                        <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
-                      </Link>
-                      <Link
-                        href="/account?tab=settings"
-                        onClick={() => setMenuOpen(false)}
-                        className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
-                      >
-                        <Settings className="h-4 w-4" /> Settings
-                        <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
-                      </Link>
-                      {user.role === "vendor" && (
+
+                      {/* In admin view keep it clean; in customer/rider view show the
+                          same things a person in that view would need. */}
+                      {(!isAdminUser || viewMode === "customer") && (
+                        <>
+                          <Link
+                            href="/account?tab=profile"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <User2 className="h-4 w-4" /> Profile
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                          <Link
+                            href="/account?tab=orders"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <Package className="h-4 w-4" /> Orders
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                          <Link
+                            href="/account?tab=favourites"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <Heart className="h-4 w-4" /> Favourites
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                          <Link
+                            href="/account?tab=settings"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <Settings className="h-4 w-4" /> Settings
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                        </>
+                      )}
+
+                      {isAdminUser && viewMode === "admin" && (
+                        <>
+                          <Link
+                            href="/account?tab=profile"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <User2 className="h-4 w-4" /> Profile
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                          <Link
+                            href="/account?tab=settings"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <Settings className="h-4 w-4" /> Settings
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                          <Link
+                            href="/admin"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <ShieldCheck className="h-4 w-4" /> Admin Control Centre
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                        </>
+                      )}
+
+                      {isAdminUser && viewMode === "rider" && (
+                        <>
+                          <Link
+                            href="/account?tab=profile"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <User2 className="h-4 w-4" /> Profile
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                          <Link
+                            href="/account?tab=settings"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <Settings className="h-4 w-4" /> Settings
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                          <Link
+                            href="/rider"
+                            onClick={() => setMenuOpen(false)}
+                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
+                          >
+                            <Bike className="h-4 w-4" /> Rider Dashboard
+                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
+                          </Link>
+                        </>
+                      )}
+
+                      {!isAdminUser && user.role === "vendor" && (
                         <Link
                           href="/vendor"
                           onClick={() => setMenuOpen(false)}
@@ -379,7 +476,7 @@ export function Header({ nav, zones, user }: HeaderProps) {
                           <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
                         </Link>
                       )}
-                      {user.role === "landlord" && (
+                      {!isAdminUser && user.role === "landlord" && (
                         <Link
                           href="/housing"
                           onClick={() => setMenuOpen(false)}
@@ -389,27 +486,7 @@ export function Header({ nav, zones, user }: HeaderProps) {
                           <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
                         </Link>
                       )}
-                      {user.role === "admin" && (
-                        <>
-                          <Link
-                            href="/admin"
-                            onClick={() => setMenuOpen(false)}
-                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
-                          >
-                            <ShieldCheck className="h-4 w-4" /> Admin Control Centre
-                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
-                          </Link>
-                          <Link
-                            href="/rider"
-                            onClick={() => setMenuOpen(false)}
-                            className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
-                          >
-                            <Bike className="h-4 w-4" /> Rider View
-                            <ChevronRight className="ml-auto h-3.5 w-3.5 text-faint" />
-                          </Link>
-                        </>
-                      )}
-                      {user.role === "rider" && (
+                      {!isAdminUser && user.role === "rider" && (
                         <Link
                           href="/rider"
                           onClick={() => setMenuOpen(false)}
@@ -516,7 +593,85 @@ function MenuItem({
   );
 }
 
-export function BottomNav({ user }: { user: { id: number; name: string; role: string } | null }) {
+/** Lets an admin flip between admin, customer and rider experiences. */
+function ViewSwitcher({
+  view,
+  onChange,
+}: {
+  view: "admin" | "customer" | "rider";
+  onChange: (v: "admin" | "customer" | "rider") => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const label = view === "customer" ? "Customer view" : view === "rider" ? "Rider view" : "Admin view";
+  const Icon = view === "customer" ? User2 : view === "rider" ? Bike : ShieldCheck;
+
+  const options: { key: "admin" | "customer" | "rider"; label: string; sub: string; icon: React.ReactNode }[] = [
+    { key: "admin", label: "Admin view", sub: "Operations & controls", icon: <ShieldCheck className="h-4 w-4" /> },
+    { key: "customer", label: "Customer view", sub: "Browse, cart & checkout", icon: <User2 className="h-4 w-4" /> },
+    { key: "rider", label: "Rider view", sub: "Deliveries & fleet", icon: <Bike className="h-4 w-4" /> },
+  ];
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "tap flex h-9 items-center gap-1.5 rounded-full border bg-surface px-2.5 text-[11px] font-extrabold uppercase tracking-wider transition md:h-10 md:px-3",
+          open ? "border-(--km-primary)/50" : "border-edge hover:border-(--km-primary)/40"
+        )}
+        aria-label={`Switch view, currently ${label}`}
+      >
+        <Icon className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">{label}</span>
+        <span className="sm:hidden">View</span>
+        <ChevronDown className={cn("h-3.5 w-3.5 text-quiet transition", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="anim-pop absolute left-0 top-12 z-50 w-60 overflow-hidden rounded-(--radius-lg) border border-edge bg-surface p-2 shadow-xl">
+          <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-quiet">View as</p>
+          {options.map((o) => {
+            const active = o.key === view;
+            return (
+              <button
+                key={o.key}
+                onClick={() => {
+                  setOpen(false);
+                  if (o.key !== view) onChange(o.key);
+                }}
+                className={cn(
+                  "tap flex w-full items-center gap-3 rounded-(--radius-sm) px-3 py-2.5 text-left transition",
+                  active ? "tint" : "hover:bg-mist/60"
+                )}
+              >
+                <span className="text-quiet">{o.icon}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{o.label}</span>
+                  <span className="block text-[11px] text-faint">{o.sub}</span>
+                </span>
+                {active && <Check className="h-4 w-4 shrink-0" />}
+              </button>
+            );
+          })}
+          <p className="border-t border-edge px-3 pb-2 pt-2.5 text-[11px] text-faint">
+            Switch to customer view to test browsing and checkout.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function BottomNav({ user }: { user: { id: number; name: string; role: string } | null; adminView?: "admin" | "customer" | "rider" }) {
   const { count, setOpen } = useCart();
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
