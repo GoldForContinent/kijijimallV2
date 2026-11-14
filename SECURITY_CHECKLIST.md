@@ -92,9 +92,9 @@
   - Verify: `npm test` (42/42) pass. Admins must be in explicit rider view to access rider tools; admin rider mutations are audited (best-effort); phone-based rider auto-linking is limited to rider-role accounts. Recommend preview smoke test of admin rider-view workflow.
 
 ### L4. Configuration & dependency hygiene
-- [ ] **L4.1 Tighten image remote patterns:** restrict `remotePatterns` to specific trusted hosts/projects where feasible.
-  - Evidence: `next.config.ts` (`**.supabase.co`, `**.supabase.in`).
-  - Verify: legitimate images still load.
+- [x] **L4.1 Tighten image remote patterns:** restrict `remotePatterns` to specific trusted hosts/projects where feasible.
+  - Evidence: `next.config.ts` (`images.remotePatterns`).
+  - Verify: `npm test` (42/42) pass. Restricted Supabase image hosts to project-specific `fvmubuvujowmhotxjcak.supabase.co` (kept `images.unsplash.com`). Recommend preview verification that product/storage images still load.
 - [ ] **L4.2 Reduce hardcoded infra fallbacks:** prefer environment-driven DB/Supabase config; keep fallbacks dev-only if needed.
   - Evidence: `src/db/index.ts`, `drizzle.config.ts`.
   - Verify: dev/prod environments connect correctly via config.
@@ -132,4 +132,5 @@
 | 2026-11-15 | M3.4 | `d0fe6a8` | Throttled public submissions (housing, viewing requests, listings, pharmacy consultations) via `auth_events` |
 | 2026-11-15 | L1.1 | `30da91a` | Preserved session remember/inactivity policy when reissuing cookie after password change |
 | 2026-11-15 | L2.1 | `4e86c9f` | Reduced signup enumeration with generic conflict responses (throttling still in place) |
-| 2026-11-15 | L3.1 | `6e4aba0` | Formalized admin-as-rider access (explicit rider view), audited admin rider mutations, and prevented admin phone auto-binding |
+| 2026-11-15 | L3.1 | `70a2689` | Formalized admin-as-rider access (explicit rider view), audited admin rider mutations, and prevented admin phone auto-binding |
+| 2026-11-15 | L4.1 | `8a54bd1` | Tightened Next image remote patterns to project-specific Supabase host |
