@@ -4,7 +4,7 @@ import { authEvents, users } from "@/db/schema";
 import { and, count, eq, gte, lt, or } from "drizzle-orm";
 import { normalisePhone, verifyPassword } from "@/lib/auth";
 import { normaliseEmail } from "@/lib/identity";
-import { encodeSession, isAccountBlocked, sessionCookie } from "@/lib/session";
+import { encodeSession, isAccountBlocked, sessionCookie, sessionMaxAge } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +26,8 @@ interface Body {
   /** real credential path — email, phone number or username */
   identifier?: string;
   password?: string;
+  /** keep the session across browser restarts (still subject to inactivity rules) */
+  remember?: boolean;
 }
 
 const bad = (error: string, status = 400) =>
@@ -120,7 +122,7 @@ export async function POST(req: Request) {
     if (!demoUser || demoUser.role === "admin") return bad("Unknown account");
     if (await isAccountBlocked(demoUser)) return bad("This account is disabled. Contact support.", 403);
     await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, demoUser.id));
-    return withSession(demoUser);
+    return withSession(demoUser, true);
   }
 
   /* ---------- email / phone / username + password ---------- */
@@ -185,18 +187,21 @@ export async function POST(req: Request) {
       .set({ lastLoginAt: new Date(), failedLoginCount: 0 })
       .where(eq(users.id, user.id));
 
-    return withSession(user);
+    return withSession(user, body.remember === true);
   }
 
   return bad("Unknown action");
 }
 
-function withSession(user: typeof users.$inferSelect) {
+function withSession(user: typeof users.$inferSelect, remember: boolean) {
   const res = NextResponse.json({
     ok: true,
     data: { user: { id: user.id, name: user.name, role: user.role } },
   });
-  const cookie = sessionCookie(encodeSession(user.id, user.sessionVersion));
+  const cookie = sessionCookie(
+    encodeSession(user.id, user.sessionVersion, remember),
+    sessionMaxAge(user.role, remember)
+  );
   res.cookies.set(cookie.name, cookie.value, cookie.options);
   return res;
 }

@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Sora, Inter } from "next/font/google";
 import "./globals.css";
 import { getSettings, themeVars } from "@/lib/settings";
-import { getSessionUser } from "@/lib/session";
+import { getSessionWithData, inactivityLimitMs } from "@/lib/session";
 import { getAdminViewMode } from "@/lib/adminView";
 import { db } from "@/db";
 import { zones } from "@/db/schema";
@@ -16,6 +16,7 @@ import { Header, BottomNav } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { themeScript } from "@/components/ThemeToggle";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { SessionGuard } from "@/components/SessionGuard";
 
 const sora = Sora({ subsets: ["latin"], variable: "--font-sora", weight: ["400", "500", "600", "700", "800"] });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", weight: ["400", "500", "600", "700"] });
@@ -44,19 +45,20 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [settings, user, zoneRows, adminView] = await Promise.all([
+  const [settings, sessionData, zoneRows, adminView] = await Promise.all([
     getSettings(),
-    getSessionUser(),
+    getSessionWithData(),
     db.select().from(zones).where(eq(zones.isActive, true)).$dynamic(),
     getAdminViewMode(),
   ]);
+  const user = sessionData?.user ?? null;
 
   /* An admin can switch into a customer or rider view to test the full
      experience. Only admins have this switch; for everyone else the view is
      irrelevant and the real role decides the chrome. */
   const effectiveView = user?.role === "admin" ? adminView : "admin";
-  const isCustomerChrome = user?.role === "admin" ? effectiveView === "customer" : user?.role !== "rider";
   const showStorefrontChrome = !user || (user.role === "admin" ? effectiveView === "customer" : user.role === "customer" || user.role === "vendor" || user.role === "landlord");
+  const inactivityMs = sessionData ? inactivityLimitMs(sessionData.user.role, sessionData.session.remember) : 0;
 
   return (
     <html lang="en" className={`${sora.variable} ${inter.variable}`} style={themeVars(settings) as CSSProperties}>
@@ -92,6 +94,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             {showStorefrontChrome && <CartDrawer />}
             {showStorefrontChrome && <WishlistToast />}
             <OfflineBanner />
+            {user && inactivityMs > 0 && <SessionGuard inactivityMs={inactivityMs} />}
           </WishlistProvider>
         </CartProvider>
       </body>

@@ -6,7 +6,7 @@ import { hashPassword, isPasswordStrong, normalisePhone } from "@/lib/auth";
 import { ageFromDob, isSex, isValidEmail, MIN_AGE, normaliseEmail } from "@/lib/identity";
 import { CATALOGUE_BY_SLUG } from "@/lib/catalogue";
 import { slugify } from "@/lib/utils";
-import { encodeSession, sessionCookie } from "@/lib/session";
+import { encodeSession, sessionCookie, sessionMaxAge } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -193,7 +193,11 @@ export async function POST(req: Request) {
     },
   });
 
-  const cookie = sessionCookie(encodeSession(user.id, user.sessionVersion));
+  const remember = true;
+  const cookie = sessionCookie(
+    encodeSession(user.id, user.sessionVersion, remember),
+    sessionMaxAge(user.role, remember)
+  );
   res.cookies.set(cookie.name, cookie.value, cookie.options);
   return res;
 }

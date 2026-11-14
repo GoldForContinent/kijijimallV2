@@ -53,6 +53,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
   const [showPw, setShowPw] = useState(false);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -84,7 +85,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
       const res = await fetch("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "login", identifier, password }),
+        body: JSON.stringify({ action: "login", identifier, password, remember }),
       });
       const json = await res.json();
       if (!json.ok) {
@@ -104,7 +105,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
     const res = await fetch("/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "login", userId: a.id }),
+      body: JSON.stringify({ action: "login", userId: a.id, remember: true }),
     });
     setBusyId(null);
     if (res.ok) finish(a.role, a.name);
@@ -222,10 +223,21 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
               </label>
               <div className="flex items-center justify-between text-xs">
                 <label className="flex items-center gap-2 font-semibold text-quiet">
-                  <input type="checkbox" style={{ accentColor: "var(--km-primary)" }} /> Remember me
+                  <input
+                    type="checkbox"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                    style={{ accentColor: "var(--km-primary)" }}
+                  />{" "}
+                  Remember me
                 </label>
                 <a href="#" className="font-bold" style={{ color: "var(--km-accent)" }}>Forgot password?</a>
               </div>
+              <p className="-mt-1 text-[11px] text-faint">
+                {remember
+                  ? "Stay signed in on this device (admins still time out after 10 minutes of inactivity)."
+                  : "You’ll be signed out after 30 minutes of inactivity (10 minutes for admins)."}
+              </p>
               {error && <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>}
               <Button type="submit" size="lg" full disabled={busy}>
                 {busy ? (
