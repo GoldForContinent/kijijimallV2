@@ -34,6 +34,7 @@ import { recomputeAllStoreRatings, recomputeStoreRating } from "@/lib/reviews";
 import { dailyFeeLedger, recordVendorPayment, vendorFeeBalance } from "@/lib/fees";
 import { DEFAULT_SETTINGS, type SiteSettings } from "@/lib/settings";
 import { slugify } from "@/lib/utils";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -590,6 +591,8 @@ async function auditLog(
 }
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ ok: false, error: "Admins only" }, { status: 403 });
 
