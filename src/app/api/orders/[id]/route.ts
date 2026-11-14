@@ -6,6 +6,7 @@ import { getSessionUser } from "@/lib/session";
 import { normalisePhone } from "@/lib/auth";
 import { canSeeOrder } from "@/lib/orderAccess";
 import { notifyByPhone } from "@/lib/notify";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
  * (status = placed | accepted). Restocks items and notifies the store.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const { id } = await params;
   const numId = Number(id);
   if (!Number.isInteger(numId)) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });

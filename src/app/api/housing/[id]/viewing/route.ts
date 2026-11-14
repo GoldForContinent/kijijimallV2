@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { housing, viewingRequests } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const { id } = await params;
   const numId = Number(id);
   if (!Number.isInteger(numId)) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });

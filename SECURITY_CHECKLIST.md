@@ -37,9 +37,9 @@
 - [x] **H2.3 Protect auth/session/password mutations:** enforce the origin guard on login, signup, logout, session touch/refresh, and password change/delete flows.
   - Evidence: `src/app/api/login/route.ts` (POST, incl. logout), `src/app/api/signup/route.ts` (POST), `src/app/api/password/route.ts` (POST/DELETE) guarded via `rejectCrossSite`; `src/app/api/session/route.ts` is GET-only (no unsafe handler).
   - Verify: `npm test` (42/42) pass; cross-origin unsafe auth requests blocked (403). Same-origin sign-in/out, password change/delete expected to work (recommend preview smoke test).
-- [ ] **H2.4 Protect order/payment/vendor/rider mutations:** enforce the origin guard on order creation/claims and vendor/rider/admin-operational mutation endpoints.
-  - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/app/api/vendor/route.ts`, `src/app/api/vendor/agreement/route.ts`, `src/app/api/rider/route.ts`, and other user-mutation APIs as applicable (`profile`, `addresses`, `wishlist`, `notifications`, `my-posts`, `housing`, `listings`, etc.).
-  - Verify: normal app flows succeed; cross-origin mutations blocked.
+- [x] **H2.4 Protect order/payment/vendor/rider mutations:** enforce the origin guard on order creation/claims and vendor/rider/admin-operational mutation endpoints.
+  - Evidence: guarded mutating handlers across `src/app/api/orders/**`, `orders/payment-claim`, `vendor`, `rider`, `addresses/**`, `profile`, `wishlist/**`, `notifications`, `my-posts/**`, `housing/**`, `listings`, `pharmacy`, and `store/**` (announcements/hours/photos/reviews). `vendor/agreement` is GET-only.
+  - Verify: `npm test` (42/42) pass; all scanned unsafe route handlers now include `rejectCrossSite`. Same-origin app flows expected to work (recommend preview smoke test).
 
 ---
 
@@ -121,4 +121,5 @@
 | 2026-11-14 | H1.3 | `efe28aa` | Throttled/logged `deliverWithOtp` attempts by rider+IP via `auth_events` |
 | 2026-11-14 | H2.1 | `4e261c2` | Added shared origin/Sec-Fetch-Site guard helper `src/lib/csrf.ts` (`rejectCrossSite`) |
 | 2026-11-14 | H2.2 | `414d5f2` | Applied origin guard to admin `POST /api/admin`; other admin routes verified GET-only |
-| 2026-11-14 | H2.3 | `6d8ae34` | Guarded login/signup/password mutations with origin checks; session route GET-only |
+| 2026-11-14 | H2.3 | `d4c7a3d` | Guarded login/signup/password mutations with origin checks; session route GET-only |
+| 2026-11-14 | H2.4 | `c530e38` | Applied origin guard to remaining mutating API routes (orders, vendor, rider, profile, addresses, wishlist, notifications, posts, housing, listings, pharmacy, store, etc.) |

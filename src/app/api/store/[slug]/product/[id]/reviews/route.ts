@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { orders, productReviews, products, stores } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,8 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ slug: string; id: string }> }
 ) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const { slug, id } = await params;
   const productId = Number(id);
   if (!Number.isInteger(productId) || productId <= 0) {

@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { wishlists } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ ok: true, synced: false });
 

@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { orderPayments, orders, stores } from "@/db/schema";
 import { canSeeOrder } from "@/lib/orderAccess";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export const dynamic = "force-dynamic";
    ========================================================================== */
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   let body: { orderId?: number; code?: string; t?: string };
   try {
     body = await req.json();

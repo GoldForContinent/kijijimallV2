@@ -8,6 +8,7 @@ import { notifyByPhone } from "@/lib/notify";
 import { generateDeliveryCode, normalisePhone } from "@/lib/auth";
 import { feePerUnit } from "@/lib/pricing";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   let body: OrderBody;
   try {
     body = await req.json();

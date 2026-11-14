@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { notifications } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,8 @@ export async function GET() {
 
 /** Mark a single notification (or all, with { all: true }) as read. */
 export async function PATCH(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const user = await getSessionUser();
   if (!user) return bad("Sign in first.", 401);
 
@@ -70,6 +73,8 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const user = await getSessionUser();
   if (!user) return bad("Sign in first.", 401);
 

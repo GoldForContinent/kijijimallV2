@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { listings, zones } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   let body: Record<string, unknown> = {};
   try {
     body = await req.json();

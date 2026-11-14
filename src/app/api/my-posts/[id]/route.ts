@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { listings } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,8 @@ export async function PATCH(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const csrf = rejectCrossSite(_req);
+  if (csrf) return csrf;
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ ok: false, error: "Sign in first" }, { status: 401 });
 
@@ -50,6 +53,8 @@ export async function DELETE(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const csrf = rejectCrossSite(_req);
+  if (csrf) return csrf;
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ ok: false, error: "Sign in first" }, { status: 401 });
 

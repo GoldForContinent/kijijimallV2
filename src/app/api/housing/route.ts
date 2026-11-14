@@ -5,10 +5,13 @@ import { housing, housingPhotos, zones } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { MAX_HOUSE_PHOTOS } from "@/lib/housingPhotos";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   let body: Record<string, unknown> = {};
   try {
     body = await req.json();

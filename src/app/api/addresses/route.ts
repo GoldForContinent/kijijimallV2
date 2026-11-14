@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { addresses, zones } from "@/db/schema";
 import { and, asc, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const user = await getSessionUser();
   if (!user) return bad("Sign in to save an address.", 401);
 

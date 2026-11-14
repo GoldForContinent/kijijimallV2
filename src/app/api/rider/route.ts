@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { authEvents, orders, riders } from "@/db/schema";
 import { and, asc, count, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -194,6 +195,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const auth = await myRider();
   if (auth.error) return NextResponse.json({ ok: false, error: auth.error }, { status: 403 });
   const rider = auth.rider!;

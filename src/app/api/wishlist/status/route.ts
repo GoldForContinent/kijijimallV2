@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { deals, housing, listings, products } from "@/db/schema";
 import { inArray } from "drizzle-orm";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,8 @@ interface Want {
 }
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   let body: { items?: unknown };
   try {
     body = await req.json();

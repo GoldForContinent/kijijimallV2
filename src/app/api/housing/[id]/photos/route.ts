@@ -4,6 +4,7 @@ import { housing, housingPhotos } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 import { MAX_HOUSE_PHOTOS } from "@/lib/housingPhotos";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ interface InputPhoto {
 /* Replace a listing's photo tour. The landlord holds a private manage link, so
    the token is the credential; an admin signed in to the console may also edit. */
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const { id } = await params;
   const housingId = Number(id);
   if (!Number.isInteger(housingId) || housingId <= 0)

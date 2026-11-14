@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { wishlistShares } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,8 @@ const ShareRow = { token: wishlistShares.token, createdAt: wishlistShares.create
 
 /** Create a shareable link to a snapshot of a single saved item. */
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json(
@@ -78,6 +81,8 @@ export async function GET() {
 }
 
 export async function DELETE(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ ok: false, error: "Sign in first." }, { status: 401 });
 

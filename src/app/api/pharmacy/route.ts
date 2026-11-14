@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { consultations, orders, products, stores, businessTypes } from "@/db/schema";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ function makeRef() {
 /* ---------- customer side: start a consultation or send a prescription ---------- */
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   let body: Record<string, unknown> = {};
   try {
     body = await req.json();

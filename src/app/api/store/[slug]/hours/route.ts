@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { stores, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,8 @@ export async function PUT(
   req: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const { slug } = await params;
   const { store, user, isOwner, error } = await resolveStoreAndUser(slug);
   if (error) return NextResponse.json({ ok: false, error }, { status: 404 });

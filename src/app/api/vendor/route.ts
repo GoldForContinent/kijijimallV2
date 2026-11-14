@@ -21,6 +21,7 @@ import { generateDeliveryCode } from "@/lib/auth";
 import { feePerUnit } from "@/lib/pricing";
 import { accrueOrderFee, vendorFeeBalance } from "@/lib/fees";
 import { acceptAgreement, currentAgreement, vendorAgreementStatus } from "@/lib/agreement";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -247,6 +248,8 @@ const [categories, orderRows, productRows, dealRows, riderRows, settlementRows] 
 }
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const auth = await myStore();
   if (auth.error) return NextResponse.json({ ok: false, error: auth.error }, { status: 403 });
   const store = auth.store!;

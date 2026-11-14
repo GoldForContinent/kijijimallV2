@@ -11,6 +11,7 @@ import {
   MIN_AGE,
   normaliseEmail,
 } from "@/lib/identity";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,8 @@ export async function GET() {
 }
 
 export async function PATCH(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const me = await getSessionUser();
   if (!me) return bad("Sign in to update your profile.", 401);
 

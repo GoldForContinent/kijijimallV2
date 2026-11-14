@@ -4,6 +4,7 @@ import { stores, storeReviews, orders, users, businessTypes } from "@/db/schema"
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 import { recomputeStoreRating } from "@/lib/reviews";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,8 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const { slug } = await params;
   const { store, error } = await resolveStore(slug);
   if (error) return NextResponse.json({ ok: false, error }, { status: 404 });
