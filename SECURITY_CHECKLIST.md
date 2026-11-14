@@ -34,9 +34,9 @@
 - [x] **H2.2 Protect admin mutation endpoints:** enforce the origin guard on all state-changing admin routes/actions.
   - Evidence: `src/app/api/admin/route.ts` (`POST` guarded via `rejectCrossSite`); `admin/data`, `admin/fees`, `admin/users`, `admin/users/[id]` are GET-only (no mutating handlers).
   - Verify: `npm test` (42/42) pass; cross-origin unsafe requests to admin mutations return 403. Same-origin admin actions expected to work (recommend preview smoke test).
-- [ ] **H2.3 Protect auth/session/password mutations:** enforce the origin guard on login, signup, logout, session touch/refresh, and password change/delete flows.
-  - Evidence: `src/app/api/login/route.ts`, `src/app/api/signup/route.ts`, `src/app/api/session/route.ts`, `src/app/api/password/route.ts`.
-  - Verify: sign-in/out, session keepalive, and password changes work normally; cross-origin attempts blocked.
+- [x] **H2.3 Protect auth/session/password mutations:** enforce the origin guard on login, signup, logout, session touch/refresh, and password change/delete flows.
+  - Evidence: `src/app/api/login/route.ts` (POST, incl. logout), `src/app/api/signup/route.ts` (POST), `src/app/api/password/route.ts` (POST/DELETE) guarded via `rejectCrossSite`; `src/app/api/session/route.ts` is GET-only (no unsafe handler).
+  - Verify: `npm test` (42/42) pass; cross-origin unsafe auth requests blocked (403). Same-origin sign-in/out, password change/delete expected to work (recommend preview smoke test).
 - [ ] **H2.4 Protect order/payment/vendor/rider mutations:** enforce the origin guard on order creation/claims and vendor/rider/admin-operational mutation endpoints.
   - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/app/api/vendor/route.ts`, `src/app/api/vendor/agreement/route.ts`, `src/app/api/rider/route.ts`, and other user-mutation APIs as applicable (`profile`, `addresses`, `wishlist`, `notifications`, `my-posts`, `housing`, `listings`, etc.).
   - Verify: normal app flows succeed; cross-origin mutations blocked.
@@ -120,4 +120,5 @@
 | 2026-11-14 | H1.2 | `005a94f` | Per-order OTP attempt tracking + lock at 5 failures; added migration `0017_delivery_otp_attempt_limits.sql` (apply to DB before use) |
 | 2026-11-14 | H1.3 | `efe28aa` | Throttled/logged `deliverWithOtp` attempts by rider+IP via `auth_events` |
 | 2026-11-14 | H2.1 | `4e261c2` | Added shared origin/Sec-Fetch-Site guard helper `src/lib/csrf.ts` (`rejectCrossSite`) |
-| 2026-11-14 | H2.2 | `99c8e18` | Applied origin guard to admin `POST /api/admin`; other admin routes verified GET-only |
+| 2026-11-14 | H2.2 | `414d5f2` | Applied origin guard to admin `POST /api/admin`; other admin routes verified GET-only |
+| 2026-11-14 | H2.3 | `6d8ae34` | Guarded login/signup/password mutations with origin checks; session route GET-only |

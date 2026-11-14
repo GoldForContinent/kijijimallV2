@@ -7,6 +7,7 @@ import { ageFromDob, isSex, isValidEmail, MIN_AGE, normaliseEmail } from "@/lib/
 import { CATALOGUE_BY_SLUG } from "@/lib/catalogue";
 import { slugify } from "@/lib/utils";
 import { encodeSession, sessionCookie, sessionMaxAge } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ const bad = (error: string, status = 400) =>
   NextResponse.json({ ok: false, error }, { status });
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   let body: Body;
   try {
     body = await req.json();

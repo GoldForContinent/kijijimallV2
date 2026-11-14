@@ -4,6 +4,7 @@ import { consultations, housing, listings, riders, stores, users, wishlists } fr
 import { eq } from "drizzle-orm";
 import { getSessionUser, sessionCookie, encodeSession } from "@/lib/session";
 import { hashPassword, isPasswordStrong, verifyPassword } from "@/lib/auth";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ interface ChangeBody {
 
 /** Change the signed-in user's password (reuse of the current one is rejected). */
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const me = await getSessionUser();
   if (!me) return bad("Sign in to change your password.", 401);
 
@@ -69,6 +72,8 @@ interface DeleteBody {
 
 /** Permanently delete the signed-in account and everything it owns. */
 export async function DELETE(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   const me = await getSessionUser();
   if (!me) return bad("Sign in to delete your account.", 401);
 

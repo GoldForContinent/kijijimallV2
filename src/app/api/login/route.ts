@@ -5,6 +5,7 @@ import { and, count, eq, gte, lt, or } from "drizzle-orm";
 import { normalisePhone, verifyPassword } from "@/lib/auth";
 import { normaliseEmail } from "@/lib/identity";
 import { encodeSession, isAccountBlocked, sessionCookie, sessionMaxAge } from "@/lib/session";
+import { rejectCrossSite } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +95,8 @@ async function recordAuthEvent(
 }
 
 export async function POST(req: Request) {
+  const csrf = rejectCrossSite(req);
+  if (csrf) return csrf;
   let body: Body;
   try {
     body = await req.json();
