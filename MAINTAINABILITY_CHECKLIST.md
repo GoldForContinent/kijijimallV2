@@ -67,9 +67,9 @@
   - Verify: behavior preserved for valid inputs; clearer failures for invalid ones.
 
 ### B3. Other route handlers (apply same pattern)
-- [ ] **B3.1 Refactor rider API:** split auth/rider resolution, reads, and mutations (job accept, status transitions, OTP/delivery, location) into modules; keep route thin.
-  - Evidence: `src/app/api/rider/route.ts`.
-  - Verify: rider and admin-as-rider flows behave the same.
+- [x] **B3.1 Refactor rider API:** split auth/rider resolution, reads, and mutations (job accept, status transitions, OTP/delivery, location) into modules; keep route thin.
+  - Evidence: `src/app/api/rider/route.ts`, `src/lib/rider/{auth,throttle,dashboard,mutations}.ts`.
+  - Verify: Extracted rider auth/resolution (including admin-as-rider view gating/audit on mutation), throttle/OTP-event helpers, dashboard/read assembly, and mutation actions into focused modules with thin route handlers. Behavior/status/messages preserved for rider and admin-as-rider flows. `npx tsc --noEmit` clean, `npm test` 90/90 passing, `npx eslint src/app/api/rider/route.ts src/lib/rider` clean.
 - [ ] **B3.2 Refactor orders & payment-claim APIs:** isolate checkout validation/pricing/stock/creation and claim/confirm logic into testable domain functions.
   - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/lib/orderAccess.ts`, `src/lib/pricing.ts`, `src/lib/fees.ts`.
   - Verify: pricing, stock, access control, and state transitions unchanged.
@@ -172,4 +172,6 @@
 | 2026-11-15 | B2.1 | (this commit) | Extracted vendor auth/store resolution into reusable module src/lib/vendorAuth.ts |
 | 2026-11-15 | B2.2 | `d8b226e` | Split vendor read model and mutations into focused modules with thin route |
 | 2026-11-15 | B2.3 | `4cf3049` | Applied typed boundary validation/parsing across vendor mutation actions |
+
+| 2026-11-15 | B3.1 | `d0d4276` | Refactored rider API into auth/read/mutation/throttle modules with thin route |
 
