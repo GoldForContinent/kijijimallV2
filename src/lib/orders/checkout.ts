@@ -6,16 +6,13 @@ import type { OrderItem } from "@/db/schema";
 import { normalisePhone, generateDeliveryCode } from "@/lib/auth";
 import { feePerUnit } from "@/lib/pricing";
 import type { CheckoutRequest, CheckoutResponse } from "@/lib/apiContracts";
+import { clientIp } from "@/lib/api";
 
 const ORDER_WINDOW_MS = 60 * 60 * 1000;
 const MAX_ORDERS_PER_IP = 20;
 const MAX_ORDERS_PER_PHONE = 10;
 
-export function clientIp(req: Request): string | null {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || null;
-  return req.headers.get("x-real-ip") ?? null;
-}
+export { clientIp };
 
 export async function tooManyOrders(phone: string, ip: string | null): Promise<boolean> {
   const since = new Date(Date.now() - ORDER_WINDOW_MS);

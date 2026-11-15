@@ -1,4 +1,5 @@
 import { and, count, desc, eq, gte } from "drizzle-orm";
+import { clientIp } from "@/lib/api";
 import { db } from "@/db";
 import { authEvents, orderPayments, orders, stores } from "@/db/schema";
 import { canSeeOrder } from "@/lib/orderAccess";
@@ -8,11 +9,7 @@ const CLAIM_WINDOW_MS = 60 * 60 * 1000;
 const MAX_CLAIMS_PER_IP = 20;
 const MAX_CLAIMS_PER_ORDER = 8;
 
-export function clientIp(req: Request): string | null {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || null;
-  return req.headers.get("x-real-ip") ?? null;
-}
+export { clientIp };
 
 export async function tooManyPaymentClaims(orderId: number, ip: string | null): Promise<boolean> {
   const since = new Date(Date.now() - CLAIM_WINDOW_MS);

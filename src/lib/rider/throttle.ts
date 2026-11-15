@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { clientIp } from "@/lib/api";
 import { authEvents } from "@/db/schema";
 import { and, count, eq, gte, lt } from "drizzle-orm";
 
@@ -10,11 +11,7 @@ const RIDER_MUTATION_WINDOW_MS = 15 * 60 * 1000;
 const MAX_RIDER_MUTATIONS_PER_USER = 180;
 const MAX_RIDER_MUTATIONS_PER_IP = 240;
 
-export function clientIp(req: Request): string | null {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || null;
-  return req.headers.get("x-real-ip") ?? null;
-}
+export { clientIp };
 
 export async function tooManyOtpAttempts(riderIdentifier: string, ip: string | null): Promise<boolean> {
   const since = new Date(Date.now() - OTP_WINDOW_MS);

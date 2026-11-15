@@ -6,6 +6,7 @@ import { normalisePhone, verifyPassword } from "@/lib/auth";
 import { normaliseEmail } from "@/lib/identity";
 import { encodeSession, isAccountBlocked, sessionCookie, sessionMaxAge } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
+import { clientIp } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +35,7 @@ interface Body {
 const bad = (error: string, status = 400) =>
   NextResponse.json({ ok: false, error }, { status });
 
-function clientIp(req: Request): string | null {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || null;
-  return req.headers.get("x-real-ip") ?? null;
-}
+
 
 /** Canonical form used for the throttle key, so 0722…, +254722… and 254722…
     all count against the same bucket. */

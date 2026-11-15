@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { clientIp } from "@/lib/api";
 import { and, count, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { authEvents, housing, housingPhotos, zones } from "@/db/schema";
@@ -8,11 +9,7 @@ import { getSessionUser } from "@/lib/session";
 const PUBLIC_SUBMIT_WINDOW_MS = 60 * 60 * 1000;
 const MAX_HOUSING_SUBMITS_PER_IP = 10;
 
-export function clientIp(req: Request): string | null {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || null;
-  return req.headers.get("x-real-ip") ?? null;
-}
+export { clientIp };
 
 async function tooManyHousingSubmits(ip: string | null): Promise<boolean> {
   if (!ip) return false;

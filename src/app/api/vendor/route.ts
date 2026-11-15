@@ -4,6 +4,7 @@ import { authEvents } from "@/db/schema";
 import { and, count, eq, gte } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
+import { clientIp } from "@/lib/api";
 import { getMyVendorStore } from "@/lib/vendorAuth";
 import { getVendorDashboard } from "@/lib/vendor/dashboard";
 import { dispatchVendorMutation } from "@/lib/vendor/mutations/dispatch";
@@ -14,11 +15,7 @@ const VENDOR_MUTATION_WINDOW_MS = 15 * 60 * 1000;
 const MAX_VENDOR_MUTATIONS_PER_USER = 120;
 const MAX_VENDOR_MUTATIONS_PER_IP = 180;
 
-function clientIp(req: Request): string | null {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || null;
-  return req.headers.get("x-real-ip") ?? null;
-}
+
 
 async function tooManyVendorMutations(userId: number | null, ip: string | null): Promise<boolean> {
   const since = new Date(Date.now() - VENDOR_MUTATION_WINDOW_MS);

@@ -5,6 +5,7 @@ import { and, count, eq, gte, lt } from "drizzle-orm";
 import { getSessionUser, getSessionWithData, sessionCookie, sessionMaxAge, encodeSession } from "@/lib/session";
 import { hashPassword, isPasswordStrong, verifyPassword } from "@/lib/auth";
 import { rejectCrossSite } from "@/lib/csrf";
+import { clientIp } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,7 @@ const EVENT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const bad = (error: string, status = 400) =>
   NextResponse.json({ ok: false, error }, { status });
 
-function clientIp(req: Request): string | null {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || null;
-  return req.headers.get("x-real-ip") ?? null;
-}
+
 
 async function tooManyPasswordAttempts(userId: number, ip: string | null): Promise<boolean> {
   const since = new Date(Date.now() - PWD_WINDOW_MS);

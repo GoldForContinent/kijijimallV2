@@ -8,6 +8,7 @@ import { CATALOGUE_BY_SLUG } from "@/lib/catalogue";
 import { slugify } from "@/lib/utils";
 import { encodeSession, sessionCookie, sessionMaxAge } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
+import { clientIp } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
@@ -35,11 +36,7 @@ interface Body {
 const bad = (error: string, status = 400) =>
   NextResponse.json({ ok: false, error }, { status });
 
-function clientIp(req: Request): string | null {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || null;
-  return req.headers.get("x-real-ip") ?? null;
-}
+
 
 function signupIdentifier(body: Body): string {
   const email = normaliseEmail(body.email ?? "");

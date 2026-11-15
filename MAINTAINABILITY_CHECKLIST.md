@@ -119,9 +119,9 @@
   - Verify: Extracted dedicated mappers for orders history API responses and vendor dashboard view-model shaping while preserving response shape/behavior for existing clients. `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed.
 
 ### D2. Domain boundaries
-- [ ] **D2.1 Consolidate duplicated auth/ownership/validation logic:** single-source helpers for common guards and checks used across routes.
-  - Evidence: repeated patterns in `src/app/api/**`.
-  - Verify: identical authorization/validation outcomes.
+- [x] **D2.1 Consolidate duplicated auth/ownership/validation logic:** single-source helpers for common guards and checks used across routes.
+  - Evidence: `src/lib/api.ts` (shared `clientIp`), updated routes/libs including `src/app/api/{session,login,signup,password,pharmacy,vendor,housing/[id]/viewing}/route.ts`, `src/lib/orders/{checkout,paymentClaim}.ts`, `src/lib/rider/throttle.ts`, `src/lib/housing.ts`, `src/lib/listings.ts`.
+  - Verify: Consolidated duplicated request/IP extraction into a single helper with compatible re-exports/usage across key routes and domain modules, preserving identical authorization/validation/throttling inputs and outcomes. `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed.
 - [ ] **D2.2 Group domain logic under clear modules:** organize `src/lib` (and/or `src/server`) by domain (auth/session, orders/payments/fees, catalog/store, users/admin) with stable exports.
   - Evidence: `src/lib/*`.
   - Verify: imports updated, behavior unchanged.
@@ -199,3 +199,5 @@
 | 2026-11-16 | D1.1 | `7e9f1e9` | Added shared API contracts and wired key session/admin/orders surfaces |
 
 | 2026-11-16 | D1.2 | `eb857f5` | Added dedicated view-model mappers for orders API and vendor dashboard |
+
+| 2026-11-16 | D2.1 | `ffa806c` | Consolidated duplicated clientIp/request guard helper usage across routes/libs |

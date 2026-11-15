@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { clientIp } from "@/lib/api";
 import { and, count, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { authEvents, housing, viewingRequests } from "@/db/schema";
@@ -10,11 +11,6 @@ export const dynamic = "force-dynamic";
 const VIEWING_WINDOW_MS = 60 * 60 * 1000;
 const MAX_VIEWINGS_PER_IP = 10;
 
-function clientIp(req: Request): string | null {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || null;
-  return req.headers.get("x-real-ip") ?? null;
-}
 
 async function tooManyViewingRequests(ip: string | null): Promise<boolean> {
   if (!ip) return false;

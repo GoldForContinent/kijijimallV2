@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { and, count, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { authEvents } from "@/db/schema";
@@ -10,6 +10,7 @@ import {
   sessionCookie,
   sessionMaxAge,
 } from "@/lib/session";
+import { clientIp } from "@/lib/api";
 import type { ApiErrorResponse, SessionStatusSuccess } from "@/lib/apiContracts";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +18,7 @@ export const dynamic = "force-dynamic";
 const SESSION_TOUCH_WINDOW_MS = 15 * 60 * 1000;
 const MAX_SESSION_TOUCHES_PER_IP = 180;
 
-function clientIp(req: Request): string | null {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || null;
-  return req.headers.get("x-real-ip") ?? null;
-}
+
 
 async function tooManySessionTouches(ip: string | null): Promise<boolean> {
   if (!ip) return false;
