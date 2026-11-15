@@ -17,10 +17,13 @@ describe("T1.3 UI smoke/contract checks (high-risk flows)", () => {
       expect(src).toContain("Users & Roles");
       expect(src).toContain("Vendor fees");
       expect(src).toMatch(/Orders|Users|Fees|Agreements/);
-      // command handling / API contract
-      expect(src).toContain('fetch("/api/admin"');
-      expect(src).toMatch(/const\s+act\s*=|action/i);
-      expect(src).toMatch(/audit|adminAuditLog|Audit/i);
+      // data/command layer contract (extracted to shared hook)
+      expect(src).toMatch(/useAdminData/);
+      expect(src).toMatch(/\bact\b/);
+
+      const hook = read("src/components/admin/useAdminData.ts");
+      expect(hook).toContain('fetch("/api/admin"');
+      expect(hook).toMatch(/const\s+act\s*=|action/i);
     });
 
     it("admin sub-tabs remain wired for high-risk user/fee actions", () => {

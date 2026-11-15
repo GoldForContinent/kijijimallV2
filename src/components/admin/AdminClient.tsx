@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   LayoutDashboard,
   ClipboardList,
@@ -54,6 +53,7 @@ import { Button, Card, Chip, EmptyState, Field, Notice, Skeleton, SkeletonCircle
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UsersTab } from "@/components/admin/UsersTab";
 import { VendorFeesTab } from "@/components/admin/VendorFeesTab";
+import { useAdminData } from "@/components/admin/useAdminData";
 
 /* ================= TYPES ================= */
 
@@ -465,49 +465,11 @@ const ALL_ITEMS = NAV.flatMap((g) => g.items);
 /* ================= MAIN COMPONENT ================= */
 
 export function AdminClient({ adminName, adminId }: { adminName: string; adminId: number }) {
-  const [data, setData] = useState<AData | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState("overview");
   const [page, setPage] = useState(1);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
-  const router = useRouter();
-
-  const load = useCallback(async () => {
-    const url = new URL(`/api/admin?t=${Date.now()}`, window.location.origin);
-    url.searchParams.set("page", String(page));
-    if (dateFrom) url.searchParams.set("dateFrom", dateFrom);
-    if (dateTo) url.searchParams.set("dateTo", dateTo);
-    const res = await fetch(url.toString(), { cache: "no-store" });
-    return res.json();
-  }, [page, dateFrom, dateTo]);
-
-  useEffect(() => {
-    let cancelled = false;
-    load().then((json) => {
-      if (cancelled) return;
-      if (!json.ok) {
-        setErr(json.error ?? "Could not load admin data");
-        return;
-      }
-      setData(json.data);
-      setErr(null);
-    });
-    return () => { cancelled = true; };
-  }, [load]);
-
-  const refresh = async () => {
-    setRefreshing(true);
-    const json = await load();
-    if (!json.ok) {
-      setErr(json.error ?? "Could not load admin data");
-    } else {
-      setData(json.data);
-      setErr(null);
-    }
-    setRefreshing(false);
-  };
+  const { data, err, setErr, refreshing, refresh, act } = useAdminData<AData>(page, dateFrom, dateTo);
 
   useKeyboardShortcuts({
     onRefresh: refresh,
@@ -528,31 +490,6 @@ export function AdminClient({ adminName, adminId }: { adminName: string; adminId
       if (target) setTab(target);
     },
   });
-
-  const act = async (action: string, payload: Record<string, unknown> = {}, refreshAll = true) => {
-    const res = await fetch("/api/admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, ...payload }),
-    });
-    const json = await res.json();
-    if (!json.ok) {
-      setErr(json.error ?? "Action failed");
-      setTimeout(() => setErr(null), 3500);
-      return false;
-    }
-    if (refreshAll) {
-      const data = await load();
-      if (!data.ok) {
-        setErr(data.error ?? "Could not load admin data");
-        return false;
-      }
-      setData(data.data);
-      setErr(null);
-    }
-    if (action === "saveSettings") router.refresh();
-    return true;
-  };
 
   const active = ALL_ITEMS.find((i) => i.key === tab) ?? ALL_ITEMS[0];
 

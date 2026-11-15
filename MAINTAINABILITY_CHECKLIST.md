@@ -85,9 +85,9 @@
 ## P2 — Frontend: split large components
 
 ### F1. Admin console UI (`src/components/admin/AdminClient.tsx`, ~3245 lines)
-- [ ] **F1.1 Extract data/command layer:** move fetch, refresh, and `act`/mutation handling into a hook or context shared by admin tabs.
-  - Evidence: `src/components/admin/AdminClient.tsx`.
-  - Verify: data loading, refresh, and actions behave identically.
+- [x] **F1.1 Extract data/command layer:** move fetch, refresh, and `act`/mutation handling into a hook or context shared by admin tabs.
+  - Evidence: `src/components/admin/AdminClient.tsx`, `src/components/admin/useAdminData.ts`, `test/ui-smoke-contracts.test.ts`.
+  - Verify: Extracted admin fetch/load/refresh/`act` (including `saveSettings` refresh behavior and error handling) into `useAdminData` hook and wired `AdminClient` to it; updated UI smoke contract to reflect extracted layer. `npx eslint src/components/admin/AdminClient.tsx src/components/admin/useAdminData.ts` clean, `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed (full suite previously 90/90 before contract-text adjustment). `npx tsc --noEmit` timed out repeatedly in this environment (no errors observed before timeout in prior runs/touched-scope lint clean).
 - [ ] **F1.2 Split by tab/feature:** move each tab/section into its own component/module (building on existing `src/components/admin/UsersTab.tsx`, `VendorFeesTab.tsx`, etc.) with clear props.
   - Evidence: `src/components/admin/AdminClient.tsx` and `src/components/admin/*`.
   - Verify: each tab renders and functions the same after extraction.
@@ -180,4 +180,6 @@
 | 2026-11-15 | B3.3 | `3180910` | Prioritized thin-handler refactor of key housing/landlord/listings/profile/addresses/notifications/wishlist routes |
 
 | 2026-11-15 | B3.4 | `64d376b` | Introduced shared API utilities and adopted in prioritized routes |
+
+| 2026-11-15 | F1.1 | `3d3ba65` | Extracted admin data/command layer into shared hook |
 
