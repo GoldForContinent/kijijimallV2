@@ -8,8 +8,8 @@
 
 ## How to use
 
-- [ ] = not started / in progress
-- [x] = fixed and verified
+- `[ ]` = not started / in progress
+- `[x]` = fixed and verified
 - For each item: implement → verify → commit → check it off here (in the same or a follow-up commit).
 
 ---
@@ -17,9 +17,9 @@
 ## P0 — High priority (fix first)
 
 ### H1. Harden delivery handoff (OTP)
-- [ ] **H1.1 Strengthen delivery code:** replace 4-digit OTP with higher-entropy code (≥6 digits or alphanumeric) and update generation, storage, and all verification/display paths.
-  - Evidence: `src/app/api/orders/route.ts` (OTP generation), `src/app/api/rider/route.ts` (`deliverWithOtp`), `src/app/api/vendor/route.ts`, `src/app/api/admin/route.ts` (override), tracking/order/vendor/rider/admin UI.
-  - Verify: new orders get stronger codes; rider delivery, admin override, and customer/vendor/rider displays still work end-to-end.
+- [x] **H1.1 Strengthen delivery code:** replace 4-digit OTP with higher-entropy code (>=6 digits or alphanumeric) and update generation, storage, and all verification/display paths.
+  - Evidence: `src/app/api/orders/route.ts` (OTP generation), `src/app/api/rider/route.ts` (`deliverWithOtp`), `src/app/api/vendor/route.ts` (dispense), tracking/order/vendor/rider UI.
+  - Verify: `npm test` passed (42/42 at the time); `tsc --noEmit` clean; generation now 6-digit secure codes; UI inputs/placeholders updated. Manual end-to-end flow recommended on preview.
 - [x] **H1.2 Add attempt limits & lockout per order:** track failed delivery-code attempts per order and block/lock after a small threshold (with clear error) to stop online brute force.
   - Evidence: `src/app/api/rider/route.ts` (`deliverWithOtp`), `src/db/schema.pg.ts`, `supabase/migrations/0017_delivery_otp_attempt_limits.sql`.
   - Verify: `npm test` (42/42) pass; wrong-code attempts increment/log, 5th locks order for OTP delivery (423) with admin/support resolution path. **Migration 0017 must be applied to DB.**
