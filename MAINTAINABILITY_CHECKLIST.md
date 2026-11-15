@@ -171,3 +171,5 @@
 | 2026-11-15 | B1.4 | `61a76d0` | Standardized admin mutation boundary parsing/validation with shared helpers and typed inputs |
 | 2026-11-15 | B2.1 | (this commit) | Extracted vendor auth/store resolution into reusable module src/lib/vendorAuth.ts |
 | 2026-11-15 | B2.2 | `d8b226e` | Split vendor read model and mutations into focused modules with thin route |
+| 2026-11-15 | B2.3 | `4cf3049` | Applied typed boundary validation/parsing across vendor mutation actions |
+

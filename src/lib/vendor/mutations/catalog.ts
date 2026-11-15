@@ -3,6 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { deals, products, storeCategories, stores } from "@/db/schema";
 import { vendorFeeFor } from "./helpers";
+import { getBoolean, getInt, getNumber, getString, getTrimmedString } from "./validate";
 
 const ok = () => NextResponse.json({ ok: true });
 type Store = typeof stores.$inferSelect;
@@ -10,35 +11,38 @@ type Store = typeof stores.$inferSelect;
 export async function handleVendorCatalogAction(action: string, store: Store, body: Record<string, unknown>) {
   switch (action) {
     case "productAdd": {
-      const name = String(body.name ?? "").trim();
-      const price = Number(body.price);
+      const name = getTrimmedString(body, "name");
+      const price = getNumber(body, "price");
       if (name.length < 2 || !Number.isFinite(price) || price <= 0)
         return NextResponse.json({ ok: false, error: "Give the product a name and a price." }, { status: 400 });
       const platformFee = vendorFeeFor(store, price);
       const basePrice = Math.round(price - platformFee);
-      const [p] = await db
+      const categoryId = body.categoryId ? getInt(body, "categoryId") : null;
+      const description = typeof body.description === "string" && body.description.trim() ? body.description.trim() : null;
+      const stock = Math.max(1, getInt(body, "stock", 10) || 10);
+      const options = Array.isArray(body.options) ? body.options : null;
+      await db
         .insert(products)
         .values({
           storeId: store.id,
-          categoryId: body.categoryId ? Number(body.categoryId) : null,
+          categoryId: categoryId || null,
           name,
-          description: typeof body.description === "string" && body.description.trim() ? body.description.trim() : null,
+          description,
           price: Math.round(price),
           basePrice,
           platformFee,
-          stock: Math.max(1, Number(body.stock) || 10),
-          options: Array.isArray(body.options) ? body.options : null,
+          stock,
+          options,
           image: null,
         })
         .returning();
-      void p;
       return ok();
     }
     case "productStock": {
-      const pid = Number(body.productId);
+      const pid = getInt(body, "productId");
       const [prod] = await db.select().from(products).where(eq(products.id, pid));
       if (!prod || prod.storeId !== store.id) return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
-      const level = body.level !== undefined ? Math.max(0, Number(body.level) || 0) : null;
+      const level = body.level !== undefined ? Math.max(0, getInt(body, "level", 0) || 0) : null;
       await db
         .update(products)
         .set({ stock: level !== null ? level : body.out ? 0 : 50 })
@@ -46,8 +50,8 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
       return ok();
     }
     case "productPrice": {
-      const pid = Number(body.productId);
-      const price = Number(body.price);
+      const pid = getInt(body, "productId");
+      const price = getNumber(body, "price");
       const [prod] = await db.select().from(products).where(eq(products.id, pid));
       if (!prod || prod.storeId !== store.id) return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
       if (!Number.isFinite(price) || price <= 0) return NextResponse.json({ ok: false, error: "Invalid price" }, { status: 400 });
@@ -61,23 +65,30 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
     }
     /* ---------- bulk price edit (shop dashboard) ---------- */
     case "productPriceBulk": {
-      const edits = Array.isArray(body.edits) ? (body.edits as { productId: number; price: number }[]) : [];
+      const editsRaw = Array.isArray(body.edits) ? (body.edits as unknown[]) : [];
+      const edits = editsRaw
+        .map((e) => {
+          if (!e || typeof e !== "object") return null;
+          const rec = e as Record<string, unknown>;
+          return { productId: getInt(rec, "productId"), price: getNumber(rec, "price") };
+        })
+        .filter((e): e is { productId: number; price: number } => !!e);
       if (edits.length === 0) return NextResponse.json({ ok: false, error: "Nothing to update" }, { status: 400 });
       for (const e of edits) {
-        const p = Number(e.price);
+        const p = e.price;
         if (!Number.isFinite(p) || p <= 0) continue;
         const platformFee = vendorFeeFor(store, p);
         const basePrice = Math.round(p - platformFee);
         await db
           .update(products)
           .set({ price: Math.round(p), basePrice, platformFee })
-          .where(and(eq(products.id, Number(e.productId)), eq(products.storeId, store.id)));
+          .where(and(eq(products.id, e.productId), eq(products.storeId, store.id)));
       }
       return ok();
     }
     /* ---------- product details / edit (shop + menu) ---------- */
     case "productUpdate": {
-      const pid = Number(body.productId);
+      const pid = getInt(body, "productId");
       const [prod] = await db.select().from(products).where(eq(products.id, pid));
       if (!prod || prod.storeId !== store.id)
         return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
@@ -86,16 +97,16 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
       if (body.description !== undefined)
         patch.description = typeof body.description === "string" ? body.description : null;
       if (body.price !== undefined) {
-        const p = Number(body.price);
+        const p = getNumber(body, "price");
         if (Number.isFinite(p) && p > 0) {
           patch.price = Math.round(p);
           patch.platformFee = vendorFeeFor(store, p);
           patch.basePrice = Math.round(p - patch.platformFee);
         }
       }
-      if (body.stock !== undefined) patch.stock = Math.max(0, Number(body.stock) || 0);
-      if (body.categoryId !== undefined) patch.categoryId = body.categoryId ? Number(body.categoryId) : null;
-      if (body.isActive !== undefined) patch.isActive = !!body.isActive;
+      if (body.stock !== undefined) patch.stock = Math.max(0, getInt(body, "stock", 0) || 0);
+      if (body.categoryId !== undefined) patch.categoryId = body.categoryId ? getInt(body, "categoryId") : null;
+      if (body.isActive !== undefined) patch.isActive = getBoolean(body, "isActive");
       if (body.options !== undefined)
         patch.options = Array.isArray(body.options)
           ? (body.options as NonNullable<typeof products.$inferInsert["options"]>)
@@ -105,7 +116,7 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
       return ok();
     }
     case "productDelete": {
-      const pid = Number(body.productId);
+      const pid = getInt(body, "productId");
       const [prod] = await db.select().from(products).where(eq(products.id, pid));
       if (!prod || prod.storeId !== store.id)
         return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
@@ -115,7 +126,7 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
     }
     /* ---------- categories (shop sections and menu courses) ---------- */
     case "categoryAdd": {
-      const name = String(body.name ?? "").trim();
+      const name = getTrimmedString(body, "name");
       if (name.length < 2) return NextResponse.json({ ok: false, error: "Give the section a name." }, { status: 400 });
       const existing = await db.select().from(storeCategories).where(eq(storeCategories.storeId, store.id));
       await db.insert(storeCategories).values({
@@ -126,8 +137,8 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
       return ok();
     }
     case "categoryRename": {
-      const cid = Number(body.categoryId);
-      const name = String(body.name ?? "").trim();
+      const cid = getInt(body, "categoryId");
+      const name = getTrimmedString(body, "name");
       if (name.length < 2) return NextResponse.json({ ok: false, error: "Name too short" }, { status: 400 });
       const [cat] = await db.select().from(storeCategories).where(eq(storeCategories.id, cid));
       if (!cat || cat.storeId !== store.id)
@@ -136,7 +147,7 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
       return ok();
     }
     case "categoryDelete": {
-      const cid = Number(body.categoryId);
+      const cid = getInt(body, "categoryId");
       const [cat] = await db.select().from(storeCategories).where(eq(storeCategories.id, cid));
       if (!cat || cat.storeId !== store.id)
         return NextResponse.json({ ok: false, error: "Section not found" }, { status: 404 });
@@ -145,8 +156,8 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
       return ok();
     }
     case "categoryMove": {
-      const cid = Number(body.categoryId);
-      const dir = body.direction === "up" ? -1 : 1;
+      const cid = getInt(body, "categoryId");
+      const dir = getString(body, "direction") === "up" ? -1 : 1;
       const [cat] = await db.select().from(storeCategories).where(eq(storeCategories.id, cid));
       if (!cat || cat.storeId !== store.id)
         return NextResponse.json({ ok: false, error: "Section not found" }, { status: 404 });
@@ -163,19 +174,21 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
       return ok();
     }
     case "dealAdd": {
-      const pid = Number(body.productId);
-      const price = Number(body.price);
+      const pid = getInt(body, "productId");
+      const price = getNumber(body, "price");
       const [prod] = await db.select().from(products).where(eq(products.id, pid));
       if (!prod || prod.storeId !== store.id) return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
       if (!Number.isFinite(price) || price <= 0 || price >= prod.price)
         return NextResponse.json({ ok: false, error: "Deal price must be below the normal price." }, { status: 400 });
+      const stockLimit = Math.max(1, getInt(body, "stockLimit", 10) || 10);
+      const hours = getInt(body, "hours", 24) || 24;
       await db.insert(deals).values({
         productId: pid,
         storeId: store.id,
         price: Math.round(price),
-        stockLimit: Math.max(1, Number(body.stockLimit) || 10),
+        stockLimit,
         sold: 0,
-        endsAt: new Date(Date.now() + (Number(body.hours) || 24) * 3600_000),
+        endsAt: new Date(Date.now() + hours * 3600_000),
         isApproved: true,
       });
       return ok();

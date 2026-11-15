@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { consultations, orders, products, stores } from "@/db/schema";
 import { generateDeliveryCode } from "@/lib/auth";
+import { getInt, getTrimmedString } from "./validate";
 
 const ok = () => NextResponse.json({ ok: true });
 type Store = typeof stores.$inferSelect;
@@ -11,22 +12,24 @@ export async function handleVendorPharmacyAction(action: string, store: Store, b
   switch (action) {
     /* ---------- pharmacy: review a consultation, then dispense ---------- */
     case "consultReply": {
-      const cid = Number(body.consultationId);
+      const cid = getInt(body, "consultationId");
       const [c] = await db.select().from(consultations).where(eq(consultations.id, cid));
       if (!c || c.storeId !== store.id)
         return NextResponse.json({ ok: false, error: "Request not found" }, { status: 404 });
       const status = body.status === "rejected" ? "rejected" : "approved";
-      const note = String(body.note ?? "").trim();
+      const note = getTrimmedString(body, "note");
       if (note.length < 3)
         return NextResponse.json({ ok: false, error: "Write a short note for the customer." }, { status: 400 });
 
       /* what the pharmacist decided to dispense */
-      const chosen = Array.isArray(body.items) ? (body.items as { productId: number; qty: number }[]) : [];
+      const chosen = Array.isArray(body.items) ? (body.items as unknown[]) : [];
       const items: NonNullable<typeof consultations.$inferInsert["items"]> = [];
-      for (const pick of chosen) {
-        const [p] = await db.select().from(products).where(eq(products.id, Number(pick.productId)));
+      for (const pickRaw of chosen) {
+        if (!pickRaw || typeof pickRaw !== "object") continue;
+        const pick = pickRaw as Record<string, unknown>;
+        const [p] = await db.select().from(products).where(eq(products.id, getInt(pick, "productId")));
         if (!p || p.storeId !== store.id) continue;
-        const qty = Math.max(1, Number(pick.qty) || 1);
+        const qty = Math.max(1, getInt(pick, "qty", 1) || 1);
         items.push({
           productId: p.id,
           name: p.name,
@@ -51,7 +54,7 @@ export async function handleVendorPharmacyAction(action: string, store: Store, b
       return ok();
     }
     case "consultDispense": {
-      const cid = Number(body.consultationId);
+      const cid = getInt(body, "consultationId");
       const [c] = await db.select().from(consultations).where(eq(consultations.id, cid));
       if (!c || c.storeId !== store.id)
         return NextResponse.json({ ok: false, error: "Request not found" }, { status: 404 });

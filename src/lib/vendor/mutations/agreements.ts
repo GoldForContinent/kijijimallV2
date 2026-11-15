@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { acceptAgreement, currentAgreement } from "@/lib/agreement";
 import type { stores } from "@/db/schema";
+import { getTrimmedString } from "./validate";
 
 const ok = () => NextResponse.json({ ok: true });
 type Store = typeof stores.$inferSelect;
 type User = { id: number };
+type AgreementAcceptInput = { typedName: string };
 
 export async function handleVendorAgreementAction(
   action: string,
@@ -18,6 +20,7 @@ export async function handleVendorAgreementAction(
   /* ---------- accept the vendor agreement ----------
      The acceptance is the evidence: which version, when, from where, and
      the hash of the exact text that was on screen. */
+  const input: AgreementAcceptInput = { typedName: getTrimmedString(body, "typedName") };
   const version = await currentAgreement();
   if (!version) {
     return NextResponse.json(
@@ -25,8 +28,7 @@ export async function handleVendorAgreementAction(
       { status: 400 }
     );
   }
-  const typedName = String(body.typedName ?? "").trim();
-  if (typedName.length < 3) {
+  if (input.typedName.length < 3) {
     return NextResponse.json(
       { ok: false, error: "Type your full name to confirm you accept the agreement" },
       { status: 400 }
@@ -40,7 +42,7 @@ export async function handleVendorAgreementAction(
     versionId: version.id,
     ip,
     userAgent,
-    typedName,
+    typedName: input.typedName,
   });
   if ("error" in result) {
     return NextResponse.json({ ok: false, error: result.error }, { status: 400 });

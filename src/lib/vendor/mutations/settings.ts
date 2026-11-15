@@ -2,54 +2,76 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { settings, stores } from "@/db/schema";
+import { getNumber, getTrimmedString } from "./validate";
 
 const ok = () => NextResponse.json({ ok: true });
 type Store = typeof stores.$inferSelect;
+type StoreUpdateInput = {
+  tagline?: string;
+  deliveryFee: number;
+  minOrder: number;
+  prepMinutes: number;
+  mpesaTill: string | null | undefined;
+  legalName: string | null | undefined;
+  registrationNumber: string | null | undefined;
+  feePhone: string | null | undefined;
+};
 
 export async function handleVendorSettingsAction(action: string, store: Store, body: Record<string, unknown>) {
   switch (action) {
     case "toggleOpen":
       await db.update(stores).set({ isOpen: !store.isOpen }).where(eq(stores.id, store.id));
       return ok();
-    case "storeUpdate":
+    case "storeUpdate": {
+      const input: StoreUpdateInput = {
+        tagline: typeof body.tagline === "string" ? body.tagline : undefined,
+        deliveryFee: Math.max(0, getNumber(body, "deliveryFee", 0) || 0),
+        minOrder: Math.max(0, getNumber(body, "minOrder", 0) || 0),
+        prepMinutes: Math.max(5, getNumber(body, "prepMinutes", 15) || 15),
+        mpesaTill:
+          typeof body.mpesaTill === "string"
+            ? (getTrimmedString(body, "mpesaTill").slice(0, 40) || null)
+            : undefined,
+        legalName:
+          typeof body.legalName === "string"
+            ? (getTrimmedString(body, "legalName").slice(0, 120) || null)
+            : undefined,
+        registrationNumber:
+          typeof body.registrationNumber === "string"
+            ? (getTrimmedString(body, "registrationNumber").slice(0, 60) || null)
+            : undefined,
+        feePhone:
+          typeof body.feePhone === "string"
+            ? (getTrimmedString(body, "feePhone").slice(0, 20) || null)
+            : undefined,
+      };
       await db
         .update(stores)
         .set({
-          tagline: typeof body.tagline === "string" ? body.tagline : store.tagline,
-          deliveryFee: Math.max(0, Number(body.deliveryFee) || 0),
-          minOrder: Math.max(0, Number(body.minOrder) || 0),
-          prepMinutes: Math.max(5, Number(body.prepMinutes) || 15),
+          tagline: input.tagline ?? store.tagline,
+          deliveryFee: input.deliveryFee,
+          minOrder: input.minOrder,
+          prepMinutes: input.prepMinutes,
           /* Where customers send the money. The till number is what the
              checkout shows them, so it has to be right. */
-          mpesaTill:
-            typeof body.mpesaTill === "string"
-              ? body.mpesaTill.trim().slice(0, 40) || null
-              : undefined,
+          mpesaTill: input.mpesaTill,
           /* Who the vendor is — the agreement is signed by a named business. */
-          legalName:
-            typeof body.legalName === "string"
-              ? body.legalName.trim().slice(0, 120) || null
-              : undefined,
-          registrationNumber:
-            typeof body.registrationNumber === "string"
-              ? body.registrationNumber.trim().slice(0, 60) || null
-              : undefined,
-          feePhone:
-            typeof body.feePhone === "string"
-              ? body.feePhone.trim().slice(0, 20) || null
-              : undefined,
+          legalName: input.legalName,
+          registrationNumber: input.registrationNumber,
+          feePhone: input.feePhone,
         })
         .where(eq(stores.id, store.id));
       return ok();
+    }
     case "busyMode": {
-      const minutes = Math.max(5, Math.min(180, Number(body.minutes) || 30));
+      const minutes = Math.max(5, Math.min(180, getNumber(body, "minutes", 30) || 30));
       await db.update(stores).set({ isOpen: false, prepMinutes: minutes }).where(eq(stores.id, store.id));
       return ok();
     }
     /* ---------- delivery windows (reorder dashboard) ---------- */
     case "deliveryWindowsSave": {
       const raw = Array.isArray(body.windows) ? (body.windows as unknown[]) : [];
-      const windows = raw.map((w) => String(w).trim()).filter((w) => w.length >= 3);
+      const windows = raw.map((w) => String(w ?? "").trim()).filter((w) => w.length >= 3);
       if (windows.length === 0)
         return NextResponse.json({ ok: false, error: "Keep at least one delivery window." }, { status: 400 });
       const key = `deliveryWindows:${store.id}`;

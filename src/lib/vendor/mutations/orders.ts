@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { businessTypes, orderPayments, orders, riders, stores } from "@/db/schema";
 import { accrueOrderFee } from "@/lib/fees";
+import { getInt } from "./validate";
 
 const ok = () => NextResponse.json({ ok: true });
 
@@ -18,9 +19,9 @@ export async function handleVendorOrderAction(
   type StatusVal = (typeof orders.$inferSelect)["status"];
   const orderActions = async (
     to: StatusVal,
+    orderId: number,
     extra?: (o: typeof orders.$inferSelect, log: { status: string; at: string; note?: string }[]) => Partial<typeof orders.$inferSelect>
   ) => {
-    const orderId = Number(body.orderId);
     const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
     if (!o || o.storeId !== store.id) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
     const log = [...o.statusLog, { status: to, at: new Date().toISOString() }];
@@ -45,38 +46,39 @@ export async function handleVendorOrderAction(
     await accrueOrderFee(o);
   };
 
+  const orderIdInput = getInt(body, "orderId");
+
   switch (action) {
     case "accept": {
       const isMenu =
         (await db.select().from(businessTypes).where(eq(businessTypes.id, store.businessTypeId)))[0]?.flowType ===
         "menu";
-      return orderActions(isMenu ? "preparing" : "accepted");
+      return orderActions(isMenu ? "preparing" : "accepted", orderIdInput);
     }
     case "preparing":
-      return orderActions("preparing");
+      return orderActions("preparing", orderIdInput);
     case "ready": {
-      const riderId = body.riderId !== undefined && body.riderId !== null ? Number(body.riderId) : null;
-      if (body.riderId !== undefined && body.riderId !== null && (!riderId || Number.isNaN(riderId))) {
+      const riderProvided = body.riderId !== undefined && body.riderId !== null;
+      const riderId = riderProvided ? getInt(body, "riderId") : null;
+      if (riderProvided && (!riderId || Number.isNaN(riderId))) {
         return NextResponse.json({ ok: false, error: "Pick a rider first" }, { status: 400 });
       }
       if (riderId) {
         const [rider] = await db.select().from(riders).where(eq(riders.id, riderId));
         if (!rider) return NextResponse.json({ ok: false, error: "Rider not found" }, { status: 404 });
       }
-      return orderActions("ready", () => (riderId ? { riderId } : {}));
+      return orderActions("ready", orderIdInput, () => (riderId ? { riderId } : {}));
     }
     case "pickup":
-      return orderActions("on_the_way");
+      return orderActions("on_the_way", orderIdInput);
     case "deliver": {
-      const orderId = Number(body.orderId);
-      await orderActions("delivered");
-      await settleIfDone(orderId);
+      await orderActions("delivered", orderIdInput);
+      await settleIfDone(orderIdInput);
       return ok();
     }
     case "markPaid": {
       /* The vendor confirms they received the customer's M-Pesa or cash. */
-      const orderId = Number(body.orderId);
-      const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
+      const [o] = await db.select().from(orders).where(eq(orders.id, orderIdInput));
       if (!o || o.storeId !== store.id) {
         return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
       }
@@ -84,14 +86,14 @@ export async function handleVendorOrderAction(
         await db
           .update(orders)
           .set({ paymentStatus: "paid", updatedAt: new Date() })
-          .where(eq(orders.id, orderId));
+          .where(eq(orders.id, orderIdInput));
 
         /* Mirror the confirmation in the payment ledger: close the row that
            checkout opened, or record one if it never existed. */
         const pendingPayments = await db
           .select()
           .from(orderPayments)
-          .where(and(eq(orderPayments.orderId, orderId), eq(orderPayments.status, "pending")));
+          .where(and(eq(orderPayments.orderId, orderIdInput), eq(orderPayments.status, "pending")));
         if (pendingPayments.length) {
           await db
             .update(orderPayments)
@@ -106,7 +108,7 @@ export async function handleVendorOrderAction(
             .where(eq(orderPayments.id, pendingPayments[0].id));
         } else {
           await db.insert(orderPayments).values({
-            orderId,
+            orderId: orderIdInput,
             provider: "mpesa",
             method: "manual",
             amount: o.total,
@@ -117,11 +119,11 @@ export async function handleVendorOrderAction(
           });
         }
       }
-      await settleIfDone(orderId);
+      await settleIfDone(orderIdInput);
       return ok();
     }
     case "reject":
-      return orderActions("rejected");
+      return orderActions("rejected", orderIdInput);
     default:
       return null;
   }
