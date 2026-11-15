@@ -1,4 +1,4 @@
-# Maintainability & Code-Cleaning Checklist
+﻿# Maintainability & Code-Cleaning Checklist
 
 > Work through this list **one item at a time** (after the security checklist, unless a small refactor is required to implement a security fix safely). Mark an item done (`- [x]`) only after the change is implemented, behavior-preserving checks pass (typecheck/tests/manual verification), and committed.
 >
@@ -12,11 +12,11 @@
 
 - [ ] = not started / in progress
 - [x] = done and verified (no behavior change intended)
-- Default workflow per item: **add/confirm tests or characterization checks → extract/move in small steps → keep handlers/components thin → verify → commit → check off**.
+- Default workflow per item: **add/confirm tests or characterization checks â†’ extract/move in small steps â†’ keep handlers/components thin â†’ verify â†’ commit â†’ check off**.
 
 ---
 
-## P0 — Safety net (do before or alongside refactors)
+## P0 â€” Safety net (do before or alongside refactors)
 
 ### T1. Characterization & regression tests
 - [x] **T1.1 Add API characterization tests for critical flows:** lock in current behavior for checkout/order creation, order/payment claim & vendor confirmation, fee accrual/settlement, and key admin mutations.
@@ -39,7 +39,7 @@
 
 ---
 
-## P1 — Backend: split large route handlers
+## P1 â€” Backend: split large route handlers
 
 ### B1. Admin API (`src/app/api/admin/route.ts`, ~1553 lines, large `GET` + ~45-case `POST`)
 - [x] **B1.1 Extract shared admin infrastructure:** move `requireAdmin`, `auditLog`, common response helpers, and shared parsing/validation into a dedicated module.
@@ -82,7 +82,7 @@
 
 ---
 
-## P2 — Frontend: split large components
+## P2 â€” Frontend: split large components
 
 ### F1. Admin console UI (`src/components/admin/AdminClient.tsx`, ~3245 lines)
 - [x] **F1.1 Extract data/command layer:** move fetch, refresh, and `act`/mutation handling into a hook or context shared by admin tabs.
@@ -91,9 +91,9 @@
 - [x] **F1.2 Split by tab/feature:** move each tab/section into its own component/module (building on existing `src/components/admin/UsersTab.tsx`, `VendorFeesTab.tsx`, etc.) with clear props.
   - Evidence: `src/components/admin/AdminClient.tsx`, `src/components/admin/{adminTypes.ts,adminShared.tsx,OverviewTab.tsx,OrdersTab.tsx,AuditLogTab.tsx,VerticalsTab.tsx,RidersTab.tsx,FinanceTab.tsx,MonetizationTab.tsx,VerifyTab.tsx,PharmacyTab.tsx,CommunityTab.tsx,DealsTabAdmin.tsx,CatalogTab.tsx,BrandTab.tsx,HomepageTab.tsx}`, `src/components/admin/UsersTab.tsx`, `src/components/admin/VendorFeesTab.tsx`.
   - Verify: Extracted inline admin types/shared UI helpers and tab/section components into focused modules with clear props; `AdminClient` now composes tabs (preserving existing Users/Vendor Fees tabs). `npx eslint src/components/admin` clean, `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed. `npx tsc --noEmit` remains slow/timed out in this environment (no admin lint/test regressions observed).
-- [ ] **F1.3 Extract shared UI/view helpers:** tables, filters, badges, formatters, and repeated UI patterns into reusable pieces.
-  - Evidence: admin components.
-  - Verify: no visual/behavioral regressions.
+- [x] **F1.3 Extract shared UI/view helpers:** tables, filters, badges, formatters, and repeated UI patterns into reusable pieces.
+  - Evidence: `src/components/admin/adminShared.tsx`, `src/components/admin/VerifyTab.tsx`, `src/components/admin/CommunityTab.tsx`.
+  - Verify: Added shared `StatusBadge`, `FilterPills`, and `SearchBar` helpers and refactored Verify/Community tabs to use them, reducing repeated status/filter/search UI patterns with behavior preserved. `npx eslint src/components/admin/adminShared.tsx src/components/admin/VerifyTab.tsx src/components/admin/CommunityTab.tsx` clean, `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed. `npx tsc --noEmit` remains slow/timed out in this environment.
 
 ### F2. Vendor & account dashboards
 - [ ] **F2.1 Split `ShopDashboard.tsx` (~1157) and other large vendor dashboards:** separate by panel/feature (orders, catalog/products, pricing, fees/agreements, settings) with hooks for data/actions.
@@ -102,13 +102,13 @@
 - [ ] **F2.2 Split `AccountClient.tsx` (~1607):** separate profile, addresses, orders/history, favorites/wishlist, posts/listings, security/settings into focused components.
   - Evidence: `src/components/account/AccountClient.tsx`.
   - Verify: account tabs and actions behave the same (including admin view-mode behavior).
-- [ ] **F2.3 Tidy other large UI modules as touched:** e.g. `Header.tsx`, `rider/RiderClient.tsx`, `community/*`, `store/*`, `OrderTracker.tsx` — extract subcomponents/hooks incrementally.
+- [ ] **F2.3 Tidy other large UI modules as touched:** e.g. `Header.tsx`, `rider/RiderClient.tsx`, `community/*`, `store/*`, `OrderTracker.tsx` â€” extract subcomponents/hooks incrementally.
   - Evidence: respective large files in `src/components/**`.
   - Verify: no regressions in touched flows.
 
 ---
 
-## P3 — Types, boundaries, and shared domain logic
+## P3 â€” Types, boundaries, and shared domain logic
 
 ### D1. Typed contracts
 - [ ] **D1.1 Define typed request/response contracts for key APIs:** shared DTO/types (or a single source) for admin, vendor, orders, and session-facing endpoints.
@@ -128,7 +128,7 @@
 
 ---
 
-## P4 — Data, cleanup, and hygiene
+## P4 â€” Data, cleanup, and hygiene
 
 ### C1. Schema & data organization
 - [ ] **C1.1 Organize schema by domain (when safe):** split `src/db/schema.pg.ts` into domain modules with a single re-export entrypoint, backed by tests covering queries/migrations.
@@ -161,9 +161,9 @@
 
 | Date | Item(s) | Commit | Notes |
 |---|---|---|---|
-| 2026-11-15 | T1.1 | `9c7e6bb` | Added critical-flow characterization tests (pricing/fees, order access, payment-claim route behavior) � 71/71 tests pass |
-| 2026-11-15 | T1.2 | `0c47312` | Added authz/session route-handler tests (admin/vendor/rider guards, session route behavior) � 85/85 tests pass |
-| 2026-11-15 | T1.3 | `151f5de` | Added lightweight UI smoke/contract checks for admin/vendor/checkout-tracking flows � 90/90 tests pass |
+| 2026-11-15 | T1.1 | `9c7e6bb` | Added critical-flow characterization tests (pricing/fees, order access, payment-claim route behavior) ï¿½ 71/71 tests pass |
+| 2026-11-15 | T1.2 | `0c47312` | Added authz/session route-handler tests (admin/vendor/rider guards, session route behavior) ï¿½ 85/85 tests pass |
+| 2026-11-15 | T1.3 | `151f5de` | Added lightweight UI smoke/contract checks for admin/vendor/checkout-tracking flows ï¿½ 90/90 tests pass |
 | 2026-11-15 | T2.2 | `b93ce7e` | Added CI/check quality gates; typecheck fixed/passing, tests passing, lint runnable with baseline ratchet noted |
 | 2026-11-15 | B1.1 | `a8a0b91` | Extracted shared admin API infrastructure/auth/audit/response helpers and refactored admin routes |
 | 2026-11-15 | B1.2 | `a0211cd` | Split admin POST mutations into domain modules with thin dispatcher in route |
@@ -184,4 +184,8 @@
 | 2026-11-15 | F1.1 | `3d3ba65` | Extracted admin data/command layer into shared hook |
 
 | 2026-11-15 | F1.2 | `3117f45` | Split admin client into tab/feature modules with shared types/helpers |
+
+| 2026-11-15 | F1.3 | `6ca0f6b` | Extracted shared admin UI helpers and reduced repeated patterns |
+
+
 

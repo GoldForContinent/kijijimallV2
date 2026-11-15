@@ -5,7 +5,7 @@ import { LayoutDashboard, ClipboardList, Bike, Receipt, BadgeCheck, Stethoscope,
 import { cn, ksh, timeAgo } from "@/lib/utils";
 import { Button, Card, Chip, EmptyState, Field, Notice, Skeleton, SkeletonCircle, SkeletonText, inputCls } from "@/components/ui";
 import type { AData, AStore, AHousing, AViewingRequest, AKitchenOrder, AOrder, AConsultation, AListing, ARider } from "./adminTypes";
-import { Tile, PanelHead, Input, ColorInput, IconBtn } from "./adminShared";
+import { Tile, PanelHead, Input, ColorInput, IconBtn, StatusBadge, FilterPills } from "./adminShared";
 
 
 export function VerifyTab({ data, act }: { data: AData; act: (a: string, p?: Record<string, unknown>) => Promise<boolean> }) {
@@ -51,20 +51,7 @@ export function VerifyTab({ data, act }: { data: AData; act: (a: string, p?: Rec
               title="Store Verification & Merchant Onboarding"
               sub="Self-serve signups land here as pending. Approved stores go live with badges on the homepage."
             />
-            <div className="flex gap-1.5">
-              {(["pending", "approved", "rejected", "all"] as const).map((sf) => (
-                <button
-                  key={sf}
-                  onClick={() => setStoreFilter(sf)}
-                  className={cn(
-                    "rounded-full px-3 py-1 text-xs font-bold transition",
-                    storeFilter === sf ? "bg-ink text-white" : "bg-surface2 text-quiet hover:text-body"
-                  )}
-                >
-                  {sf.toUpperCase()}
-                </button>
-              ))}
-            </div>
+            <FilterPills value={storeFilter} options={["pending", "approved", "rejected", "all"] as const} onChange={setStoreFilter} />
           </div>
 
           <div className="mt-4 space-y-3">
@@ -77,18 +64,7 @@ export function VerifyTab({ data, act }: { data: AData; act: (a: string, p?: Rec
                       <span className="rounded-full bg-mist px-2 py-0.5 text-[10px] font-bold text-quiet uppercase">
                         {s.flowType} flow
                       </span>
-                      <span
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
-                          s.status === "approved"
-                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-                            : s.status === "rejected"
-                            ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
-                            : "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
-                        )}
-                      >
-                        {s.status.toUpperCase()}
-                      </span>
+                      <StatusBadge status={s.status} />
                     </div>
                     <p className="mt-1 text-xs text-quiet">
                       {s.typeName} Â· {s.zoneName} Â· Phone: {s.phone} Â· Applied {timeAgo(s.createdAt)}

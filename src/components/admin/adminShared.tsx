@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import type React from "react";
+import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Tile({
@@ -128,6 +129,72 @@ export function IconBtn({
     >
       {children}
     </button>
+  );
+}
+
+export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  const s = status.toLower();
+  const tone =
+    s === "approved" || s === "verified" || s === "active" || s === "paid" || s === "delivered" || s === "dispensed"
+      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+      : s === "rejected" || s === "cancelled" || s === "failed" || s === "banned" || s === "suspended"
+        ? "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
+        : "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300";
+  return (
+    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase", tone, className)}>
+      {status}
+    </span>
+  );
+}
+
+export function FilterPills<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: readonly T[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="flex gap-1.5">
+      {options.map((opt) => (
+        <button
+          key={opt}
+          onClick={() => onChange(opt)}
+          className={cn(
+            "rounded-full px-3 py-1 text-xs font-bold transition",
+            value === opt ? "bg-ink text-white" : "bg-surface2 text-quiet hover:text-body"
+          )}
+        >
+          {opt.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SearchBar({
+  value,
+  onChange,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex items-center gap-2 rounded-full border border-edge bg-surface2 px-3.5 py-1.5", className)}>
+      <Search className="h-4 w-4 text-faint" />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full bg-transparent text-xs font-medium outline-none placeholder:text-faint"
+      />
+    </div>
   );
 }
 

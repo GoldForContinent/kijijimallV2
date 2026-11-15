@@ -5,7 +5,7 @@ import { LayoutDashboard, ClipboardList, Bike, Receipt, BadgeCheck, Stethoscope,
 import { cn, ksh, timeAgo } from "@/lib/utils";
 import { Button, Card, Chip, EmptyState, Field, Notice, Skeleton, SkeletonCircle, SkeletonText, inputCls } from "@/components/ui";
 import type { AData, AStore, AHousing, AViewingRequest, AKitchenOrder, AOrder, AConsultation, AListing, ARider } from "./adminTypes";
-import { Tile, PanelHead, Input, ColorInput, IconBtn } from "./adminShared";
+import { Tile, PanelHead, Input, ColorInput, IconBtn, FilterPills, SearchBar } from "./adminShared";
 
 
 export function CommunityTab({ data, act }: { data: AData; act: (a: string, p?: Record<string, unknown>) => Promise<boolean> }) {
@@ -28,35 +28,14 @@ export function CommunityTab({ data, act }: { data: AData; act: (a: string, p?: 
           title="Community Marketplace & Services Moderation Desk"
           sub="Monitor peer-to-peer listings (farm produce, second-hand goods) and local service providers (fundis, salons)."
         />
-        <div className="flex gap-1.5">
-          {[
-            { id: "all", label: "ALL" },
-            { id: "item", label: "ITEMS" },
-            { id: "service", label: "SERVICES" },
-          ].map((k) => (
-            <button
-              key={k.id}
-              onClick={() => setKindFilter(k.id)}
-              className={cn(
-                "rounded-full px-3 py-1 text-xs font-bold transition",
-                kindFilter === k.id ? "bg-ink text-white" : "bg-surface2 text-quiet hover:text-body"
-              )}
-            >
-              {k.label}
-            </button>
-          ))}
-        </div>
+        <FilterPills value={kindFilter} options={["all", "item", "service"] as const} onChange={setKindFilter} />
       </div>
-
-      <div className="mt-3.5 flex items-center gap-2 rounded-full border border-edge bg-surface2 px-3.5 py-1.5">
-        <Search className="h-4 w-4 text-faint" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by listing title or seller phoneâ€¦"
-          className="w-full bg-transparent text-xs font-medium outline-none placeholder:text-faint"
-        />
-      </div>
+      <SearchBar
+        value={search}
+        onChange={setSearch}
+        placeholder="Search by listing title or seller phone…"
+        className="mt-3.5"
+      />
 
       <div className="mt-4 space-y-3">
         {list.map((l) => (
@@ -111,6 +90,7 @@ export function CommunityTab({ data, act }: { data: AData; act: (a: string, p?: 
 }
 
 /* ================= TAB 9: HOT DEALS ================= */
+
 
 
 
