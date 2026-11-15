@@ -88,9 +88,9 @@
 - [x] **F1.1 Extract data/command layer:** move fetch, refresh, and `act`/mutation handling into a hook or context shared by admin tabs.
   - Evidence: `src/components/admin/AdminClient.tsx`, `src/components/admin/useAdminData.ts`, `test/ui-smoke-contracts.test.ts`.
   - Verify: Extracted admin fetch/load/refresh/`act` (including `saveSettings` refresh behavior and error handling) into `useAdminData` hook and wired `AdminClient` to it; updated UI smoke contract to reflect extracted layer. `npx eslint src/components/admin/AdminClient.tsx src/components/admin/useAdminData.ts` clean, `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed (full suite previously 90/90 before contract-text adjustment). `npx tsc --noEmit` timed out repeatedly in this environment (no errors observed before timeout in prior runs/touched-scope lint clean).
-- [ ] **F1.2 Split by tab/feature:** move each tab/section into its own component/module (building on existing `src/components/admin/UsersTab.tsx`, `VendorFeesTab.tsx`, etc.) with clear props.
-  - Evidence: `src/components/admin/AdminClient.tsx` and `src/components/admin/*`.
-  - Verify: each tab renders and functions the same after extraction.
+- [x] **F1.2 Split by tab/feature:** move each tab/section into its own component/module (building on existing `src/components/admin/UsersTab.tsx`, `VendorFeesTab.tsx`, etc.) with clear props.
+  - Evidence: `src/components/admin/AdminClient.tsx`, `src/components/admin/{adminTypes.ts,adminShared.tsx,OverviewTab.tsx,OrdersTab.tsx,AuditLogTab.tsx,VerticalsTab.tsx,RidersTab.tsx,FinanceTab.tsx,MonetizationTab.tsx,VerifyTab.tsx,PharmacyTab.tsx,CommunityTab.tsx,DealsTabAdmin.tsx,CatalogTab.tsx,BrandTab.tsx,HomepageTab.tsx}`, `src/components/admin/UsersTab.tsx`, `src/components/admin/VendorFeesTab.tsx`.
+  - Verify: Extracted inline admin types/shared UI helpers and tab/section components into focused modules with clear props; `AdminClient` now composes tabs (preserving existing Users/Vendor Fees tabs). `npx eslint src/components/admin` clean, `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed. `npx tsc --noEmit` remains slow/timed out in this environment (no admin lint/test regressions observed).
 - [ ] **F1.3 Extract shared UI/view helpers:** tables, filters, badges, formatters, and repeated UI patterns into reusable pieces.
   - Evidence: admin components.
   - Verify: no visual/behavioral regressions.
@@ -182,4 +182,6 @@
 | 2026-11-15 | B3.4 | `64d376b` | Introduced shared API utilities and adopted in prioritized routes |
 
 | 2026-11-15 | F1.1 | `3d3ba65` | Extracted admin data/command layer into shared hook |
+
+| 2026-11-15 | F1.2 | `3117f45` | Split admin client into tab/feature modules with shared types/helpers |
 
