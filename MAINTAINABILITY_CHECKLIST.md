@@ -33,9 +33,9 @@
 - [x] **T2.1 Define and enforce "thin handler/component" conventions:** routes parse/authorize/delegate/respond; domain logic lives in `src/lib`/`src/server` modules; UI components split by concern.
   - Evidence: `AGENTS.md` (working rules, "Code structure & conventions" section) and module-boundary patterns to be applied in subsequent refactors.
   - Verify: Conventions documented in `AGENTS.md` for new/touched code (thin API handlers, domain logic in `src/lib`/`src/server`, shared guards/validation, UI split by concern/incremental extraction, behavior-preserving refactors with safety-net checks). Enforcement continues via code review/refactor checklist items and T2.2 quality gates.
-- [ ] **T2.2 Ratchet quality gates:** ensure `tsc --noEmit`, `npm test`, and lint run reliably (CI or pre-push routine) and fix lint/type issues in touched files as you go.
-  - Evidence: `package.json`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`.
-  - Verify: checks pass on each refactor commit.
+- [x] **T2.2 Ratchet quality gates:** ensure `tsc --noEmit`, `npm test`, and lint run reliably (CI or pre-push routine) and fix lint/type issues in touched files as you go.
+  - Evidence: `.github/workflows/ci.yml`, `package.json` (`check` script), `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, `src/app/api/pharmacy/route.ts`, `src/app/api/rider/route.ts`.
+  - Verify: `npm run typecheck` clean (fixed pre-existing duplicate `user` in pharmacy route and missing `zones`/`stores` imports in rider route); `npm test` 90/90 passing; `npm run lint` now runs to completion with a pre-existing baseline of repo-wide errors/warnings (no lint issues in touched pharmacy/rider files). Added CI workflow (`push`/`PR` to `dev`/`main`) running typecheck + tests as gates and lint as a visible non-blocking ratchet step; added `npm run check` for local routine. **Follow-up:** ratchet lint baseline down (fix in touched files / C2.3) and make lint blocking once clean.
 
 ---
 
@@ -161,6 +161,7 @@
 
 | Date | Item(s) | Commit | Notes |
 |---|---|---|---|
-| 2026-11-15 | T1.1 | `9c7e6bb` | Added critical-flow characterization tests (pricing/fees, order access, payment-claim route behavior) — 71/71 tests pass |
-| 2026-11-15 | T1.2 | `0c47312` | Added authz/session route-handler tests (admin/vendor/rider guards, session route behavior) — 85/85 tests pass |
-| 2026-11-15 | T1.3 | `151f5de` | Added lightweight UI smoke/contract checks for admin/vendor/checkout-tracking flows — 90/90 tests pass |
+| 2026-11-15 | T1.1 | `9c7e6bb` | Added critical-flow characterization tests (pricing/fees, order access, payment-claim route behavior) ï¿½ 71/71 tests pass |
+| 2026-11-15 | T1.2 | `0c47312` | Added authz/session route-handler tests (admin/vendor/rider guards, session route behavior) ï¿½ 85/85 tests pass |
+| 2026-11-15 | T1.3 | `151f5de` | Added lightweight UI smoke/contract checks for admin/vendor/checkout-tracking flows ï¿½ 90/90 tests pass |
+| 2026-11-15 | T2.2 | `b93ce7e` | Added CI/check quality gates; typecheck fixed/passing, tests passing, lint runnable with baseline ratchet noted |

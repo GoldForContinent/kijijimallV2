@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { adminAuditLog, authEvents, orders, riders } from "@/db/schema";
+import { adminAuditLog, authEvents, orders, riders, stores, zones } from "@/db/schema";
 import { and, asc, count, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { getAdminViewMode } from "@/lib/adminView";
 import { getSessionUser } from "@/lib/session";

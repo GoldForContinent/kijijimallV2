@@ -87,7 +87,6 @@ export async function POST(req: Request) {
   if (image && image.length > MAX_IMAGE_CHARS)
     return NextResponse.json({ ok: false, error: "That image is too large — try a smaller photo." }, { status: 400 });
 
-  const user = await getSessionUser();
   const ref = makeRef();
   const user = await getSessionUser().catch(() => null);
   await db.insert(consultations).values({
