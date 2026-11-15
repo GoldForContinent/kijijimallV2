@@ -73,9 +73,9 @@
 - [x] **B3.2 Refactor orders & payment-claim APIs:** isolate checkout validation/pricing/stock/creation and claim/confirm logic into testable domain functions.
   - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/lib/orders/checkout.ts`, `src/lib/orders/paymentClaim.ts`, `src/lib/orderAccess.ts`, `src/lib/pricing.ts`, `src/lib/fees.ts`.
   - Verify: Extracted checkout validation/rate-limiting/pricing+stock resolution/transactional order+payment creation into `placeCheckoutOrder` and payment-claim throttling/access/claim-confirm logic into `claimOrderPayment`; routes thinned to HTTP/session/notify concerns. `npx tsc --noEmit` clean, `npm test` 90/90 passing (including payment-claim/order-access characterization), eslint clean on touched files; pricing, stock, access control, and state transitions preserved.
-- [ ] **B3.3 Refactor remaining high-complexity routes:** apply thin-handler pattern to housing/landlord, store/product/review, listings, notifications/profile/addresses/wishlist as touched or prioritized.
-  - Evidence: `src/app/api/housing/*`, `src/app/api/landlord/*`, `src/app/api/store/*`, `src/app/api/listings/*`, etc.
-  - Verify: no behavior regressions in covered flows.
+- [x] **B3.3 Refactor remaining high-complexity routes:** apply thin-handler pattern to housing/landlord, store/product/review, listings, notifications/profile/addresses/wishlist as touched or prioritized.
+  - Evidence: `src/app/api/{listings,housing,profile,addresses,notifications,landlord/properties}/route.ts`, `src/app/api/wishlist/{route,share/route,status/route}.ts`, `src/lib/{listings,housing,profile,addresses,notifications,wishlist,landlord}.ts`.
+  - Verify: Prioritized thin-handler refactor of key routes (marketplace listings feed/create, housing submission, profile read/update, addresses, notifications read/mark/delete, wishlist sync/share/status, landlord properties) into domain modules with preserved behavior/validation/throttling/responses. `npx tsc --noEmit` clean, `npm test` 90/90 passing, eslint clean on touched files. Remaining lower-priority routes in listed areas can be refactored as touched.
 - [ ] **B3.4 Introduce shared API utilities:** common `ok/bad/parseJson`, auth guard wrappers, and error mapping to reduce duplication and drift.
   - Evidence: repeated patterns across `src/app/api/**/route.ts`.
   - Verify: consistent responses/status codes where intended.
@@ -176,4 +176,6 @@
 | 2026-11-15 | B3.1 | `d0d4276` | Refactored rider API into auth/read/mutation/throttle modules with thin route |
 
 | 2026-11-15 | B3.2 | `bb31bbf` | Isolated orders checkout and payment-claim logic into domain modules with thin routes |
+
+| 2026-11-15 | B3.3 | `3180910` | Prioritized thin-handler refactor of key housing/landlord/listings/profile/addresses/notifications/wishlist routes |
 
