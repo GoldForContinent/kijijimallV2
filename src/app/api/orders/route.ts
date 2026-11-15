@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { orders, stores } from "@/db/schema";
@@ -7,6 +7,7 @@ import { normalisePhone } from "@/lib/auth";
 import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp, placeCheckoutOrder, type OrderBody } from "@/lib/orders/checkout";
+import { toOrderHistoryItems } from "@/lib/orders/mappers";
 
 export const dynamic = "force-dynamic";
 
@@ -40,14 +41,7 @@ export async function GET(req: Request) {
 
   return NextResponse.json({
     ok: true,
-    data: rows.map((o) => ({
-      id: o.id,
-      orderNo: o.orderNo,
-      total: o.total,
-      status: o.status,
-      storeName: o.storeName,
-      createdAt: o.createdAt.toISOString(),
-    })),
+    data: toOrderHistoryItems(rows),
   });
 }
 
@@ -76,7 +70,7 @@ export async function POST(req: Request) {
   void notifyByPhone(
     result.customerPhone,
     "Order placed",
-    `${result.storeName} — ${result.orderNo} • KSh ${result.total}. We'll update you as it moves.`,
+    `${result.storeName} — ${result.orderNo} — KSh ${result.total}. We'll update you as it moves.`,
     `/order/${result.orderId}?t=${result.token}`
   );
 
