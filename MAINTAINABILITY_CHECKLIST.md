@@ -76,9 +76,9 @@
 - [x] **B3.3 Refactor remaining high-complexity routes:** apply thin-handler pattern to housing/landlord, store/product/review, listings, notifications/profile/addresses/wishlist as touched or prioritized.
   - Evidence: `src/app/api/{listings,housing,profile,addresses,notifications,landlord/properties}/route.ts`, `src/app/api/wishlist/{route,share/route,status/route}.ts`, `src/lib/{listings,housing,profile,addresses,notifications,wishlist,landlord}.ts`.
   - Verify: Prioritized thin-handler refactor of key routes (marketplace listings feed/create, housing submission, profile read/update, addresses, notifications read/mark/delete, wishlist sync/share/status, landlord properties) into domain modules with preserved behavior/validation/throttling/responses. `npx tsc --noEmit` clean, `npm test` 90/90 passing, eslint clean on touched files. Remaining lower-priority routes in listed areas can be refactored as touched.
-- [ ] **B3.4 Introduce shared API utilities:** common `ok/bad/parseJson`, auth guard wrappers, and error mapping to reduce duplication and drift.
-  - Evidence: repeated patterns across `src/app/api/**/route.ts`.
-  - Verify: consistent responses/status codes where intended.
+- [x] **B3.4 Introduce shared API utilities:** common `ok/bad/parseJson`, auth guard wrappers, and error mapping to reduce duplication and drift.
+  - Evidence: `src/lib/api.ts`, adopted in `src/app/api/{profile,notifications,addresses,landlord/properties,listings,housing}/route.ts`, `src/app/api/wishlist/{route,share/route,status/route}.ts`.
+  - Verify: Added shared helpers (`ok/bad/fromResult/parseJson/fail`) and refactored prioritized/touched routes to use them, reducing repeated JSON parse/error/response mapping while preserving response shapes and status codes. `npx tsc --noEmit` clean, `npm test` 90/90 passing, eslint clean on touched files. Remaining routes can adopt incrementally.
 
 ---
 
@@ -178,4 +178,6 @@
 | 2026-11-15 | B3.2 | `bb31bbf` | Isolated orders checkout and payment-claim logic into domain modules with thin routes |
 
 | 2026-11-15 | B3.3 | `3180910` | Prioritized thin-handler refactor of key housing/landlord/listings/profile/addresses/notifications/wishlist routes |
+
+| 2026-11-15 | B3.4 | `64d376b` | Introduced shared API utilities and adopted in prioritized routes |
 
