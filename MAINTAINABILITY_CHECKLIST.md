@@ -25,9 +25,9 @@
 - [x] **T1.2 Add route/handler tests for authz & session rules:** cover admin/vendor/rider guards, order access (`canSeeOrder`), and session remember/inactivity behavior.
   - Evidence: `test/authz-session-routes.test.ts`, `test/critical-flows-characterization.test.ts` (`canSeeOrder`), `test/security.test.ts` (session encode/decode/inactivity/max-age rules), `src/app/api/admin/route.ts`, `src/app/api/vendor/route.ts`, `src/app/api/rider/route.ts`, `src/lib/orderAccess.ts`, `src/lib/session.ts`, `src/app/api/session/route.ts`.
   - Verify: `npm test` (85/85) passes. Added mocked route/handler tests for admin/vendor/rider authz guards (unauthenticated/non-role/no-store cases, explicit admin rider-view requirement) and `GET /api/session` behavior (401+cookie clear, throttle 429, inactivity sliding/refresh cookie and remember/admin inactivity policy reporting). `canSeeOrder` and session policy primitives were characterized in T1.1/security tests. **Follow-up:** expand positive/edge route paths (authorized vendor/rider/admin success payloads, expired/revoked session DB-backed cases) as mocking/harness evolves.
-- [ ] **T1.3 Add smoke/contract checks for high-risk UI flows:** at least lightweight component/integration or scripted checks for admin console actions, vendor dashboard actions, and checkout/tracking.
-  - Evidence: `src/components/admin/AdminClient.tsx`, `src/components/admin/*`, `src/components/vendor/*`, `src/components/checkout/*`, `src/components/OrderTracker.tsx`, `src/components/PaymentClaim.tsx`.
-  - Verify: key interactions still work after refactors.
+- [x] **T1.3 Add smoke/contract checks for high-risk UI flows:** at least lightweight component/integration or scripted checks for admin console actions, vendor dashboard actions, and checkout/tracking.
+  - Evidence: `test/ui-smoke-contracts.test.ts`, `src/components/admin/AdminClient.tsx`, `src/components/admin/*`, `src/components/vendor/*`, `src/components/checkout/*`, `src/components/OrderTracker.tsx`, `src/components/PaymentClaim.tsx`.
+  - Verify: `npm test` (90/90) passes. Added lightweight scripted smoke/contract checks asserting key UI modules/exports and high-risk flow contracts (admin console actions/API/audit and user/fee sub-tabs, vendor dashboard/shared action contracts and `/api/vendor` wiring, checkout `/api/orders` flow, order tracking `/api/order/:id/track` + `PaymentClaim` `/api/orders/payment-claim`). **Follow-up:** add browser/component interaction tests (RTL/jsdom) for deeper behavior coverage when test harness is introduced.
 
 ### T2. Refactoring guardrails
 - [ ] **T2.1 Define and enforce â€œthin handler/componentâ€ conventions:** routes parse/authorize/delegate/respond; domain logic lives in `src/lib`/`src/server` modules; UI components split by concern.
@@ -162,4 +162,5 @@
 | Date | Item(s) | Commit | Notes |
 |---|---|---|---|
 | 2026-11-15 | T1.1 | `9c7e6bb` | Added critical-flow characterization tests (pricing/fees, order access, payment-claim route behavior) — 71/71 tests pass |
-| 2026-11-15 | T1.2 | `c9927b3` | Added authz/session route-handler tests (admin/vendor/rider guards, session route behavior) — 85/85 tests pass |
+| 2026-11-15 | T1.2 | `0c47312` | Added authz/session route-handler tests (admin/vendor/rider guards, session route behavior) — 85/85 tests pass |
+| 2026-11-15 | T1.3 | `151f5de` | Added lightweight UI smoke/contract checks for admin/vendor/checkout-tracking flows — 90/90 tests pass |
