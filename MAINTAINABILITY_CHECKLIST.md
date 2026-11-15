@@ -1,4 +1,4 @@
-# Maintainability & Code-Cleaning Checklist
+﻿# Maintainability & Code-Cleaning Checklist
 
 > Work through this list **one item at a time** (after the security checklist, unless a small refactor is required to implement a security fix safely). Mark an item done (`- [x]`) only after the change is implemented, behavior-preserving checks pass (typecheck/tests/manual verification), and committed.
 >
@@ -12,25 +12,25 @@
 
 - [ ] = not started / in progress
 - [x] = done and verified (no behavior change intended)
-- Default workflow per item: **add/confirm tests or characterization checks → extract/move in small steps → keep handlers/components thin → verify → commit → check off**.
+- Default workflow per item: **add/confirm tests or characterization checks â†’ extract/move in small steps â†’ keep handlers/components thin â†’ verify â†’ commit â†’ check off**.
 
 ---
 
-## P0 — Safety net (do before or alongside refactors)
+## P0 â€” Safety net (do before or alongside refactors)
 
 ### T1. Characterization & regression tests
 - [x] **T1.1 Add API characterization tests for critical flows:** lock in current behavior for checkout/order creation, order/payment claim & vendor confirmation, fee accrual/settlement, and key admin mutations.
   - Evidence: `test/critical-flows-characterization.test.ts`, `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/app/api/vendor/route.ts`, `src/app/api/admin/route.ts`, `src/lib/fees.ts`, `src/lib/pricing.ts`, `src/lib/orderAccess.ts`.
   - Verify: `npm test` (71/71) passes. Added characterization for checkout pricing/fee math and fee-term snapshots (`pricing`), agreement/hash evidence, `canSeeOrder` access rules, and `POST /api/orders/payment-claim` handler behavior (validation, authz/token access, already-paid, claim recording) via mocked route tests. **Follow-up:** deeper DB-backed/route characterization for checkout order creation, vendor payment confirmation, fee accrual/settlement mutations, and key admin mutations remains to expand under T1.2/T1.3/refactor safety net as harness improves.
-- [ ] **T1.2 Add route/handler tests for authz & session rules:** cover admin/vendor/rider guards, order access (`canSeeOrder`), and session remember/inactivity behavior.
-  - Evidence: `src/app/api/admin/*`, `src/app/api/vendor/route.ts`, `src/app/api/rider/route.ts`, `src/lib/orderAccess.ts`, `src/lib/session.ts`, `src/app/api/session/route.ts`.
-  - Verify: authorized/unauthorized/expired cases behave as today (or as intentionally fixed).
+- [x] **T1.2 Add route/handler tests for authz & session rules:** cover admin/vendor/rider guards, order access (`canSeeOrder`), and session remember/inactivity behavior.
+  - Evidence: `test/authz-session-routes.test.ts`, `test/critical-flows-characterization.test.ts` (`canSeeOrder`), `test/security.test.ts` (session encode/decode/inactivity/max-age rules), `src/app/api/admin/route.ts`, `src/app/api/vendor/route.ts`, `src/app/api/rider/route.ts`, `src/lib/orderAccess.ts`, `src/lib/session.ts`, `src/app/api/session/route.ts`.
+  - Verify: `npm test` (85/85) passes. Added mocked route/handler tests for admin/vendor/rider authz guards (unauthenticated/non-role/no-store cases, explicit admin rider-view requirement) and `GET /api/session` behavior (401+cookie clear, throttle 429, inactivity sliding/refresh cookie and remember/admin inactivity policy reporting). `canSeeOrder` and session policy primitives were characterized in T1.1/security tests. **Follow-up:** expand positive/edge route paths (authorized vendor/rider/admin success payloads, expired/revoked session DB-backed cases) as mocking/harness evolves.
 - [ ] **T1.3 Add smoke/contract checks for high-risk UI flows:** at least lightweight component/integration or scripted checks for admin console actions, vendor dashboard actions, and checkout/tracking.
   - Evidence: `src/components/admin/AdminClient.tsx`, `src/components/admin/*`, `src/components/vendor/*`, `src/components/checkout/*`, `src/components/OrderTracker.tsx`, `src/components/PaymentClaim.tsx`.
   - Verify: key interactions still work after refactors.
 
 ### T2. Refactoring guardrails
-- [ ] **T2.1 Define and enforce “thin handler/component” conventions:** routes parse/authorize/delegate/respond; domain logic lives in `src/lib`/`src/server` modules; UI components split by concern.
+- [ ] **T2.1 Define and enforce â€œthin handler/componentâ€ conventions:** routes parse/authorize/delegate/respond; domain logic lives in `src/lib`/`src/server` modules; UI components split by concern.
   - Evidence: `AGENTS.md` (working rules) and new module boundaries established during refactors.
   - Verify: convention documented and applied to new/touched code.
 - [ ] **T2.2 Ratchet quality gates:** ensure `tsc --noEmit`, `npm test`, and lint run reliably (CI or pre-push routine) and fix lint/type issues in touched files as you go.
@@ -39,7 +39,7 @@
 
 ---
 
-## P1 — Backend: split large route handlers
+## P1 â€” Backend: split large route handlers
 
 ### B1. Admin API (`src/app/api/admin/route.ts`, ~1553 lines, large `GET` + ~45-case `POST`)
 - [ ] **B1.1 Extract shared admin infrastructure:** move `requireAdmin`, `auditLog`, common response helpers, and shared parsing/validation into a dedicated module.
@@ -82,7 +82,7 @@
 
 ---
 
-## P2 — Frontend: split large components
+## P2 â€” Frontend: split large components
 
 ### F1. Admin console UI (`src/components/admin/AdminClient.tsx`, ~3245 lines)
 - [ ] **F1.1 Extract data/command layer:** move fetch, refresh, and `act`/mutation handling into a hook or context shared by admin tabs.
@@ -102,13 +102,13 @@
 - [ ] **F2.2 Split `AccountClient.tsx` (~1607):** separate profile, addresses, orders/history, favorites/wishlist, posts/listings, security/settings into focused components.
   - Evidence: `src/components/account/AccountClient.tsx`.
   - Verify: account tabs and actions behave the same (including admin view-mode behavior).
-- [ ] **F2.3 Tidy other large UI modules as touched:** e.g. `Header.tsx`, `rider/RiderClient.tsx`, `community/*`, `store/*`, `OrderTracker.tsx` — extract subcomponents/hooks incrementally.
+- [ ] **F2.3 Tidy other large UI modules as touched:** e.g. `Header.tsx`, `rider/RiderClient.tsx`, `community/*`, `store/*`, `OrderTracker.tsx` â€” extract subcomponents/hooks incrementally.
   - Evidence: respective large files in `src/components/**`.
   - Verify: no regressions in touched flows.
 
 ---
 
-## P3 — Types, boundaries, and shared domain logic
+## P3 â€” Types, boundaries, and shared domain logic
 
 ### D1. Typed contracts
 - [ ] **D1.1 Define typed request/response contracts for key APIs:** shared DTO/types (or a single source) for admin, vendor, orders, and session-facing endpoints.
@@ -128,7 +128,7 @@
 
 ---
 
-## P4 — Data, cleanup, and hygiene
+## P4 â€” Data, cleanup, and hygiene
 
 ### C1. Schema & data organization
 - [ ] **C1.1 Organize schema by domain (when safe):** split `src/db/schema.pg.ts` into domain modules with a single re-export entrypoint, backed by tests covering queries/migrations.
@@ -158,6 +158,8 @@
 
 ## Completion log
 
+
 | Date | Item(s) | Commit | Notes |
 |---|---|---|---|
-| 2026-11-15 | T1.1 | `d34e3f7` | Added critical-flow characterization tests (pricing/fees, order access, payment-claim route behavior) — 71/71 tests pass |
+| 2026-11-15 | T1.1 | `9c7e6bb` | Added critical-flow characterization tests (pricing/fees, order access, payment-claim route behavior) — 71/71 tests pass |
+| 2026-11-15 | T1.2 | `c9927b3` | Added authz/session route-handler tests (admin/vendor/rider guards, session route behavior) — 85/85 tests pass |
