@@ -23,6 +23,7 @@ import { feePerUnit } from "@/lib/pricing";
 import { accrueOrderFee, vendorFeeBalance } from "@/lib/fees";
 import { acceptAgreement, currentAgreement, vendorAgreementStatus } from "@/lib/agreement";
 import { rejectCrossSite } from "@/lib/csrf";
+import { getMyVendorStore } from "@/lib/vendorAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -77,27 +78,8 @@ function vendorFeeFor(store: typeof stores.$inferSelect, price: number): number 
 }
 
 async function myStore() {
-  const user = await getSessionUser();
-  if (!user) return { error: "Not signed in" as const, user: null, store: null };
-  if (user.role === "customer") return { error: "Not a vendor account" as const, user, store: null };
-  let store: typeof stores.$inferSelect | undefined;
-  if (user.storeId) {
-    [store] = await db.select().from(stores).where(eq(stores.id, user.storeId));
-  }
-  if (!store) {
-    /* the account may still own a store it has not "selected" yet */
-    [store] = await db.select().from(stores).where(eq(stores.ownerId, user.id));
-  }
-  /* Admins may inspect the vendor console against the first store. Everyone
-     else must actually own a store — never fall back to store #1, which used
-     to hand landlords and riders another vendor's orders and catalogue. */
-  if (!store && user.role === "admin") {
-    [store] = await db.select().from(stores).orderBy(sql`id`);
-  }
-  if (!store) return { error: "No store linked to this account" as const, user, store: null };
-  return { error: null, user, store };
+  return getMyVendorStore();
 }
-
 export async function GET() {
   const auth = await myStore();
   if (auth.error) return NextResponse.json({ ok: false, error: auth.error }, { status: 403 });

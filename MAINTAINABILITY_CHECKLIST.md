@@ -56,9 +56,9 @@
   - Verify: Added shared boundary parsing/validation helpers and per-action typed input parsing for admin mutation handlers (content/settings, users, moderation/agreements/listings/consults, catalog/verification/store ops, orders/riders, fees/monetization). `npx tsc --noEmit` clean and `npm test` 90/90 passing; existing valid inputs and response behavior preserved, with more consistent input normalization/parsing at the boundary.
 
 ### B2. Vendor API (`src/app/api/vendor/route.ts`, ~694 lines)
-- [ ] **B2.1 Extract vendor auth/store resolution:** isolate `myStore`/ownership checks into a reusable, testable module.
-  - Evidence: `src/app/api/vendor/route.ts`.
-  - Verify: same access rules (vendor/admin/ownership) preserved.
+- [x] **B2.1 Extract vendor auth/store resolution:** isolate `myStore`/ownership checks into a reusable, testable module.
+  - Evidence: `src/lib/vendorAuth.ts`, `src/app/api/vendor/route.ts`.
+  - Verify: Extracted `myStore`/ownership resolution logic into `src/lib/vendorAuth.ts` (`getMyVendorStore`) with same access rules and error messages (not signed in, customer blocked, linked/owned store resolution, admin fallback to first store for inspection). Vendor route now delegates to shared module. `npx tsc --noEmit` clean and `npm test` 90/90 passing.
 - [ ] **B2.2 Separate vendor read models from mutations:** split dashboard/read assembly and mutation handlers (products, categories, orders, pricing/fees, agreements/settings) into focused modules.
   - Evidence: `src/app/api/vendor/route.ts` `GET`/`POST`.
   - Verify: responses and side effects unchanged.
@@ -169,3 +169,4 @@
 | 2026-11-15 | B1.2 | `a0211cd` | Split admin POST mutations into domain modules with thin dispatcher in route |
 | 2026-11-15 | B1.3 | `2651681` | Extracted admin dashboard GET aggregation/export into dedicated module with thin route |
 | 2026-11-15 | B1.4 | `61a76d0` | Standardized admin mutation boundary parsing/validation with shared helpers and typed inputs |
+| 2026-11-15 | B2.1 | (this commit) | Extracted vendor auth/store resolution into reusable module src/lib/vendorAuth.ts |
