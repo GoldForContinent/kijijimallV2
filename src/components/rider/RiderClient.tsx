@@ -1,4 +1,4 @@
-"use client";
+﻿use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -21,80 +21,9 @@ import { cn, ksh, timeAgo } from "@/lib/utils";
 import { useKeyboardShortcuts } from "@/lib/keyboard";
 import { Button, Card, Chip, EmptyState, Notice, Skeleton, SkeletonCircle, SkeletonText } from "@/components/ui";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-
-interface RiderProfile {
-  id: number;
-  name: string;
-  phone: string;
-  zoneId: number;
-  zoneName: string;
-  isActive: boolean;
-  jobsCount: number;
-}
-
-interface RItem {
-  productId: number;
-  dealId?: number;
-  name: string;
-  image?: string;
-  price: number;
-  qty: number;
-  options?: string;
-  storeId: number;
-  storeSlug: string;
-  storeName: string;
-}
-
-interface RJob {
-  id: number;
-  orderNo: string;
-  storeId: number;
-  flowType: string;
-  status: string;
-  customerName: string;
-  customerPhone: string;
-  address: string;
-  notes: string;
-  items: RItem[];
-  itemCount: number;
-  subtotal: number;
-  deliveryFee: number;
-  total: number;
-  paymentMethod: string;
-  paymentStatus: string;
-  deliveryOtp?: string;
-  statusLog?: { status: string; at: string; note?: string }[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-interface RPool {
-  id: number;
-  orderNo: string;
-  storeId: number;
-  flowType: string;
-  status: string;
-  customerName: string;
-  customerPhone: string;
-  address: string;
-  notes: string;
-  items: RItem[];
-  itemCount: number;
-  subtotal: number;
-  deliveryFee: number;
-  total: number;
-  paymentMethod: string;
-  paymentStatus: string;
-  createdAt: string;
-}
-
-interface RData {
-  rider: RiderProfile;
-  jobs: RJob[];
-  pool: RPool[];
-  stores: Record<number, { name: string; slug: string; phone: string }>;
-  stats: { active: number; delivering: number; completedToday: number; codDue: number };
-}
+import type { RData, RJob, RPool } from "./riderTypes";
+import { JobCard } from "./JobCard";
+import { RiderTile as Tile } from "./RiderTile";
 
 export function RiderClient() {
   const [data, setData] = useState<RData | null>(null);
@@ -167,7 +96,7 @@ export function RiderClient() {
     };
   }, [load, handleLoaded]);
 
-  /* Live rider location sharing — posts lat/lng to the server while a delivery is active */
+  /* Live rider location sharing â€” posts lat/lng to the server while a delivery is active */
   useEffect(() => {
     if (!sharingLocation || !data?.rider.isActive || !navigator.geolocation) return;
 
@@ -297,7 +226,7 @@ export function RiderClient() {
             <div>
               <p className="font-display font-extrabold">Earnings</p>
               <p className="flex items-center gap-1.5 text-xs text-quiet">
-                {ksh(totalEarned)} earned from delivery fees · {ksh(data.stats.codDue)} COD outstanding
+                {ksh(totalEarned)} earned from delivery fees Â· {ksh(data.stats.codDue)} COD outstanding
               </p>
             </div>
           </div>
@@ -319,7 +248,7 @@ export function RiderClient() {
             <div>
               <p className="font-display font-extrabold">{data.rider.name}</p>
               <p className="flex items-center gap-1.5 text-xs text-quiet">
-                <MapPin className="h-3.5 w-3.5" /> {data.rider.zoneName} · <a href={`tel:${data.rider.phone}`} className="hover:text-body">{data.rider.phone}</a>
+                <MapPin className="h-3.5 w-3.5" /> {data.rider.zoneName} Â· <a href={`tel:${data.rider.phone}`} className="hover:text-body">{data.rider.phone}</a>
               </p>
             </div>
           </div>
@@ -413,7 +342,7 @@ export function RiderClient() {
             <EmptyState
               icon={<Clock className="h-6 w-6" />}
               title="No orders ready yet"
-              sub="Check back shortly — vendors mark orders ready as they pack."
+              sub="Check back shortly â€” vendors mark orders ready as they pack."
             />
           )}
           {pool.map((job) => {
@@ -429,7 +358,7 @@ export function RiderClient() {
                       </span>
                     </div>
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-quiet">
-                      <Store className="h-3.5 w-3.5" /> {store?.name ?? "Store"} · {timeAgo(job.createdAt)}
+                      <Store className="h-3.5 w-3.5" /> {store?.name ?? "Store"} Â· {timeAgo(job.createdAt)}
                     </p>
                   </div>
                   <span className="price font-display text-lg font-extrabold">{ksh(job.total)}</span>
@@ -439,7 +368,7 @@ export function RiderClient() {
                   <div className="rounded-(--radius-sm) bg-surface2 p-2.5">
                     <p className="text-quiet">Drop-off</p>
                     <p className="mt-0.5 font-bold">{job.customerName}</p>
-                    <p className="text-quiet truncate">{job.address || "—"}</p>
+                    <p className="text-quiet truncate">{job.address || "â€”"}</p>
                   </div>
                   <div className="rounded-(--radius-sm) bg-surface2 p-2.5 text-right">
                     <p className="text-quiet">Items</p>
@@ -449,7 +378,7 @@ export function RiderClient() {
                 </div>
 
                 <Button full className="mt-3" onClick={() => act("acceptJob", { orderId: job.id })} disabled={busy === job.id || !data.rider.isActive}>
-                  {busy === job.id ? "Claiming…" : data.rider.isActive ? "Claim this job" : "Go on duty to claim"}
+                  {busy === job.id ? "Claimingâ€¦" : data.rider.isActive ? "Claim this job" : "Go on duty to claim"}
                 </Button>
               </Card>
             );
@@ -496,7 +425,7 @@ export function RiderClient() {
                 onChange={(e) => setReportIssueType(e.target.value)}
                 className="w-full rounded-(--radius-sm) border border-edge bg-surface2 px-4 py-2.5 text-sm"
               >
-                <option value="">Select an issue…</option>
+                <option value="">Select an issueâ€¦</option>
                 <option value="customer_not_home">Customer not home</option>
                 <option value="wrong_address">Wrong or incomplete address</option>
                 <option value="access_denied">Building/gate access denied</option>
@@ -510,7 +439,7 @@ export function RiderClient() {
                 value={reportNote}
                 onChange={(e) => setReportNote(e.target.value)}
                 rows={3}
-                placeholder="Additional details for the admin team…"
+                placeholder="Additional details for the admin teamâ€¦"
                 className="w-full rounded-(--radius-sm) border border-edge bg-surface2 px-4 py-2.5 text-sm"
               />
             </div>
@@ -520,7 +449,7 @@ export function RiderClient() {
                 disabled={busy === reportJobId || !reportIssueType.trim()}
                 onClick={handleReportIssue}
               >
-                {busy === reportJobId ? "Submitting…" : "Submit report"}
+                {busy === reportJobId ? "Submittingâ€¦" : "Submit report"}
               </Button>
               <button
                 onClick={() => setReportJobId(null)}
@@ -537,160 +466,4 @@ export function RiderClient() {
   );
 }
 
-function JobCard({
-  job,
-  store,
-  isHistory,
-  busy,
-  otp,
-  setOtp,
-  onClaim,
-  onDeliver,
-  onReportIssue,
-}: {
-  job: RJob;
-  store: { name: string; slug: string; phone: string } | undefined;
-  isHistory?: boolean;
-  busy: number | null;
-  otp: Record<number, string>;
-  setOtp: (v: (prev: Record<number, string>) => Record<number, string>) => void;
-  onClaim?: () => void;
-  onDeliver?: (otpValue: string) => void;
-  onReportIssue?: () => void;
-}) {
-  const isDelivering = job.status === "on_the_way";
-  const isReady = job.status === "ready";
-  return (
-    <Card key={job.id} className="p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="price font-extrabold">{job.orderNo}</span>
-            <span className="rounded-full bg-mist px-2 py-0.5 text-[10px] font-bold uppercase text-quiet">
-              {job.flowType}
-            </span>
-            <span
-              className={cn(
-                "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
-                isDelivering
-                  ? "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
-                  : isReady
-                    ? "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"
-                    : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-              )}
-            >
-              {isDelivering ? "ON THE WAY" : isReady ? "READY FOR PICKUP" : job.status.toUpperCase()}
-            </span>
-          </div>
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-quiet">
-            <Store className="h-3.5 w-3.5" /> {store?.name ?? "Store"} · {timeAgo(job.createdAt)}
-          </p>
-        </div>
-        <span className="price font-display text-lg font-extrabold">{ksh(job.total)}</span>
-      </div>
 
-      <div className="mt-3 rounded-(--radius-md) bg-surface2 p-3">
-        <p className="text-xs font-extrabold">Customer</p>
-        <p className="mt-1 text-sm font-bold">{job.customerName}</p>
-        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-quiet">
-          <Phone className="h-3.5 w-3.5" /> <a href={`tel:${job.customerPhone}`}>{job.customerPhone}</a>
-        </p>
-        <p className="mt-1.5 flex items-start gap-1.5 text-xs text-quiet">
-          <MapPin className="h-3.5 w-3.5 mt-0.5" /> <span>{job.address || "No address provided"}</span>
-        </p>
-        {job.notes && <p className="mt-1 text-xs italic text-quiet">Note: “{job.notes}”</p>}
-      </div>
-
-      <div className="mt-3 space-y-1.5">
-        <p className="text-[10px] font-extrabold uppercase tracking-wider text-quiet">Items ({job.itemCount})</p>
-        {job.items.map((it, idx) => (
-          <div key={idx} className="flex justify-between text-xs">
-            <span>
-              <span className="font-bold">{it.qty}x</span> {it.name}
-              {it.options && <span className="text-quiet"> ({it.options})</span>}
-            </span>
-            <span className="price font-bold">{ksh(it.price * it.qty)}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-(--radius-sm) border border-edge bg-surface p-2.5 text-xs">
-        <div>
-          <span className="text-quiet">Subtotal</span> <span className="price font-bold">{ksh(job.subtotal)}</span> ·{" "}
-          <span className="text-quiet">Delivery</span> <span className="price font-bold">{ksh(job.deliveryFee)}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="rounded-full bg-mist px-2 py-0.5 text-[10px] font-bold uppercase text-quiet">
-            {job.paymentMethod}
-          </span>
-          <span className="rounded-full bg-mist px-2 py-0.5 text-[10px] font-bold uppercase text-quiet">
-            {job.paymentStatus}
-          </span>
-        </div>
-      </div>
-
-      {!isHistory && isReady && (
-        <Button full className="mt-3" onClick={onClaim} disabled={busy === job.id}>
-          {busy === job.id ? "Claiming…" : "Claim & start delivery"}
-        </Button>
-      )}
-
-      {!isHistory && isDelivering && (
-        <div className="mt-3 space-y-2">
-          <div className="flex items-center gap-2 rounded-(--radius-md) border border-edge bg-surface2 p-2.5">
-            <KeyRound className="h-4 w-4" style={{ color: "var(--km-primary)" }} />
-            <input
-              value={otp[job.id] ?? ""}
-              onChange={(e) => setOtp((s) => ({ ...s, [job.id]: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
-              placeholder="Enter 6-digit delivery code"
-              className="w-full bg-transparent text-sm outline-none placeholder:text-faint"
-              maxLength={6}
-            />
-          </div>
-          <Button
-            full
-            onClick={() => onDeliver && onDeliver((otp[job.id] ?? "").trim())}
-            disabled={busy === job.id || !(otp[job.id] ?? "").trim()}
-          >
-            {busy === job.id ? "Verifying…" : "Mark delivered with OTP"}
-          </Button>
-          <p className="text-center text-[11px] text-quiet">Only hand over when the customer shares the code shown on their order.</p>
-        </div>
-      )}
-
-      {!isHistory && isDelivering && onReportIssue && (
-        <Button
-          full
-          className="mt-3 border border-amber-200 text-amber-700 hover:bg-amber-50 dark:border-amber-500/20 dark:text-amber-400"
-          onClick={onReportIssue}
-          disabled={busy === job.id}
-        >
-          {busy === job.id ? "Reporting…" : "Report issue with this delivery"}
-        </Button>
-      )}
-
-      {job.status === "delivered" && (
-        <div className="mt-3 flex items-center justify-center gap-1.5 rounded-(--radius-sm) bg-emerald-50 p-2 text-xs font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-          <CheckCircle2 className="h-4 w-4" /> Delivered — job complete
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function Tile({ icon, label, value, sub, hot }: { icon: React.ReactNode; label: string; value: string; sub: string; hot?: boolean }) {
-  return (
-    <Card className={cn("p-3", hot && "border-amber-200 bg-amber-50/40 dark:border-amber-500/20 dark:bg-amber-500/5")}>
-      <div className="flex items-center gap-2">
-        <span className={cn("flex h-8 w-8 items-center justify-center rounded-(--radius-sm)", hot ? "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300" : "tint")}>
-          {icon}
-        </span>
-        <div>
-          <p className="price text-base font-extrabold leading-none">{value}</p>
-          <p className="text-[10px] font-bold text-quiet">{label}</p>
-          <p className="text-[9px] text-faint">{sub}</p>
-        </div>
-      </div>
-    </Card>
-  );
-}

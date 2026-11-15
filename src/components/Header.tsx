@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -31,6 +31,8 @@ import { useCart } from "./cart/CartContext";
 import { useWishlist } from "./wishlist/WishlistContext";
 import { ThemeToggle } from "./ThemeToggle";
 import { cn } from "@/lib/utils";
+import { MenuItem } from "./header/MenuItem";
+import { ViewSwitcher } from "./header/ViewSwitcher";
 import type { NavItem } from "@/lib/settings";
 
 interface ZoneOpt {
@@ -148,7 +150,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [loggedOut, setLoggedOut] = useState(false);
 
-  // Header lives on every page (it's in the root layout) — clear the overlay
+  // Header lives on every page (it's in the root layout) â€” clear the overlay
   // whenever the route changes, otherwise it stays stuck with no refresh target.
   useEffect(() => {
     setLoggingOut(false);
@@ -166,7 +168,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
         body: JSON.stringify({ action: "logout" }),
       });
     } catch {
-      /* still show success — the cookie may already be expired */
+      /* still show success â€” the cookie may already be expired */
     }
     setLoggedOut(true);
     window.setTimeout(() => {
@@ -198,7 +200,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
             ) : (
               <>
                 <Loader2 className="anim-spin h-10 w-10" style={{ color: "var(--km-primary)" }} />
-                <p className="font-display mt-4 text-lg font-extrabold">Signing you out…</p>
+                <p className="font-display mt-4 text-lg font-extrabold">Signing you outâ€¦</p>
               </>
             )}
           </div>
@@ -326,7 +328,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
               </>
             )}
 
-            {/* account — three-dot menu */}
+            {/* account â€” three-dot menu */}
             <div className="relative hidden sm:block" ref={menuRef}>
               <button
                 onClick={() => setMenuOpen(!menuOpen)}
@@ -357,7 +359,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
                           <p className="truncate text-sm font-bold">{user.name}</p>
                           <p className="text-[11px] font-bold uppercase tracking-wider text-quiet">
                             {isAdminUser
-                              ? `Super admin · ${viewMode === "customer" ? "customer view" : viewMode === "rider" ? "rider view" : "admin view"}`
+                              ? `Super admin Â· ${viewMode === "customer" ? "customer view" : viewMode === "rider" ? "rider view" : "admin view"}`
                               : user.role === "vendor"
                                 ? "Vendor"
                                 : user.role === "rider"
@@ -532,7 +534,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search stores, food, items…"
+              placeholder="Search stores, food, itemsâ€¦"
               className="w-full rounded-full border border-edge bg-surface py-2.5 pl-10 pr-4 text-sm outline-none transition placeholder:text-faint focus:border-(--km-primary)/50"
               aria-label="Search"
             />
@@ -569,167 +571,6 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
   );
 }
 
-function MenuItem({
-  href,
-  onGo,
-  icon,
-  label,
-}: {
-  href: string;
-  onGo: () => void;
-  icon: React.ReactNode;
-  label: string;
-}) {
-  return (
-    <Link
-      href={href}
-      onClick={onGo}
-      className="tap flex items-center gap-2.5 rounded-(--radius-sm) px-3 py-2.5 text-sm font-semibold transition hover:bg-mist/60"
-    >
-      <span className="text-quiet">{icon}</span>
-      {label}
-      <ArrowRight className="ml-auto h-3.5 w-3.5 text-faint" />
-    </Link>
-  );
-}
 
-/** Lets an admin flip between admin, customer and rider experiences. */
-function ViewSwitcher({
-  view,
-  onChange,
-}: {
-  view: "admin" | "customer" | "rider";
-  onChange: (v: "admin" | "customer" | "rider") => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+export { BottomNav } from "./header/BottomNav";
 
-  useEffect(() => {
-    const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, []);
-
-  const label = view === "customer" ? "Customer view" : view === "rider" ? "Rider view" : "Admin view";
-  const Icon = view === "customer" ? User2 : view === "rider" ? Bike : ShieldCheck;
-
-  const options: { key: "admin" | "customer" | "rider"; label: string; sub: string; icon: React.ReactNode }[] = [
-    { key: "admin", label: "Admin view", sub: "Operations & controls", icon: <ShieldCheck className="h-4 w-4" /> },
-    { key: "customer", label: "Customer view", sub: "Browse, cart & checkout", icon: <User2 className="h-4 w-4" /> },
-    { key: "rider", label: "Rider view", sub: "Deliveries & fleet", icon: <Bike className="h-4 w-4" /> },
-  ];
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className={cn(
-          "tap flex h-9 items-center gap-1.5 rounded-full border bg-surface px-2.5 text-[11px] font-extrabold uppercase tracking-wider transition md:h-10 md:px-3",
-          open ? "border-(--km-primary)/50" : "border-edge hover:border-(--km-primary)/40"
-        )}
-        aria-label={`Switch view, currently ${label}`}
-      >
-        <Icon className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">{label}</span>
-        <span className="sm:hidden">View</span>
-        <ChevronDown className={cn("h-3.5 w-3.5 text-quiet transition", open && "rotate-180")} />
-      </button>
-      {open && (
-        <div className="anim-pop absolute left-0 top-12 z-50 w-60 overflow-hidden rounded-(--radius-lg) border border-edge bg-surface p-2 shadow-xl">
-          <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-quiet">View as</p>
-          {options.map((o) => {
-            const active = o.key === view;
-            return (
-              <button
-                key={o.key}
-                onClick={() => {
-                  setOpen(false);
-                  if (o.key !== view) onChange(o.key);
-                }}
-                className={cn(
-                  "tap flex w-full items-center gap-3 rounded-(--radius-sm) px-3 py-2.5 text-left transition",
-                  active ? "tint" : "hover:bg-mist/60"
-                )}
-              >
-                <span className="text-quiet">{o.icon}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">{o.label}</span>
-                  <span className="block text-[11px] text-faint">{o.sub}</span>
-                </span>
-                {active && <Check className="h-4 w-4 shrink-0" />}
-              </button>
-            );
-          })}
-          <p className="border-t border-edge px-3 pb-2 pt-2.5 text-[11px] text-faint">
-            Switch to customer view to test browsing and checkout.
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function BottomNav({ user }: { user: { id: number; name: string; role: string } | null; adminView?: "admin" | "customer" | "rider" }) {
-  const { count, setOpen } = useCart();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
-  const pathname = usePathname();
-  const router = useRouter();
-
-  const items = [
-    { label: "Home", href: "/", icon: <Home className="h-5 w-5" />, active: pathname === "/" },
-    { label: "Deals", href: "/#deals", icon: <Flame className="h-5 w-5" />, active: false },
-    { label: "Cart", cart: true, icon: <ShoppingCart className="h-5 w-5" />, active: false },
-    {
-      label: "Orders",
-      href: "/orders",
-      icon: <ClipboardList className="h-5 w-5" />,
-      active: pathname.startsWith("/order"),
-    },
-    { label: "Account", href: user ? "/account" : "/login", icon: <User2 className="h-5 w-5" />, active: false },
-  ];
-
-  return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-edge bg-surface2/95 backdrop-blur-xl md:hidden">
-      <div className="mx-auto flex max-w-md items-stretch justify-around px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.375rem)]">
-        {items.map((it) =>
-          "cart" in it && it.cart ? (
-            <button
-              key={it.label}
-              onClick={() => setOpen(true)}
-              className="tap relative flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-semibold text-body/60"
-              aria-label={`Open cart, ${mounted ? count : 0} items`}
-            >
-              <span className="relative">
-                <ShoppingCart className="h-5 w-5" style={{ color: "var(--km-accent)" }} />
-                {mounted && count > 0 && (
-                  <span
-                    className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-0.5 text-[9px] font-extrabold text-white"
-                    style={{ background: "var(--km-accent)" }}
-                  >
-                    {count}
-                  </span>
-                )}
-              </span>
-              {it.label}
-            </button>
-          ) : (
-            <button
-              key={it.label}
-              onClick={() => router.push(it.href!)}
-              className={cn(
-                "tap flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-semibold transition",
-                it.active ? "text-body" : "text-body/55"
-              )}
-            >
-              <span style={it.active ? { color: "var(--km-accent)" } : undefined}>{it.icon}</span>
-              {it.label}
-            </button>
-          )
-        )}
-      </div>
-    </nav>
-  );
-}
