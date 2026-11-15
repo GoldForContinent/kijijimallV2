@@ -111,9 +111,9 @@
 ## P3 — Types, boundaries, and shared domain logic
 
 ### D1. Typed contracts
-- [ ] **D1.1 Define typed request/response contracts for key APIs:** shared DTO/types (or a single source) for admin, vendor, orders, and session-facing endpoints.
-  - Evidence: `src/app/api/**`, `src/components/**` consumers.
-  - Verify: compile-time coverage improves; runtime behavior unchanged.
+- [x] **D1.1 Define typed request/response contracts for key APIs:** shared DTO/types (or a single source) for admin, vendor, orders, and session-facing endpoints.
+  - Evidence: `src/lib/apiContracts.ts`, `src/app/api/session/route.ts`, `src/components/admin/adminTypes.ts`, `src/lib/orders/checkout.ts` (and aligned consumers), `README.md` (docs refresh).
+  - Verify: Added shared API/session/admin/vendor/order contracts module and wired key surfaces (session endpoint response types, admin UI type source via re-export/aliases, checkout request/response type alignment) without changing runtime behavior. `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed.
 - [ ] **D1.2 Derive view models at the edge:** map DB/entities to UI/API view models in dedicated mappers instead of ad-hoc object shaping in handlers/components.
   - Evidence: admin/vendor/order read models.
   - Verify: payloads remain compatible for existing clients.
@@ -195,3 +195,5 @@
 
 
 | 2026-11-16 | F2.3 | `cd9dbda` | Tidied RiderClient and Header into focused modules (incremental) |
+
+| 2026-11-16 | D1.1 | `7e9f1e9` | Added shared API contracts and wired key session/admin/orders surfaces |

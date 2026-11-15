@@ -1,150 +1,122 @@
-# KijijiMall — your mtaani, one app
+﻿# KijijiMall
 
-A hyperlocal commerce PWA for Kenyan neighbourhoods (launch zone: **Rafiki**). Verified local stores in one app, with **a different checkout and a different dashboard per business flow**, boda-boda delivery with OTP-secured handoff, a Jiji-style community marketplace, admin-verified housing, and a consult-first pharmacy.
+KijijiMall is a hyperlocal commerce app for Kenyan neighbourhoods, built with **Next.js 16 (App Router)**, **TypeScript**, **Tailwind CSS v4**, **Drizzle ORM**, and **Supabase Postgres**.
 
-Built with **Next.js 16 (App Router) + SQLite (Drizzle ORM) + Tailwind CSS v4**.
+The product supports multiple business flows (shop, menu, reorder, pharmacy, housing/listings/services), vendor/rider/admin operations, order tracking, and neighbourhood-focused commerce experiences.
 
----
+> Source-of-truth for trade/flow configuration lives in [`src/lib/catalogue.ts`](src/lib/catalogue.ts).
 
-## The catalogue is the source of truth
+## Repo workflow (mandatory)
 
-Every trade we support is declared once in [`src/lib/catalogue.ts`](src/lib/catalogue.ts) — **41 business types across 7 groups and 6 flows**. The DB seed, the signup wizard, the homepage row and the `/catalogue` page all read from that file, so they cannot drift apart.
+This repo uses **only two long-lived branches**:
 
-| Group | Types | Flow | What the vendor gets |
-|---|---|---|---|
-| **Sell products** | 17 (minimart, duka, bakery, butchery, greengrocer, hardware, agrovet, beauty, electronics, furniture, stationery, baby, liquor, gas depot, clothing…) | `shop` | A shelf-and-inventory dashboard: pack queue, stock grid, bulk price edit, sections, deals |
-| **Serve food & drinks** | 7 (restaurant, café, fast food, food kiosk, caterer, hotel kitchen, home cook) | `menu` | A kitchen-line dashboard: ticket rail, menu sections, add-ons & options, prep time, busy mode |
-| **Repeat delivery** | 4 (water, LPG gas, milk, bread & newspaper) | `reorder` | A refill dashboard: queue, catalogue, delivery windows, settings |
-| **List & connect** | 4 (second-hand dealer, farm produce, livestock & poultry, marketplace seller) | `shop` for **second-hand only**, `listing` for the rest | Listings and enquiries — no cart, no delivery |
-| **Offer a service** | 7 (fundi, salon, laundry, tutoring, events, transport, other) | `listing` | A service listing with a booking-request inbox, plus its own homepage section |
-| **Pharmacy** | 1 | `pharmacy` | A consult inbox, prescription review, a curated OTC shelf and a dispensing queue |
-| **Rent out property** | 1 | `housing` | Property listings, viewing requests, admin verification |
-
-Two deliberate rules:
-
-- **Only second-hand is store-capable** from the listing group. Farm produce, livestock and plain marketplace sellers stay listings — you deal directly, no middleman.
-- **A pharmacy is never a free-browse cart of medicines.** See below.
-
-Run `npm run db:show` to print the catalogue exactly as the database holds it, or `npm run check:catalogue` to assert its internal consistency.
-
----
-
-## The pharmacy is consult-first
-
-`src/components/store/PharmacyFlow.tsx` is a different storefront, not a relabelled shop:
-
-1. The first thing on screen is a **pharmacist**, not a shelf.
-2. Prescription lines are **never browsable and never even sent to the browser** — the server filters them out and passes only the OTC shelf plus a count of what it held back.
-3. A customer either **asks the pharmacist** (symptoms → review → callback) or **uploads a prescription**.
-4. Only a narrow **over-the-counter shelf** is openly orderable, and every line says so.
-
-On the vendor side (`PharmacyDashboard.tsx`) the pharmacist reads the queue, picks exactly what to dispense, writes a note, and only then converts the consultation into a delivery order. Nothing leaves the shelf without sign-off.
-
-Verified end to end: create → review → dispense → order → dispensing queue.
-
----
-
-## Work and rooms come with pictures
-
-Two listing types are judged by their photos before anyone calls, so both carry an ordered photo tour:
-
-- **Service providers** — `/services/[id]` shows a portfolio (`service_photos`) with captions and a keyboard-navigable lightbox. The first photo is also the card cover, and cards say how many photos are inside.
-- **Homes** — `/housing/[id]` uses the same gallery (`housing_photos`) with each room captioned, alongside the verified badge and viewing request.
-
-Both render through `src/components/PhotoGallery.tsx`. The landlord form takes up to five photos — tap to add or remove, selection order sets the tour, first is the cover. Every submission returns a private manage link (`/housing/[id]/manage?token=…`) that opens a photo console: add from the bundled library, caption each room, reorder (the first becomes the cover) and delete, up to eight photos. Admins get the same console from **Admin → Houses → Manage photos**.
-
-Seed manage links — change a photo, then reload the public listing:
-
-| Home | Private manage link |
-|---|---|
-| 2BR flat near Rafiki School | `/housing/1/manage?token=demo-flat-2br` |
-| 1BR studio, 5 min from roundabout | `/housing/2/manage?token=demo-studio` |
-| 3BR self-contained with plot | `/housing/3/manage?token=demo-family-3br` |
-| 2BR self-contained, quiet lane | `/housing/4/manage?token=demo-quiet-lane` |
-
-The token is the credential, so treat the link like a password. `POST /api/housing` stores photos in order and keeps `housing.image` as the cover so cards and search keep working. Seed photos live in `public/img` (Wikimedia Commons, CC-licensed) so the demo runs offline.
-
----
-
-## Four vendor dashboards, one console
-
-`src/components/vendor/VendorClient.tsx` dispatches on `flowType`:
-
-| Dashboard | File | Mental model |
+| Branch | Purpose | Deploy |
 |---|---|---|
-| **Shop** | `ShopDashboard.tsx` | Pack queue → shelf grid → bulk prices → sections → deals |
-| **Menu** | `MenuDashboard.tsx` | Three-lane kitchen rail → menu & add-ons → sections → specials → service mode |
-| **Reorder** | `ReorderDashboard.tsx` | Queue → catalogue → delivery windows → settings |
-| **Pharmacy** | `PharmacyDashboard.tsx` | Consults → shelf → dispensing → settings |
+| `dev` | Test/integration branch. Do all work here first. | Vercel preview |
+| `main` | Production branch. | Production (Vercel) |
 
-They share a shell (`VendorShell.tsx`) and a data layer (`shared.tsx`) but not a shape — a shop thinks in inventory, a kitchen thinks in tickets, a refill trade thinks in windows, a chemist thinks in reviews.
+Rules (see [`AGENTS.md`](AGENTS.md)):
+- Work on `dev` (`git checkout dev && git pull origin dev`), commit and push to `dev`.
+- **Never** push feature commits directly to `main`.
+- Merge `dev` → `main` and push `main` **only when the owner explicitly asks to ship/merge**.
+- Commit prefixes: `feat:`, `fix:`, `chore:` (or `refactor:`/`docs:`/`test:` when appropriate).
 
-Delivery windows persist per store in the `settings` table (`deliveryWindows:<storeId>`), so no schema change was needed.
+## Local setup
 
----
+### Prerequisites
+- Node.js (LTS recommended) and npm
+- Access to the Supabase project/env vars (for a working DB-backed app)
+- Optional but recommended for migration ops: Supabase CLI
 
-## Signup is a three-step wizard
-
-`/signup` → **Account** (customer or business) → **Business** (grouped picker, collapsed by trade) → **Details** (credentials + business name and area).
-
-- Real accounts, **scrypt-hashed passwords** (`src/lib/auth.ts`). Sign in with phone *or* username plus password.
-- A business signup creates the account **and** a **pending store** wired to the right flow, seeded with the catalogue's starter categories. An admin verifies it before it reaches customers.
-- Demo accounts stay hashless so the one-tap login keeps working.
-
----
-
-## Run it
-
+### Install
 ```bash
 npm install
-npm run db:push        # create tables in ./kijiji.db (SQLite file, created automatically)
-npm run db:seed        # seed Rafiki demo data
-npm run dev            # or: npm run build && npm start
 ```
 
-The database is a local SQLite file (`./kijiji.db` by default — no server needed). Override the path with `DATABASE_PATH`.
+### Environment variables
+1. Copy `.env.example` to `.env.local`.
+2. Fill in required values (do **not** commit `.env.local`).
 
-`npm run start:bg` starts the production server **detached**, so it survives a closing terminal.
+Common variables (see `.env.example`):
+- `DATABASE_URL` (**required**) – Supabase Postgres connection string (transaction pooler recommended for serverless/Vercel)
+- `DIRECT_URL` (optional) – direct DB connection for migration/admin tasks
+- `SESSION_SECRET` – long random secret for session cookie signing (falls back to `DATABASE_PASSWORD` if unset; do not rely on repo defaults)
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` – Supabase app/API keys as needed
+- `DEMO_LOGIN` – one-tap demo login toggle (leave unset in production; admins excluded even when enabled)
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (optional) – caching/infra integrations
 
-> **Always build with `--webpack`** (`npm run build` already does). Turbopack is not used.
+**Secrets policy:** never commit `.env.local`, service role keys, DB passwords, GitHub tokens, or other credentials. Never paste secrets into commits, PRs, or chat logs.
 
----
+### Run locally
+```bash
+npm run dev
+```
+- Dev server uses `next dev --webpack` (Turbopack is not used).
+- Build/start:
+```bash
+npm run build
+npm start
+# or detached (Windows PowerShell script):
+npm run start:bg
+```
 
-## Demo accounts (`/login`, one tap)
+## Database & migrations (Supabase Postgres)
 
-| Persona | Role | Flow | Try |
-|---|---|---|---|
-| **Achieng Omondi** | Customer | — | Shop, check out (M-Pesa STK simulation), track `/order/2` live, order again |
-| **Peter Baraka** | Vendor | shop | `/vendor` — a live order is waiting; accept → ready (pick rider) → pickup → deliver with OTP |
-| **Sarah Wanjiru** | Vendor | pharmacy | `/vendor` — two consultations waiting for review, one approved and ready to dispense |
-| **James Otieno** | Vendor | menu | `/vendor` — the kitchen rail, add-ons, busy mode |
-| **Grace Naliaka** | Vendor | reorder | `/vendor` — delivery windows and the refill queue |
-| **Wanjiru K.** | Admin | — | `/admin` — recolour the site, reorder homepage sections, approve stores and houses (with their photo tours), feature deals, add zones |
+- **Canonical schema:** `src/db/schema.pg.ts` (Postgres). Do not reintroduce SQLite.
+- **Migrations:** SQL migrations live in `supabase/migrations/` (e.g. `000N_name.sql`).
+- **Apply a migration (linked project):**
+```bash
+supabase db query --linked -f supabase/migrations/000N_name.sql
+```
+- **Schema change workflow (typical):**
+  1. Edit `src/db/schema.pg.ts`
+  2. Generate migration: `npx drizzle-kit generate`
+  3. Apply via `drizzle-kit push` or direct SQL/migration execution as appropriate
+- Drizzle config: `drizzle.config.ts`
 
-A fresh order placed as a customer appears instantly in the vendor dashboard (5s poll + sound alert), and its status page updates live via polling.
+> Some historical/local scripts may exist for data migration/seed utilities; prefer the Supabase/Postgres workflow above for production schema changes.
 
----
-
-## Checks
+## Test, lint, typecheck, and audit commands
 
 ```bash
-npm run typecheck        # tsc --noEmit
-npm run check:catalogue  # every group has types, every type has a flow
-npm run check:dashboards # renders all four dashboards with mock data
+# TypeScript (must be clean before push)
+npm run typecheck      # tsc --noEmit
+npx tsc --noEmit
+
+# Lint
+npm run lint
+
+# Tests
+npm test               # vitest run
+
+# Combined checks
+npm run check          # typecheck + lint + test
+
+# Security/dependency audit
+npm audit
+npm audit --audit-level=high
 ```
 
----
+Notes:
+- CI/security workflows run dependency audits (see `.github/workflows/ci.yml`, `.github/workflows/security-audit.yml`). Local `node_modules` state can affect local lint/tsc behavior; CI uses clean installs (`npm ci`).
+- Fix lint/type issues in touched files; avoid unrelated baseline churn unless intentionally addressing it.
 
-## What's configurable without code
+## Deployment
 
-Site name/tagline, brand colours (CSS variables injected from DB at runtime), corner radius, WhatsApp number, M-Pesa till, commission, homepage section order + on/off, banners (per zone, scheduled), zones, business types (with flow + starter categories), verification queue (stores + landlords), deal featuring, footer safety note.
+- **Platform:** Vercel (preview deployments from `dev`, production from `main`)
+- **Environment variables:** set in Vercel dashboard (`DATABASE_URL`, `DATABASE_PASSWORD`/`SESSION_SECRET` as configured, Supabase keys, etc.) — never hard-code secrets
+- **Ship process:** validate on `dev` preview, then merge `dev` → `main` only on explicit owner approval (see workflow above)
 
----
+## Project notes
 
-## Honest scope notes (deliberate demo simplifications)
+- `src/lib/catalogue.ts` defines supported business types/groups/flows and should remain the source of truth.
+- API route handlers should stay thin (parse/authz/delegate/respond); domain logic belongs in `src/lib/**` (and server modules when introduced).
+- UI refactors should be incremental and behavior-preserving, extracting cohesive components/hooks from large modules as touched.
+- Test/demo users for manual testing should use `prodtest*` / `admintest*` naming and be deleted after testing.
 
-- Password auth is scrypt-hashed but there is no password reset or SMS verification yet; production would add phone OTP.
-- M-Pesa is a simulated STK push; callbacks would be handled idempotently against Daraja in production.
-- Prescription photos are stored as data-URLs in SQLite and capped at ~700KB; production would use object storage with virus scanning.
-- Live GPS rider tracking (MapLibre + realtime positions) is the next phase — the order state machine and rider assignment are already built for it.
-- Demo product and store photos use stock URLs with gradient fallbacks; service portfolios and house tours are bundled CC-licensed files in `public/img` so those pages work offline.
+## Useful docs
+
+- [`AGENTS.md`](AGENTS.md) – mandatory working rules (branches, deploy, secrets, DB, conventions)
+- [`MAINTAINABILITY_CHECKLIST.md`](MAINTAINABILITY_CHECKLIST.md) – maintainability/refactor progress and verification log
+- [`SECURITY_CHECKLIST.md`](SECURITY_CHECKLIST.md), [`AUTHORIZATION_MATRIX.md`](AUTHORIZATION_MATRIX.md) – security hardening and authz/route controls
+- [`README-POSTGRES.md`](README-POSTGRES.md) – additional Postgres/Supabase notes (historical/contextual; prefer this README + AGENTS for current workflow)

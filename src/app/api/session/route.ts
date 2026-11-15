@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { and, count, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { authEvents } from "@/db/schema";
@@ -10,6 +10,7 @@ import {
   sessionCookie,
   sessionMaxAge,
 } from "@/lib/session";
+import type { ApiErrorResponse, SessionStatusSuccess } from "@/lib/apiContracts";
 
 export const dynamic = "force-dynamic";
 
@@ -50,11 +51,11 @@ async function recordSessionTouch(ip: string | null, userId: number | null) {
 export async function GET(req: Request) {
   const ip = clientIp(req);
   if (await tooManySessionTouches(ip)) {
-    return NextResponse.json({ ok: false, error: "Too many requests" }, { status: 429 });
+    return NextResponse.json({ ok: false, error: "Too many requests" } satisfies ApiErrorResponse, { status: 429 });
   }
   const data = await getSessionWithData();
   if (!data) {
-    const res = NextResponse.json({ ok: false, error: "Signed out" }, { status: 401 });
+    const res = NextResponse.json({ ok: false, error: "Signed out" } satisfies ApiErrorResponse, { status: 401 });
     const cookie = sessionCookie("", 0);
     res.cookies.set(cookie.name, cookie.value, cookie.options);
     return res;
@@ -62,7 +63,7 @@ export async function GET(req: Request) {
 
   const { user, session } = data;
   const inactivityMs = inactivityLimitMs(user.role, session.remember);
-  const res = NextResponse.json({
+  const payload: SessionStatusSuccess = {
     ok: true,
     data: {
       userId: user.id,
@@ -70,7 +71,8 @@ export async function GET(req: Request) {
       remember: session.remember,
       inactivityMs,
     },
-  });
+  };
+  const res = NextResponse.json(payload, { status: 200 });
   const cookie = sessionCookie(
     encodeSession(user.id, user.sessionVersion, session.remember, Date.now()),
     sessionMaxAge(user.role, session.remember)

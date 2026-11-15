@@ -5,6 +5,7 @@ import { authEvents, orders, products, deals, stores, zones, orderPayments } fro
 import type { OrderItem } from "@/db/schema";
 import { normalisePhone, generateDeliveryCode } from "@/lib/auth";
 import { feePerUnit } from "@/lib/pricing";
+import type { CheckoutRequest, CheckoutResponse } from "@/lib/apiContracts";
 
 const ORDER_WINDOW_MS = 60 * 60 * 1000;
 const MAX_ORDERS_PER_IP = 20;
@@ -46,31 +47,11 @@ export async function recordOrderEvent(phone: string, ip: string | null, userId:
 /** Thrown inside the checkout transaction to roll back stock reservations. */
 export class CheckoutError extends Error {}
 
-export interface CartItemIn {
-  productId: number;
-  dealId?: number;
-  qty: number;
-  options?: string;
-  storeSlug: string;
-  storeName: string;
-}
-
-export interface OrderBody {
-  items: CartItemIn[];
-  customerName: string;
-  customerPhone: string;
-  address: string;
-  notes?: string;
-  dropOffLat?: string | null;
-  dropOffLng?: string | null;
-  /* Model B: platform fee is an invisible markup on the vendor's price.
-     COD is disabled at launch — every checkout pays via M-Pesa to the
-     vendor's sub-till. */
-  paymentMethod: "mpesa";
-}
+export type CartItemIn = CheckoutRequest["items"][number];
+export type OrderBody = CheckoutRequest;
 
 export type CheckoutFailure = { ok: false; status: number; error: string };
-export type CheckoutSuccess = { ok: true; orderId: number; orderNo: string; total: number; token: string; customerPhone: string; storeName: string };
+export type CheckoutSuccess = CheckoutResponse;
 
 export async function placeCheckoutOrder(params: {
   body: OrderBody;
