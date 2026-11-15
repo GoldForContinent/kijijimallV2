@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 import { and, count, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { authEvents, housing, viewingRequests } from "@/db/schema";

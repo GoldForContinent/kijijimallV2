@@ -10,7 +10,7 @@ import {
   sessionCookie,
   sessionMaxAge,
 } from "@/lib/session";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 import type { ApiErrorResponse, SessionStatusSuccess } from "@/lib/apiContracts";
 
 export const dynamic = "force-dynamic";

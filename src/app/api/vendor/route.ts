@@ -4,7 +4,7 @@ import { authEvents } from "@/db/schema";
 import { and, count, eq, gte } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 import { getMyVendorStore } from "@/lib/vendorAuth";
 import { getVendorDashboard } from "@/lib/vendor/dashboard";
 import { dispatchVendorMutation } from "@/lib/vendor/mutations/dispatch";

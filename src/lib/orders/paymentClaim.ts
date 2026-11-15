@@ -1,5 +1,5 @@
 import { and, count, desc, eq, gte } from "drizzle-orm";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 import { db } from "@/db";
 import { authEvents, orderPayments, orders, stores } from "@/db/schema";
 import { canSeeOrder } from "@/lib/orderAccess";

@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { authEvents, consultations, orders, products, stores, businessTypes } from "@/db/schema";
 import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 
 export const dynamic = "force-dynamic";
 

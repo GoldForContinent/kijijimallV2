@@ -8,7 +8,7 @@ import { CATALOGUE_BY_SLUG } from "@/lib/catalogue";
 import { slugify } from "@/lib/utils";
 import { encodeSession, sessionCookie, sessionMaxAge } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 
 export const dynamic = "force-dynamic";
 

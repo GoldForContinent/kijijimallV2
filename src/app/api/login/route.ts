@@ -6,7 +6,7 @@ import { normalisePhone, verifyPassword } from "@/lib/auth";
 import { normaliseEmail } from "@/lib/identity";
 import { encodeSession, isAccountBlocked, sessionCookie, sessionMaxAge } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 
 export const dynamic = "force-dynamic";
 

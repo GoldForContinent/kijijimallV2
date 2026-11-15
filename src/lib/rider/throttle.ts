@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 import { authEvents } from "@/db/schema";
 import { and, count, eq, gte, lt } from "drizzle-orm";
 

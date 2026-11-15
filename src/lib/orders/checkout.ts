@@ -6,7 +6,7 @@ import type { OrderItem } from "@/db/schema";
 import { normalisePhone, generateDeliveryCode } from "@/lib/auth";
 import { feePerUnit } from "@/lib/pricing";
 import type { CheckoutRequest, CheckoutResponse } from "@/lib/apiContracts";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 
 const ORDER_WINDOW_MS = 60 * 60 * 1000;
 const MAX_ORDERS_PER_IP = 20;

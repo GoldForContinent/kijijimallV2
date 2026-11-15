@@ -5,7 +5,7 @@ import { and, count, eq, gte, lt } from "drizzle-orm";
 import { getSessionUser, getSessionWithData, sessionCookie, sessionMaxAge, encodeSession } from "@/lib/session";
 import { hashPassword, isPasswordStrong, verifyPassword } from "@/lib/auth";
 import { rejectCrossSite } from "@/lib/csrf";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 
 export const dynamic = "force-dynamic";
 

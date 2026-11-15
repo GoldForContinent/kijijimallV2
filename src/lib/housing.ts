@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { clientIp } from "@/lib/api";
+import { clientIp } from "@/lib/clientIp";
 import { and, count, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { authEvents, housing, housingPhotos, zones } from "@/db/schema";
