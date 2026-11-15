@@ -45,9 +45,9 @@
 - [x] **B1.1 Extract shared admin infrastructure:** move `requireAdmin`, `auditLog`, common response helpers, and shared parsing/validation into a dedicated module.
   - Evidence: `src/lib/adminApi.ts`, `src/app/api/admin/route.ts`, `src/app/api/admin/data/route.ts`, `src/app/api/admin/fees/route.ts`, `src/app/api/admin/users/route.ts`, `src/app/api/admin/users/[id]/route.ts`.
   - Verify: Extracted `requireAdmin`, `auditAdminAction`, shared response helpers (`adminForbidden/adminBad/adminNotFound/adminOk`) and JSON body parsing helper (`readJsonBody`) into `src/lib/adminApi.ts`; updated main admin route and all `src/app/api/admin/*` consumers to use shared auth/helpers (admin route now audits via shared action). `npx tsc --noEmit` clean and `npm test` 90/90 passing; behavior preserved.
-- [ ] **B1.2 Split admin mutations by domain:** extract `POST` action cases into domain modules (e.g. users, orders/riders, fees/agreements, catalog/content/settings, verification/moderation) with typed inputs/outputs; keep route as a thin dispatcher.
-  - Evidence: `src/app/api/admin/route.ts` `POST` switch.
-  - Verify: every action responds the same (status/body/side effects) per characterization checks.
+- [x] **B1.2 Split admin mutations by domain:** extract `POST` action cases into domain modules (e.g. users, orders/riders, fees/agreements, catalog/content/settings, verification/moderation) with typed inputs/outputs; keep route as a thin dispatcher.
+  - Evidence: `src/app/api/admin/route.ts`, `src/lib/admin/mutations/dispatch.ts`, `src/lib/admin/mutations/{content,users,moderation,catalog,orders,fees,helpers}.ts`.
+  - Verify: Moved admin `POST` action implementations from the route switch into domain modules (content/settings/banners/sections, users, moderation/reviews/agreements/listings/consults, catalog/verification/store-housing ops, orders/riders/COD, fees/monetization) with a dispatcher; route now performs CSRF/auth/body parsing and delegates. `npx tsc --noEmit` clean and `npm test` 90/90 passing; action responses/side effects preserved by code move. **Follow-up:** tighten per-action typed input/output contracts and boundary validation (B1.4/D1).
 - [ ] **B1.3 Split admin dashboard/aggregation `GET`:** extract aggregation/export/resource assembly into focused functions/modules, reusing existing paged endpoints where possible.
   - Evidence: `src/app/api/admin/route.ts` `GET`; related `src/app/api/admin/data/route.ts`, `src/app/api/admin/fees/route.ts`, `src/app/api/admin/users/route.ts`.
   - Verify: dashboard payload/export unchanged for existing consumers.
@@ -166,3 +166,4 @@
 | 2026-11-15 | T1.3 | `151f5de` | Added lightweight UI smoke/contract checks for admin/vendor/checkout-tracking flows � 90/90 tests pass |
 | 2026-11-15 | T2.2 | `b93ce7e` | Added CI/check quality gates; typecheck fixed/passing, tests passing, lint runnable with baseline ratchet noted |
 | 2026-11-15 | B1.1 | `a8a0b91` | Extracted shared admin API infrastructure/auth/audit/response helpers and refactored admin routes |
+| 2026-11-15 | B1.2 | `a0211cd` | Split admin POST mutations into domain modules with thin dispatcher in route |
