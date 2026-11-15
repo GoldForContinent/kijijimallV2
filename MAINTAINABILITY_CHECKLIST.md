@@ -59,9 +59,9 @@
 - [x] **B2.1 Extract vendor auth/store resolution:** isolate `myStore`/ownership checks into a reusable, testable module.
   - Evidence: `src/lib/vendorAuth.ts`, `src/app/api/vendor/route.ts`.
   - Verify: Extracted `myStore`/ownership resolution logic into `src/lib/vendorAuth.ts` (`getMyVendorStore`) with same access rules and error messages (not signed in, customer blocked, linked/owned store resolution, admin fallback to first store for inspection). Vendor route now delegates to shared module. `npx tsc --noEmit` clean and `npm test` 90/90 passing.
-- [ ] **B2.2 Separate vendor read models from mutations:** split dashboard/read assembly and mutation handlers (products, categories, orders, pricing/fees, agreements/settings) into focused modules.
-  - Evidence: `src/app/api/vendor/route.ts` `GET`/`POST`.
-  - Verify: responses and side effects unchanged.
+- [x] **B2.2 Separate vendor read models from mutations:** split dashboard/read assembly and mutation handlers (products, categories, orders, pricing/fees, agreements/settings) into focused modules.
+  - Evidence: `src/app/api/vendor/route.ts`, `src/lib/vendor/dashboard.ts`, `src/lib/vendor/mutations/{dispatch,orders,catalog,settings,agreements,pharmacy,helpers}.ts`.
+  - Verify: Extracted vendor `GET` dashboard/read assembly into `src/lib/vendor/dashboard.ts` and split `POST` mutation handling into focused modules (agreements, orders/payment lifecycle, settings/windows, catalog/products/categories/deals, pharmacy/consults) with dispatcher; route now handles auth/CSRF/rate-limit/body parse/mutation recording and delegates. `npx tsc --noEmit` clean and `npm test` 90/90 passing; responses/side effects preserved.
 - [ ] **B2.3 Apply typed validation to vendor actions:** per-action input parsing/validation at the boundary.
   - Evidence: vendor `POST` actions.
   - Verify: behavior preserved for valid inputs; clearer failures for invalid ones.
@@ -170,3 +170,4 @@
 | 2026-11-15 | B1.3 | `2651681` | Extracted admin dashboard GET aggregation/export into dedicated module with thin route |
 | 2026-11-15 | B1.4 | `61a76d0` | Standardized admin mutation boundary parsing/validation with shared helpers and typed inputs |
 | 2026-11-15 | B2.1 | (this commit) | Extracted vendor auth/store resolution into reusable module src/lib/vendorAuth.ts |
+| 2026-11-15 | B2.2 | `d8b226e` | Split vendor read model and mutations into focused modules with thin route |
