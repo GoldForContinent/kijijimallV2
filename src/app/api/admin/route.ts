@@ -27,7 +27,6 @@ import {
   type StatusEntry,
 } from "@/db/schema";
 import { and, asc, count, desc, eq, gt, inArray, sql } from "drizzle-orm";
-import { getSessionUser } from "@/lib/session";
 import { hashPassword, isPasswordStrong, normalisePhone } from "@/lib/auth";
 import { isValidEmail, normaliseEmail } from "@/lib/identity";
 import { recomputeAllStoreRatings, recomputeStoreRating } from "@/lib/reviews";
@@ -35,20 +34,15 @@ import { dailyFeeLedger, recordVendorPayment, vendorFeeBalance } from "@/lib/fee
 import { DEFAULT_SETTINGS, type SiteSettings } from "@/lib/settings";
 import { slugify } from "@/lib/utils";
 import { rejectCrossSite } from "@/lib/csrf";
+import { adminBad, adminForbidden, adminOk, auditAdminAction, readJsonBody, requireAdmin } from "@/lib/adminApi";
 
 export const dynamic = "force-dynamic";
-
-async function requireAdmin() {
-  const user = await getSessionUser();
-  if (!user || user.role !== "admin") return null;
-  return user;
-}
 
 /* ================= GET — dashboard data ================= */
 
 export async function GET(req: Request) {
   const admin = await requireAdmin();
-  if (!admin) return NextResponse.json({ ok: false, error: "Admins only" }, { status: 403 });
+  if (!admin) return adminForbidden();
 
   const { searchParams } = new URL(req.url);
   const page = Math.max(1, Number(searchParams.get("page") ?? 1));
@@ -567,43 +561,16 @@ async function upsertSetting(key: string, value: string) {
   }
 }
 
-async function auditLog(
-  actor: { id: number; name: string },
-  action: string,
-  targetType: string,
-  targetId: number | null,
-  meta: Record<string, unknown> = {}
-) {
-  try {
-    await db.insert(adminAuditLog).values({
-      actorId: actor.id,
-      actorName: actor.name,
-      action,
-      targetType,
-      targetId: Number.isInteger(targetId) ? targetId : null,
-      meta,
-    });
-  } catch (e) {
-    /* Never fail the mutation because the audit write failed; surface it in
-       the logs instead. */
-    console.warn("[audit] failed:", (e as Error).message);
-  }
-}
-
 export async function POST(req: Request) {
   const csrf = rejectCrossSite(req);
   if (csrf) return csrf;
   const admin = await requireAdmin();
-  if (!admin) return NextResponse.json({ ok: false, error: "Admins only" }, { status: 403 });
+  if (!admin) return adminForbidden();
 
-  let body: Record<string, unknown> = {};
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: "Bad request" }, { status: 400 });
-  }
+  const body = await readJsonBody(req);
+  if (!body) return adminBad("Bad request", 400);
   const action = String(body.action ?? "");
-  const ok = () => NextResponse.json({ ok: true });
+  const ok = () => adminOk();
 
   switch (action) {
     /* ---------- settings & brand ---------- */
@@ -617,7 +584,7 @@ export async function POST(req: Request) {
       if (/^#[0-9a-fA-F]{6}$/.test(String(body.primary ?? ""))) await upsertSetting("primary", String(body.primary));
       if (/^#[0-9a-fA-F]{6}$/.test(String(body.accent ?? ""))) await upsertSetting("accent", String(body.accent));
       if (typeof body.radius === "string" && /\d/.test(String(body.radius))) await upsertSetting("radius", String(body.radius));
-      await auditLog(admin, "saveSettings", "settings", null, {
+      await auditAdminAction(admin, "saveSettings", "settings", null, {
         fields: Object.keys(body).filter((k) => k !== "action"),
       });
       return ok();
@@ -640,26 +607,26 @@ export async function POST(req: Request) {
         sortOrder: 99,
         isActive: true,
       });
-      await auditLog(admin, "bannerAdd", "banner", null, { title });
+      await auditAdminAction(admin, "bannerAdd", "banner", null, { title });
       return ok();
     }
     case "bannerToggle": {
       const [b] = await db.select().from(banners).where(eq(banners.id, Number(body.id)));
       if (!b) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
       await db.update(banners).set({ isActive: !b.isActive }).where(eq(banners.id, b.id));
-      await auditLog(admin, "bannerToggle", "banner", b.id, { isActive: !b.isActive });
+      await auditAdminAction(admin, "bannerToggle", "banner", b.id, { isActive: !b.isActive });
       return ok();
     }
     case "bannerDelete":
       await db.delete(banners).where(eq(banners.id, Number(body.id)));
-      await auditLog(admin, "bannerDelete", "banner", Number(body.id));
+      await auditAdminAction(admin, "bannerDelete", "banner", Number(body.id));
       return ok();
 
     case "sectionToggle": {
       const [s] = await db.select().from(homepageSections).where(eq(homepageSections.key, String(body.key)));
       if (!s) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
       await db.update(homepageSections).set({ isEnabled: !s.isEnabled }).where(eq(homepageSections.id, s.id));
-      await auditLog(admin, "sectionToggle", "homepage_section", s.id, { key: s.key, isEnabled: !s.isEnabled });
+      await auditAdminAction(admin, "sectionToggle", "homepage_section", s.id, { key: s.key, isEnabled: !s.isEnabled });
       return ok();
     }
     case "sectionMove": {
@@ -672,7 +639,7 @@ export async function POST(req: Request) {
       const b = all[jdx];
       await db.update(homepageSections).set({ sortOrder: b.sortOrder }).where(eq(homepageSections.id, a.id));
       await db.update(homepageSections).set({ sortOrder: a.sortOrder }).where(eq(homepageSections.id, b.id));
-      await auditLog(admin, "sectionMove", "homepage_section", a.id, { key: a.key, dir });
+      await auditAdminAction(admin, "sectionMove", "homepage_section", a.id, { key: a.key, dir });
       return ok();
     }
 
@@ -718,7 +685,7 @@ export async function POST(req: Request) {
           sessionVersion: next === "active" ? target.sessionVersion : target.sessionVersion + 1,
         })
         .where(eq(users.id, userId));
-      await auditLog(admin, "userStatus", "user", userId, {
+      await auditAdminAction(admin, "userStatus", "user", userId, {
         status: next,
         reason,
         from: target.status,
@@ -805,7 +772,7 @@ export async function POST(req: Request) {
       }
 
       await db.update(users).set(patch).where(eq(users.id, userId));
-      await auditLog(admin, "userEdit", "user", userId, {
+      await auditAdminAction(admin, "userEdit", "user", userId, {
         fields: Object.keys(patch),
         before: {
           name: target.name,
@@ -845,7 +812,7 @@ export async function POST(req: Request) {
         .update(users)
         .set({ role: role as "customer" | "vendor" | "rider" | "admin" | "landlord" })
         .where(eq(users.id, userId));
-      await auditLog(admin, "userRole", "user", userId, { from: target.role, to: role });
+      await auditAdminAction(admin, "userRole", "user", userId, { from: target.role, to: role });
       return ok();
     }
 
@@ -863,7 +830,7 @@ export async function POST(req: Request) {
           verifiedBy: verified ? admin.id : null,
         })
         .where(eq(users.id, userId));
-      await auditLog(admin, "userVerify", "user", userId, { verified, from: target.isVerified });
+      await auditAdminAction(admin, "userVerify", "user", userId, { verified, from: target.isVerified });
       return ok();
     }
 
@@ -897,7 +864,7 @@ export async function POST(req: Request) {
           sessionVersion: target.sessionVersion + 1,
         })
         .where(eq(users.id, userId));
-      await auditLog(admin, "userPasswordReset", "user", userId, {
+      await auditAdminAction(admin, "userPasswordReset", "user", userId, {
         mustChangePassword: true,
         sessionsRevoked: true,
       });
@@ -951,7 +918,7 @@ export async function POST(req: Request) {
           deletedAt: new Date(),
         })
         .where(eq(users.id, userId));
-      await auditLog(admin, "userAnonymise", "user", userId, {
+      await auditAdminAction(admin, "userAnonymise", "user", userId, {
         from: { name: target.name, email: target.email, phone: target.phone },
       });
       return ok();
@@ -981,7 +948,7 @@ export async function POST(req: Request) {
          the foreign key, and the customer name/phone on the order is left
          alone so the books still balance. */
       await db.delete(users).where(eq(users.id, userId));
-      await auditLog(admin, "userDelete", "user", userId, {
+      await auditAdminAction(admin, "userDelete", "user", userId, {
         name: target.name,
         role: target.role,
       });
@@ -1022,7 +989,7 @@ export async function POST(req: Request) {
               sessionVersion: t.sessionVersion + 1,
             })
             .where(eq(users.id, t.id));
-          await auditLog(admin, op === "suspend" ? "userSuspendBulk" : "userBanBulk", "user", t.id, {
+          await auditAdminAction(admin, op === "suspend" ? "userSuspendBulk" : "userBanBulk", "user", t.id, {
             reason,
             until: suspendedUntil ? suspendedUntil.toISOString() : null,
           });
@@ -1033,7 +1000,7 @@ export async function POST(req: Request) {
             .update(users)
             .set({ status: "active", statusReason: null, suspendedUntil: null, statusChangedAt: new Date() })
             .where(eq(users.id, t.id));
-          await auditLog(admin, "userRestoreBulk", "user", t.id, { from: t.status });
+          await auditAdminAction(admin, "userRestoreBulk", "user", t.id, { from: t.status });
         }
       } else if (op === "verify" || op === "unverify") {
         const verified = op === "verify";
@@ -1046,7 +1013,7 @@ export async function POST(req: Request) {
               verifiedBy: verified ? admin.id : null,
             })
             .where(eq(users.id, t.id));
-          await auditLog(admin, verified ? "userVerifyBulk" : "userUnverifyBulk", "user", t.id, {});
+          await auditAdminAction(admin, verified ? "userVerifyBulk" : "userUnverifyBulk", "user", t.id, {});
         }
       } else {
         return NextResponse.json({ ok: false, error: "Unknown bulk action" }, { status: 400 });
@@ -1068,7 +1035,7 @@ export async function POST(req: Request) {
         .where(eq(storeReviews.id, reviewId));
       /* The storefront rating follows the visible reviews. */
       const rating = await recomputeStoreRating(review.storeId);
-      await auditLog(admin, "reviewModerate", "store_review", reviewId, {
+      await auditAdminAction(admin, "reviewModerate", "store_review", reviewId, {
         hidden,
         reason,
         storeId: review.storeId,
@@ -1087,7 +1054,7 @@ export async function POST(req: Request) {
         .update(productReviews)
         .set({ isHidden: hidden, flagReason: reason, moderatedBy: admin.id, moderatedAt: new Date() })
         .where(eq(productReviews.id, reviewId));
-      await auditLog(admin, "productReviewModerate", "product_review", reviewId, {
+      await auditAdminAction(admin, "productReviewModerate", "product_review", reviewId, {
         hidden,
         reason,
         productId: review.productId,
@@ -1098,7 +1065,7 @@ export async function POST(req: Request) {
     /* ---------- recompute every store rating from its visible reviews ---------- */
     case "recomputeRatings": {
       const results = await recomputeAllStoreRatings();
-      await auditLog(admin, "recomputeRatings", "store", null, { stores: results.length });
+      await auditAdminAction(admin, "recomputeRatings", "store", null, { stores: results.length });
       return NextResponse.json({ ok: true, data: { results } });
     }
 
@@ -1145,7 +1112,7 @@ export async function POST(req: Request) {
           .returning();
       }
 
-      await auditLog(admin, publish ? "agreementPublish" : "agreementSave", "agreement", row.id, {
+      await auditAdminAction(admin, publish ? "agreementPublish" : "agreementSave", "agreement", row.id, {
         version,
         title,
         published: publish,
@@ -1160,7 +1127,7 @@ export async function POST(req: Request) {
         .update(stores)
         .set({ isVerified: true, status: "approved", badge })
         .where(eq(stores.id, Number(body.id)));
-      await auditLog(admin, "verifyStore", "store", Number(body.id), { badge });
+      await auditAdminAction(admin, "verifyStore", "store", Number(body.id), { badge });
       return ok();
     }
     case "rejectStore": {
@@ -1168,7 +1135,7 @@ export async function POST(req: Request) {
         .update(stores)
         .set({ isVerified: false, status: "rejected" })
         .where(eq(stores.id, Number(body.id)));
-      await auditLog(admin, "rejectStore", "store", Number(body.id));
+      await auditAdminAction(admin, "rejectStore", "store", Number(body.id));
       return ok();
     }
     case "resetStore": {
@@ -1176,22 +1143,22 @@ export async function POST(req: Request) {
         .update(stores)
         .set({ isVerified: false, status: "pending" })
         .where(eq(stores.id, Number(body.id)));
-      await auditLog(admin, "resetStore", "store", Number(body.id));
+      await auditAdminAction(admin, "resetStore", "store", Number(body.id));
       return ok();
     }
     case "verifyHouse": {
       await db.update(housing).set({ status: "verified" }).where(eq(housing.id, Number(body.id)));
-      await auditLog(admin, "verifyHouse", "house", Number(body.id));
+      await auditAdminAction(admin, "verifyHouse", "house", Number(body.id));
       return ok();
     }
     case "rejectHouse": {
       await db.update(housing).set({ status: "rejected" }).where(eq(housing.id, Number(body.id)));
-      await auditLog(admin, "rejectHouse", "house", Number(body.id));
+      await auditAdminAction(admin, "rejectHouse", "house", Number(body.id));
       return ok();
     }
     case "resetHouse": {
       await db.update(housing).set({ status: "pending" }).where(eq(housing.id, Number(body.id)));
-      await auditLog(admin, "resetHouse", "house", Number(body.id));
+      await auditAdminAction(admin, "resetHouse", "house", Number(body.id));
       return ok();
     }
 
@@ -1200,14 +1167,14 @@ export async function POST(req: Request) {
       const id = Number(body.id);
       const status = String(body.status ?? "new");
       await db.update(viewingRequests).set({ status }).where(eq(viewingRequests.id, id));
-      await auditLog(admin, "viewingStatus", "viewing", id, { status });
+      await auditAdminAction(admin, "viewingStatus", "viewing", id, { status });
       return ok();
     }
     case "storeToggleOpen": {
       const [st] = await db.select().from(stores).where(eq(stores.id, Number(body.id)));
       if (!st) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
       await db.update(stores).set({ isOpen: !st.isOpen }).where(eq(stores.id, st.id));
-      await auditLog(admin, "storeToggleOpen", "store", st.id, { isOpen: !st.isOpen });
+      await auditAdminAction(admin, "storeToggleOpen", "store", st.id, { isOpen: !st.isOpen });
       return ok();
     }
     case "storePrepMinutes": {
@@ -1215,7 +1182,7 @@ export async function POST(req: Request) {
       const prepMinutes = Number(body.prepMinutes);
       if (isNaN(prepMinutes) || prepMinutes < 5) return NextResponse.json({ ok: false, error: "Invalid prep time" }, { status: 400 });
       await db.update(stores).set({ prepMinutes }).where(eq(stores.id, id));
-      await auditLog(admin, "storePrepMinutes", "store", id, { prepMinutes });
+      await auditAdminAction(admin, "storePrepMinutes", "store", id, { prepMinutes });
       return ok();
     }
 
@@ -1256,7 +1223,7 @@ export async function POST(req: Request) {
          separately by the vendor (markPaid) after the M-Pesa/cash receipt. */
 
       await db.update(orders).set(updateData).where(eq(orders.id, orderId));
-      await auditLog(admin, "orderStatus", "order", orderId, { status: newStatus, note });
+      await auditAdminAction(admin, "orderStatus", "order", orderId, { status: newStatus, note });
       return ok();
     }
 
@@ -1285,7 +1252,7 @@ export async function POST(req: Request) {
           updatedAt: new Date(),
         })
         .where(eq(orders.id, orderId));
-      await auditLog(admin, "orderOverrideOtp", "order", orderId, { reason });
+      await auditAdminAction(admin, "orderOverrideOtp", "order", orderId, { reason });
       return ok();
     }
 
@@ -1314,7 +1281,7 @@ export async function POST(req: Request) {
           updatedAt: new Date(),
         })
         .where(eq(orders.id, orderId));
-      await auditLog(admin, "orderAssignRider", "order", orderId, { riderId });
+      await auditAdminAction(admin, "orderAssignRider", "order", orderId, { riderId });
       return ok();
     }
 
@@ -1331,7 +1298,7 @@ export async function POST(req: Request) {
       if (note !== undefined) updateData.pharmacistNote = note;
 
       await db.update(consultations).set(updateData).where(eq(consultations.id, consultId));
-      await auditLog(admin, "consultStatus", "consultation", consultId, { status, note: note ?? null });
+      await auditAdminAction(admin, "consultStatus", "consultation", consultId, { status, note: note ?? null });
       return ok();
     }
 
@@ -1340,12 +1307,12 @@ export async function POST(req: Request) {
       const [l] = await db.select().from(listings).where(eq(listings.id, Number(body.id)));
       if (!l) return NextResponse.json({ ok: false, error: "Listing not found" }, { status: 404 });
       await db.update(listings).set({ isActive: !l.isActive }).where(eq(listings.id, l.id));
-      await auditLog(admin, "listingToggle", "listing", l.id, { isActive: !l.isActive });
+      await auditAdminAction(admin, "listingToggle", "listing", l.id, { isActive: !l.isActive });
       return ok();
     }
     case "listingDelete": {
       await db.delete(listings).where(eq(listings.id, Number(body.id)));
-      await auditLog(admin, "listingDelete", "listing", Number(body.id));
+      await auditAdminAction(admin, "listingDelete", "listing", Number(body.id));
       return ok();
     }
 
@@ -1389,7 +1356,7 @@ export async function POST(req: Request) {
         await db.update(riders).set({ userId: u.id }).where(eq(riders.id, rider.id));
       }
 
-      await auditLog(admin, "riderAdd", "rider", rider.id, { name, phone, accountCreated: createAccount });
+      await auditAdminAction(admin, "riderAdd", "rider", rider.id, { name, phone, accountCreated: createAccount });
       return ok();
     }
 
@@ -1397,7 +1364,7 @@ export async function POST(req: Request) {
       const [r] = await db.select().from(riders).where(eq(riders.id, Number(body.id)));
       if (!r) return NextResponse.json({ ok: false, error: "Rider not found" }, { status: 404 });
       await db.update(riders).set({ isActive: !r.isActive }).where(eq(riders.id, r.id));
-      await auditLog(admin, "riderToggle", "rider", r.id, { isActive: !r.isActive });
+      await auditAdminAction(admin, "riderToggle", "rider", r.id, { isActive: !r.isActive });
       return ok();
     }
 
@@ -1420,7 +1387,7 @@ export async function POST(req: Request) {
       if (userTaken[0]) return NextResponse.json({ ok: false, error: "Username taken" }, { status: 409 });
       const [u] = await db.insert(users).values({ name: r.name, username, phone: phoneCanon, role: "rider" }).returning();
       await db.update(riders).set({ userId: u.id }).where(eq(riders.id, r.id));
-      await auditLog(admin, "riderCreateAccount", "rider", riderId, { userId: u.id, username });
+      await auditAdminAction(admin, "riderCreateAccount", "rider", riderId, { userId: u.id, username });
       return ok();
     }
 
@@ -1447,7 +1414,7 @@ export async function POST(req: Request) {
       const outstanding = Math.max(0, collected - already);
 
       if (outstanding === 0) {
-        await auditLog(admin, "riderSettleCod", "rider", riderId, { amount: 0, note: "nothing outstanding" });
+        await auditAdminAction(admin, "riderSettleCod", "rider", riderId, { amount: 0, note: "nothing outstanding" });
         return ok();
       }
 
@@ -1458,7 +1425,7 @@ export async function POST(req: Request) {
         reference: typeof body.reference === "string" && body.reference.trim() ? body.reference.trim() : null,
         recordedBy: admin.id,
       });
-      await auditLog(admin, "riderSettleCod", "rider", riderId, { amount: outstanding, collected, already });
+      await auditAdminAction(admin, "riderSettleCod", "rider", riderId, { amount: outstanding, collected, already });
       return ok();
     }
 
@@ -1485,7 +1452,7 @@ export async function POST(req: Request) {
         recordedBy: admin.id,
       });
 
-      await auditLog(admin, "storePayoutMark", "store", storeId, {
+      await auditAdminAction(admin, "storePayoutMark", "store", storeId, {
         amount,
         linesSettled: result.settledIds.length,
         reference: body.reference ?? null,
@@ -1520,7 +1487,7 @@ export async function POST(req: Request) {
         recordedBy: admin.id,
       });
 
-      await auditLog(admin, "vendorFeePayment", "store", storeId, {
+      await auditAdminAction(admin, "vendorFeePayment", "store", storeId, {
         amount,
         method,
         linesSettled: result.settledIds.length,
@@ -1556,7 +1523,7 @@ export async function POST(req: Request) {
         .set({ status: nextStatus, note: reason ?? line.note })
         .where(eq(vendorFeeLedger.id, lineId));
 
-      await auditLog(admin, `vendorFee${action}`, "store", storeId, {
+      await auditAdminAction(admin, `vendorFee${action}`, "store", storeId, {
         lineId,
         amount: line.platformFee,
         from: line.status,
@@ -1629,7 +1596,7 @@ export async function POST(req: Request) {
           planNotes: typeof body.planNotes === "string" ? body.planNotes.trim().slice(0, 500) : st.planNotes,
         })
         .where(eq(stores.id, storeId));
-      await auditLog(admin, "storeMonetization", "store", storeId, { plan });
+      await auditAdminAction(admin, "storeMonetization", "store", storeId, { plan });
       return ok();
     }
 
@@ -1638,7 +1605,7 @@ export async function POST(req: Request) {
       const [d] = await db.select().from(deals).where(eq(deals.id, Number(body.id)));
       if (!d) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
       await db.update(deals).set({ isFeatured: !d.isFeatured }).where(eq(deals.id, d.id));
-      await auditLog(admin, "dealFeature", "deal", d.id, { isFeatured: !d.isFeatured });
+      await auditAdminAction(admin, "dealFeature", "deal", d.id, { isFeatured: !d.isFeatured });
       return ok();
     }
 
@@ -1646,7 +1613,7 @@ export async function POST(req: Request) {
       const [t] = await db.select().from(businessTypes).where(eq(businessTypes.id, Number(body.id)));
       if (!t) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
       await db.update(businessTypes).set({ isActive: !t.isActive }).where(eq(businessTypes.id, t.id));
-      await auditLog(admin, "typeToggle", "business_type", t.id, { isActive: !t.isActive });
+      await auditAdminAction(admin, "typeToggle", "business_type", t.id, { isActive: !t.isActive });
       return ok();
     }
 
@@ -1660,7 +1627,7 @@ export async function POST(req: Request) {
         .insert(zones)
         .values({ name, slug, description: "New zone — onboarding soon." })
         .returning();
-      await auditLog(admin, "zoneAdd", "zone", zone.id, { name, slug });
+      await auditAdminAction(admin, "zoneAdd", "zone", zone.id, { name, slug });
       return ok();
     }
 

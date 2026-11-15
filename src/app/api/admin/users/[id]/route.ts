@@ -14,7 +14,7 @@ import {
   users,
 } from "@/db/schema";
 import { and, count, desc, eq, or, sql } from "drizzle-orm";
-import { getSessionUser } from "@/lib/session";
+import { adminBad, adminForbidden, adminNotFound, requireAdmin } from "@/lib/adminApi";
 
 export const dynamic = "force-dynamic";
 
@@ -26,24 +26,19 @@ export const dynamic = "force-dynamic";
    been signing in successfully.
    ========================================================================== */
 
-async function requireAdmin() {
-  const user = await getSessionUser();
-  if (!user || user.role !== "admin") return null;
-  return user;
-}
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
-  if (!admin) return NextResponse.json({ ok: false, error: "Admins only" }, { status: 403 });
+  if (!admin) return adminForbidden();
 
   const { id: rawId } = await params;
   const userId = Number(rawId);
   if (!Number.isInteger(userId) || userId <= 0) {
-    return NextResponse.json({ ok: false, error: "Bad user id" }, { status: 400 });
+    return adminBad("Bad user id", 400);
   }
 
   const [user] = await db.select().from(users).where(eq(users.id, userId));
-  if (!user) return NextResponse.json({ ok: false, error: "Account not found" }, { status: 404 });
+  if (!user) return adminNotFound("Account not found");
 
   /* Guest checkout predates the user link, so orders are matched by account
      id *or* by the phone on the account. */

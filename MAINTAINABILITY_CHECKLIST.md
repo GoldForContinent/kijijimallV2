@@ -42,9 +42,9 @@
 ## P1 — Backend: split large route handlers
 
 ### B1. Admin API (`src/app/api/admin/route.ts`, ~1553 lines, large `GET` + ~45-case `POST`)
-- [ ] **B1.1 Extract shared admin infrastructure:** move `requireAdmin`, `auditLog`, common response helpers, and shared parsing/validation into a dedicated module.
-  - Evidence: `src/app/api/admin/route.ts` (`requireAdmin`, `auditLog`, helpers); consumers `src/app/api/admin/*`.
-  - Verify: behavior unchanged; all admin routes still authorize/audit identically.
+- [x] **B1.1 Extract shared admin infrastructure:** move `requireAdmin`, `auditLog`, common response helpers, and shared parsing/validation into a dedicated module.
+  - Evidence: `src/lib/adminApi.ts`, `src/app/api/admin/route.ts`, `src/app/api/admin/data/route.ts`, `src/app/api/admin/fees/route.ts`, `src/app/api/admin/users/route.ts`, `src/app/api/admin/users/[id]/route.ts`.
+  - Verify: Extracted `requireAdmin`, `auditAdminAction`, shared response helpers (`adminForbidden/adminBad/adminNotFound/adminOk`) and JSON body parsing helper (`readJsonBody`) into `src/lib/adminApi.ts`; updated main admin route and all `src/app/api/admin/*` consumers to use shared auth/helpers (admin route now audits via shared action). `npx tsc --noEmit` clean and `npm test` 90/90 passing; behavior preserved.
 - [ ] **B1.2 Split admin mutations by domain:** extract `POST` action cases into domain modules (e.g. users, orders/riders, fees/agreements, catalog/content/settings, verification/moderation) with typed inputs/outputs; keep route as a thin dispatcher.
   - Evidence: `src/app/api/admin/route.ts` `POST` switch.
   - Verify: every action responds the same (status/body/side effects) per characterization checks.
@@ -165,3 +165,4 @@
 | 2026-11-15 | T1.2 | `0c47312` | Added authz/session route-handler tests (admin/vendor/rider guards, session route behavior) � 85/85 tests pass |
 | 2026-11-15 | T1.3 | `151f5de` | Added lightweight UI smoke/contract checks for admin/vendor/checkout-tracking flows � 90/90 tests pass |
 | 2026-11-15 | T2.2 | `b93ce7e` | Added CI/check quality gates; typecheck fixed/passing, tests passing, lint runnable with baseline ratchet noted |
+| 2026-11-15 | B1.1 | `a8a0b91` | Extracted shared admin API infrastructure/auth/audit/response helpers and refactored admin routes |

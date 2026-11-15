@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { count, sql } from "drizzle-orm";
-import { getSessionUser } from "@/lib/session";
+import { adminForbidden, requireAdmin } from "@/lib/adminApi";
 import { buildUserFilters, userOrderBy, userOrderCount } from "@/lib/adminUsers";
 
 export const dynamic = "force-dynamic";
@@ -18,15 +18,10 @@ export const dynamic = "force-dynamic";
 const MAX_PAGE_SIZE = 100;
 const DEFAULT_PAGE_SIZE = 25;
 
-async function requireAdmin() {
-  const user = await getSessionUser();
-  if (!user || user.role !== "admin") return null;
-  return user;
-}
 
 export async function GET(req: Request) {
   const admin = await requireAdmin();
-  if (!admin) return NextResponse.json({ ok: false, error: "Admins only" }, { status: 403 });
+  if (!admin) return adminForbidden();
 
   const { searchParams } = new URL(req.url);
   const q = (searchParams.get("q") ?? "").trim();

@@ -13,7 +13,7 @@ import {
   vendorFeeLedger,
 } from "@/db/schema";
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
-import { getSessionUser } from "@/lib/session";
+import { adminBad, adminForbidden, requireAdmin } from "@/lib/adminApi";
 
 export const dynamic = "force-dynamic";
 
@@ -31,12 +31,6 @@ export const dynamic = "force-dynamic";
 const MAX_PAGE_SIZE = 100;
 const DEFAULT_PAGE_SIZE = 25;
 
-async function requireAdmin() {
-  const user = await getSessionUser();
-  if (!user || user.role !== "admin") return null;
-  return user;
-}
-
 type Filter = SQL | undefined;
 
 function likeFilter(value: string | null, columns: SQL[]): Filter {
@@ -47,7 +41,7 @@ function likeFilter(value: string | null, columns: SQL[]): Filter {
 
 export async function GET(req: Request) {
   const admin = await requireAdmin();
-  if (!admin) return NextResponse.json({ ok: false, error: "Admins only" }, { status: 403 });
+  if (!admin) return adminForbidden();
 
   const { searchParams } = new URL(req.url);
   const resource = (searchParams.get("resource") ?? "").toLowerCase();

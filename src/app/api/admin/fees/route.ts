@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { agreementVersions, stores, vendorAgreements } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
-import { getSessionUser } from "@/lib/session";
+import { adminBad, adminForbidden, adminNotFound, requireAdmin } from "@/lib/adminApi";
 import { dailyFeeLedger, vendorStatement } from "@/lib/fees";
 
 export const dynamic = "force-dynamic";
@@ -15,27 +15,21 @@ export const dynamic = "force-dynamic";
    that makes the debt enforceable.
    ========================================================================== */
 
-async function requireAdmin() {
-  const user = await getSessionUser();
-  if (!user || user.role !== "admin") return null;
-  return user;
-}
-
 export async function GET(req: Request) {
   const admin = await requireAdmin();
-  if (!admin) return NextResponse.json({ ok: false, error: "Admins only" }, { status: 403 });
+  if (!admin) return adminForbidden();
 
   const { searchParams } = new URL(req.url);
   const storeId = Number(searchParams.get("storeId") ?? 0);
   const day = searchParams.get("day") ?? new Date().toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
-    return NextResponse.json({ ok: false, error: "Bad date" }, { status: 400 });
+    return adminBad("Bad date", 400);
   }
 
   /* ---------- one vendor: the full statement ---------- */
   if (storeId > 0) {
     const [store] = await db.select().from(stores).where(eq(stores.id, storeId));
-    if (!store) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
+    if (!store) return adminNotFound("Store not found");
 
     const statement = await vendorStatement(storeId);
     const [agreement] = await db
