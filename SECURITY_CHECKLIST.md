@@ -103,9 +103,9 @@
   - Verify: `npm test` (42/42) pass. Added GitHub Actions workflow to run `npm ci` + `npm audit --audit-level=high` on push/PR (dev, main), weekly schedule, and manual dispatch; failing audit indicates remediation/accepted-risk tracking needed. Recommend running `npm audit` locally and resolving/triaging existing findings.
 
 ### L5. Verification & assurance
-- [ ] **L5.1 Add security-focused tests:** cover authz boundaries, origin/CSRF guard behavior, OTP attempt limiting/throttling, and session inactivity/remember rules.
-  - Evidence: `vitest.config.ts`, `test/*`.
-  - Verify: tests pass and catch regressions.
+- [x] **L5.1 Add security-focused tests:** cover authz boundaries, origin/CSRF guard behavior, OTP attempt limiting/throttling, and session inactivity/remember rules.
+  - Evidence: `test/security.test.ts`, `vitest.config.ts`, `src/lib/csrf.ts`, `src/lib/session.ts`, `src/lib/auth.ts`.
+  - Verify: `npm test` — **55/55 passed** (6 files). Added tests for CSRF/origin guard decisions, session encode/decode/tamper handling and inactivity/remember/max-age rules, and 6-digit delivery code generation (plus fixed missing `randomInt` import in `src/lib/auth.ts`). Route-level authz and DB-backed OTP attempt/throttle integration tests remain follow-up work (L5.2/matrix will track).
 - [ ] **L5.2 Maintain an endpoint authorization matrix:** document who can call each mutating/read-sensitive endpoint and verify coverage.
   - Evidence: `src/app/api/**/route.ts`, `src/lib/orderAccess.ts`, admin/vendor/rider guards.
   - Verify: matrix reviewed against code; gaps tracked as issues.
@@ -135,4 +135,5 @@
 | 2026-11-15 | L3.1 | `70a2689` | Formalized admin-as-rider access (explicit rider view), audited admin rider mutations, and prevented admin phone auto-binding |
 | 2026-11-15 | L4.1 | `89d54f5` | Tightened Next image remote patterns to project-specific Supabase host |
 | 2026-11-15 | L4.2 | `c2cad86` | Reduced hardcoded DB infra fallbacks; prefer env config and keep project-specific fallback dev-only |
-| 2026-11-15 | L4.3 | `e9a7ef3` | Added GitHub Actions dependency security audit workflow (`npm audit --audit-level=high`) |
+| 2026-11-15 | L4.3 | `4672a45` | Added GitHub Actions dependency security audit workflow (`npm audit --audit-level=high`) |
+| 2026-11-15 | L5.1 | `c6730a6` | Added security-focused tests (CSRF/session rules/delivery code) and fixed `generateDeliveryCode` import |
