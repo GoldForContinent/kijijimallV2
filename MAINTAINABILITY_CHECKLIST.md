@@ -1,4 +1,4 @@
-﻿# Maintainability & Code-Cleaning Checklist
+# Maintainability & Code-Cleaning Checklist
 
 > Work through this list **one item at a time** (after the security checklist, unless a small refactor is required to implement a security fix safely). Mark an item done (`- [x]`) only after the change is implemented, behavior-preserving checks pass (typecheck/tests/manual verification), and committed.
 >
@@ -12,11 +12,11 @@
 
 - [ ] = not started / in progress
 - [x] = done and verified (no behavior change intended)
-- Default workflow per item: **add/confirm tests or characterization checks â†’ extract/move in small steps â†’ keep handlers/components thin â†’ verify â†’ commit â†’ check off**.
+- Default workflow per item: **add/confirm tests or characterization checks → extract/move in small steps → keep handlers/components thin → verify → commit → check off**.
 
 ---
 
-## P0 â€” Safety net (do before or alongside refactors)
+## P0 — Safety net (do before or alongside refactors)
 
 ### T1. Characterization & regression tests
 - [x] **T1.1 Add API characterization tests for critical flows:** lock in current behavior for checkout/order creation, order/payment claim & vendor confirmation, fee accrual/settlement, and key admin mutations.
@@ -30,16 +30,16 @@
   - Verify: `npm test` (90/90) passes. Added lightweight scripted smoke/contract checks asserting key UI modules/exports and high-risk flow contracts (admin console actions/API/audit and user/fee sub-tabs, vendor dashboard/shared action contracts and `/api/vendor` wiring, checkout `/api/orders` flow, order tracking `/api/order/:id/track` + `PaymentClaim` `/api/orders/payment-claim`). **Follow-up:** add browser/component interaction tests (RTL/jsdom) for deeper behavior coverage when test harness is introduced.
 
 ### T2. Refactoring guardrails
-- [ ] **T2.1 Define and enforce â€œthin handler/componentâ€ conventions:** routes parse/authorize/delegate/respond; domain logic lives in `src/lib`/`src/server` modules; UI components split by concern.
-  - Evidence: `AGENTS.md` (working rules) and new module boundaries established during refactors.
-  - Verify: convention documented and applied to new/touched code.
+- [x] **T2.1 Define and enforce "thin handler/component" conventions:** routes parse/authorize/delegate/respond; domain logic lives in `src/lib`/`src/server` modules; UI components split by concern.
+  - Evidence: `AGENTS.md` (working rules, "Code structure & conventions" section) and module-boundary patterns to be applied in subsequent refactors.
+  - Verify: Conventions documented in `AGENTS.md` for new/touched code (thin API handlers, domain logic in `src/lib`/`src/server`, shared guards/validation, UI split by concern/incremental extraction, behavior-preserving refactors with safety-net checks). Enforcement continues via code review/refactor checklist items and T2.2 quality gates.
 - [ ] **T2.2 Ratchet quality gates:** ensure `tsc --noEmit`, `npm test`, and lint run reliably (CI or pre-push routine) and fix lint/type issues in touched files as you go.
   - Evidence: `package.json`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`.
   - Verify: checks pass on each refactor commit.
 
 ---
 
-## P1 â€” Backend: split large route handlers
+## P1 — Backend: split large route handlers
 
 ### B1. Admin API (`src/app/api/admin/route.ts`, ~1553 lines, large `GET` + ~45-case `POST`)
 - [ ] **B1.1 Extract shared admin infrastructure:** move `requireAdmin`, `auditLog`, common response helpers, and shared parsing/validation into a dedicated module.
@@ -82,7 +82,7 @@
 
 ---
 
-## P2 â€” Frontend: split large components
+## P2 — Frontend: split large components
 
 ### F1. Admin console UI (`src/components/admin/AdminClient.tsx`, ~3245 lines)
 - [ ] **F1.1 Extract data/command layer:** move fetch, refresh, and `act`/mutation handling into a hook or context shared by admin tabs.
@@ -102,13 +102,13 @@
 - [ ] **F2.2 Split `AccountClient.tsx` (~1607):** separate profile, addresses, orders/history, favorites/wishlist, posts/listings, security/settings into focused components.
   - Evidence: `src/components/account/AccountClient.tsx`.
   - Verify: account tabs and actions behave the same (including admin view-mode behavior).
-- [ ] **F2.3 Tidy other large UI modules as touched:** e.g. `Header.tsx`, `rider/RiderClient.tsx`, `community/*`, `store/*`, `OrderTracker.tsx` â€” extract subcomponents/hooks incrementally.
+- [ ] **F2.3 Tidy other large UI modules as touched:** e.g. `Header.tsx`, `rider/RiderClient.tsx`, `community/*`, `store/*`, `OrderTracker.tsx` — extract subcomponents/hooks incrementally.
   - Evidence: respective large files in `src/components/**`.
   - Verify: no regressions in touched flows.
 
 ---
 
-## P3 â€” Types, boundaries, and shared domain logic
+## P3 — Types, boundaries, and shared domain logic
 
 ### D1. Typed contracts
 - [ ] **D1.1 Define typed request/response contracts for key APIs:** shared DTO/types (or a single source) for admin, vendor, orders, and session-facing endpoints.
@@ -128,7 +128,7 @@
 
 ---
 
-## P4 â€” Data, cleanup, and hygiene
+## P4 — Data, cleanup, and hygiene
 
 ### C1. Schema & data organization
 - [ ] **C1.1 Organize schema by domain (when safe):** split `src/db/schema.pg.ts` into domain modules with a single re-export entrypoint, backed by tests covering queries/migrations.
@@ -161,6 +161,6 @@
 
 | Date | Item(s) | Commit | Notes |
 |---|---|---|---|
-| 2026-11-15 | T1.1 | `9c7e6bb` | Added critical-flow characterization tests (pricing/fees, order access, payment-claim route behavior) — 71/71 tests pass |
-| 2026-11-15 | T1.2 | `0c47312` | Added authz/session route-handler tests (admin/vendor/rider guards, session route behavior) — 85/85 tests pass |
-| 2026-11-15 | T1.3 | `151f5de` | Added lightweight UI smoke/contract checks for admin/vendor/checkout-tracking flows — 90/90 tests pass |
+| 2026-11-15 | T1.1 | `9c7e6bb` | Added critical-flow characterization tests (pricing/fees, order access, payment-claim route behavior) � 71/71 tests pass |
+| 2026-11-15 | T1.2 | `0c47312` | Added authz/session route-handler tests (admin/vendor/rider guards, session route behavior) � 85/85 tests pass |
+| 2026-11-15 | T1.3 | `151f5de` | Added lightweight UI smoke/contract checks for admin/vendor/checkout-tracking flows � 90/90 tests pass |

@@ -63,6 +63,26 @@ npm run lint           # fix any errors, ignore pre-existing warnings in unrelat
 - Schema changes: edit `schema.pg.ts`, run `npx drizzle-kit generate`, apply via `drizzle-kit push` or direct SQL.
 - Vercel env vars (`DATABASE_URL`, `DATABASE_PASSWORD`, Supabase keys) are set in the dashboard — never hard-code them.
 
+## Code structure & conventions (thin handlers/components)
+
+Apply these conventions to **new and touched code** (incremental refactors; avoid behavior changes unless required).
+
+### API route handlers (`src/app/api/**/route.ts`)
+- **Thin handlers:** parse request/input → authorize/authenticate → delegate to domain logic → map/return response. Keep transport concerns (HTTP, status codes, cookies, headers) at the edge.
+- **Domain/business logic:** place reusable rules, mutations, read models, and validations in `src/lib/**` (and `src/server/**` when a server-only boundary/module is introduced) rather than duplicating logic in handlers.
+- **Authorization:** reuse shared guards/helpers (`src/lib/session.ts`, `src/lib/orderAccess.ts`, admin/vendor/rider resolution, CSRF/rate-limit helpers) and enforce object ownership/state checks in domain or guard modules.
+- **Validation:** validate/normalize inputs at the boundary and fail with clear, consistent errors; prefer typed per-action/domain inputs as modules are extracted.
+
+### UI components (`src/components/**`, app pages)
+- **Split by concern:** separate data/command hooks or containers from presentational/tab/section components; avoid growing large monolith components further.
+- **Incremental extraction:** when touching large files (e.g. admin/vendor/account dashboards), extract cohesive tabs/panels/hooks/helpers instead of broad rewrites.
+- **Shared behavior:** centralize repeated fetch/action, formatting, and UI patterns in reusable hooks/components/utilities where it reduces duplication without changing behavior.
+
+### Refactoring discipline
+- **Preserve behavior:** refactors should be behavior-preserving unless a change is explicitly intended and verified.
+- **Safety net:** add/keep characterization or contract checks for touched critical flows (per `MAINTAINABILITY_CHECKLIST.md`).
+- **Verify:** run `npm test` and `npx tsc --noEmit` on refactor commits when feasible; fix lint/type issues in touched files.
+
 ## Pull requests
 
 When opening a PR from `dev` → `main`, describe:
