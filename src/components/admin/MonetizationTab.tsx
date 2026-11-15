@@ -7,6 +7,13 @@ import { Button, Card, Chip, EmptyState, Field, Notice, Skeleton, SkeletonCircle
 import type { AData, AStore, AHousing, AViewingRequest, AKitchenOrder, AOrder, AConsultation, AListing, ARider } from "./adminTypes";
 import { Tile, PanelHead, Input, ColorInput, IconBtn } from "./adminShared";
 
+const PLAN_LABELS: Record<string, { label: string; hint: string }> = {
+  markup: { label: "Markup (spread)", hint: "Customer pays base + fee. Good for groceries / minimarts." },
+  commission: { label: "Commission %", hint: "Customer pays vendor's price, you take % from payout. Good for electronics." },
+  subscription: { label: "Subscription + commission", hint: "Flat monthly fee + small commission. Good for clothing boutiques." },
+  lead_fee: { label: "Lead / booking fee", hint: "Fee per confirmed booking. Good for services (fundi, salon)." },
+  free: { label: "Free", hint: "No fee — e.g. pharmacy or listing-only sellers." },
+};
 
 export function MonetizationTab({ data, act }: { data: AData; act: (a: string, p?: Record<string, unknown>) => Promise<boolean> }) {
   const [activeId, setActiveId] = useState<number | null>(null);
@@ -103,7 +110,7 @@ export function MonetizationTab({ data, act }: { data: AData; act: (a: string, p
         <div className="mt-5">
           <p className="text-[11px] font-extrabold uppercase tracking-wider text-quiet">Plan</p>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {Object.entries(PLAN_LABELS).map(([key, meta]) => (
+            {(Object.entries(PLAN_LABELS) as [string, { label: string; hint: string }][]).map(([key, meta]) => (
               <button
                 key={key}
                 type="button"

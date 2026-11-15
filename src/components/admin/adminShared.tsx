@@ -133,7 +133,7 @@ export function IconBtn({
 }
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
-  const s = status.toLower();
+  const s = String(status).toLowerCase();
   const tone =
     s === "approved" || s === "verified" || s === "active" || s === "paid" || s === "delivered" || s === "dispensed"
       ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
@@ -197,4 +197,5 @@ export function SearchBar({
     </div>
   );
 }
+
 
