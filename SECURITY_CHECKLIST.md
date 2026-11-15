@@ -106,9 +106,9 @@
 - [x] **L5.1 Add security-focused tests:** cover authz boundaries, origin/CSRF guard behavior, OTP attempt limiting/throttling, and session inactivity/remember rules.
   - Evidence: `test/security.test.ts`, `vitest.config.ts`, `src/lib/csrf.ts`, `src/lib/session.ts`, `src/lib/auth.ts`.
   - Verify: `npm test` — **55/55 passed** (6 files). Added tests for CSRF/origin guard decisions, session encode/decode/tamper handling and inactivity/remember/max-age rules, and 6-digit delivery code generation (plus fixed missing `randomInt` import in `src/lib/auth.ts`). Route-level authz and DB-backed OTP attempt/throttle integration tests remain follow-up work (L5.2/matrix will track).
-- [ ] **L5.2 Maintain an endpoint authorization matrix:** document who can call each mutating/read-sensitive endpoint and verify coverage.
-  - Evidence: `src/app/api/**/route.ts`, `src/lib/orderAccess.ts`, admin/vendor/rider guards.
-  - Verify: matrix reviewed against code; gaps tracked as issues.
+- [x] **L5.2 Maintain an endpoint authorization matrix:** document who can call each mutating/read-sensitive endpoint and verify coverage.
+  - Evidence: `AUTHORIZATION_MATRIX.md`, `src/app/api/**/route.ts`, `src/lib/orderAccess.ts`, `src/lib/csrf.ts`, admin/vendor/rider guards.
+  - Verify: Created `AUTHORIZATION_MATRIX.md` covering all current API routes (authN/authZ, object-level checks, CSRF on unsafe methods, rate limiting where added, sensitivity, and residual follow-ups). Matrix reviewed against current route inventory; gaps/follow-ups documented. Keep updated on API/authz changes.
 
 ---
 
@@ -136,4 +136,5 @@
 | 2026-11-15 | L4.1 | `89d54f5` | Tightened Next image remote patterns to project-specific Supabase host |
 | 2026-11-15 | L4.2 | `c2cad86` | Reduced hardcoded DB infra fallbacks; prefer env config and keep project-specific fallback dev-only |
 | 2026-11-15 | L4.3 | `4672a45` | Added GitHub Actions dependency security audit workflow (`npm audit --audit-level=high`) |
-| 2026-11-15 | L5.1 | `c6730a6` | Added security-focused tests (CSRF/session rules/delivery code) and fixed `generateDeliveryCode` import |
+| 2026-11-15 | L5.1 | `5b7225f` | Added security-focused tests (CSRF/session rules/delivery code) and fixed `generateDeliveryCode` import |
+| 2026-11-15 | L5.2 | `9c3fd9b` | Created `AUTHORIZATION_MATRIX.md` documenting endpoint authN/authZ/CSRF/rate-limit coverage and follow-ups |
