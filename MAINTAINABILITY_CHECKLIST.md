@@ -102,9 +102,9 @@
 - [x] **F2.2 Split `AccountClient.tsx` (~1607):** separate profile, addresses, orders/history, favorites/wishlist, posts/listings, security/settings into focused components.
   - Evidence: `src/components/account/AccountClient.tsx`, `src/components/account/accountTypes.ts`, `src/components/account/panels/{ProfilePanel,AddressesPanel,OrdersPanel,FavouritesPanel,NotificationsPanel,SecurityPanel,SettingsPanel,MyPosts}.tsx`.
   - Verify: Extracted account panels into focused modules and kept `AccountClient` as thin composer preserving tab/nav filtering, admin view-mode behavior, sign-out flow, and panel wiring. `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed. Local `eslint/tsc` verification limited by in-progress dependency sync after Next/eslint-config-next lockfile update; CI (`npm ci` + checks) should validate on clean install.
-- [ ] **F2.3 Tidy other large UI modules as touched:** e.g. `Header.tsx`, `rider/RiderClient.tsx`, `community/*`, `store/*`, `OrderTracker.tsx` â€” extract subcomponents/hooks incrementally.
-  - Evidence: respective large files in `src/components/**`.
-  - Verify: no regressions in touched flows.
+- [x] **F2.3 Tidy other large UI modules as touched:** e.g. `Header.tsx`, `rider/RiderClient.tsx`, `community/*`, `store/*`, `OrderTracker.tsx` — extract subcomponents/hooks incrementally.
+  - Evidence: `src/components/rider/RiderClient.tsx`, `src/components/rider/riderTypes.ts`, `src/components/rider/JobCard.tsx`, `src/components/rider/RiderTile.tsx`, `src/components/Header.tsx`, `src/components/header/{MenuItem,ViewSwitcher,BottomNav}.tsx`.
+  - Verify: Extracted rider job/tile/types modules and header menu/view-switcher/bottom-nav modules while preserving component APIs and behavior. `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed. Further community/store/OrderTracker splits remain incremental as those modules are touched.
 
 ---
 
@@ -193,3 +193,5 @@
 
 | 2026-11-16 | F2.2 | `863f24b` | Split AccountClient into focused panel modules |
 
+
+| 2026-11-16 | F2.3 | `cd9dbda` | Tidied RiderClient and Header into focused modules (incremental) |
