@@ -4,66 +4,76 @@ import { stores, vendorFeeLedger } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { dailyFeeLedger, recordVendorPayment, vendorFeeBalance } from "@/lib/fees";
 import { adminOk, auditAdminAction, type AdminUser } from "@/lib/adminApi";
+import { getInt, getNumber, getString, getTrimmedString, optionalString } from "./validate";
+
+type FeeMethod = "mpesa" | "cash" | "bank" | "offset";
+type MonetizationPlan = "markup" | "commission" | "subscription" | "lead_fee" | "free";
 
 const ok = () => adminOk();
 
 export async function handleStorePayoutMark(admin: AdminUser, body: Record<string, unknown>) {
-  const storeId = Number(body.storeId);
-  const [st] = await db.select().from(stores).where(eq(stores.id, storeId));
+  const input = {
+    storeId: getInt(body, "storeId"),
+    status: getString(body, "status"),
+    reference: optionalString(body, "reference"),
+  };
+  const [st] = await db.select().from(stores).where(eq(stores.id, input.storeId));
   if (!st) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
 
-  const balance = await vendorFeeBalance(storeId);
-  const amount = body.status === "paid" ? balance.balance : 0;
+  const balance = await vendorFeeBalance(input.storeId);
+  const amount = input.status === "paid" ? balance.balance : 0;
   if (amount <= 0) {
     return NextResponse.json({ ok: false, error: "Nothing outstanding for this store" }, { status: 400 });
   }
 
   const result = await recordVendorPayment({
-    storeId,
+    storeId: input.storeId,
     amount,
     method: "mpesa",
-    reference:
-      typeof body.reference === "string" && body.reference.trim() ? body.reference.trim() : null,
+    reference: input.reference,
     recordedBy: admin.id,
   });
 
-  await auditAdminAction(admin, "storePayoutMark", "store", storeId, {
+  await auditAdminAction(admin, "storePayoutMark", "store", input.storeId, {
     amount,
     linesSettled: result.settledIds.length,
-    reference: body.reference ?? null,
+    reference: input.reference ?? null,
   });
   return ok();
 }
 
 export async function handleVendorFeePayment(admin: AdminUser, body: Record<string, unknown>) {
-  const storeId = Number(body.storeId);
-  const amount = Math.round(Number(body.amount));
-  const method = String(body.method ?? "mpesa");
-  if (!Number.isInteger(storeId) || storeId <= 0) {
+  const input = {
+    storeId: getInt(body, "storeId"),
+    amount: Math.round(getNumber(body, "amount")),
+    method: getString(body, "method", "mpesa"),
+    reference: optionalString(body, "reference"),
+    note: optionalString(body, "note", { maxLen: 300 }),
+  };
+  if (!Number.isInteger(input.storeId) || input.storeId <= 0) {
     return NextResponse.json({ ok: false, error: "Pick a store" }, { status: 400 });
   }
-  if (!Number.isFinite(amount) || amount <= 0) {
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
     return NextResponse.json({ ok: false, error: "Enter an amount" }, { status: 400 });
   }
-  if (!["mpesa", "cash", "bank", "offset"].includes(method)) {
+  if (!["mpesa", "cash", "bank", "offset"].includes(input.method)) {
     return NextResponse.json({ ok: false, error: "Pick a valid method" }, { status: 400 });
   }
-  const [st] = await db.select().from(stores).where(eq(stores.id, storeId));
+  const [st] = await db.select().from(stores).where(eq(stores.id, input.storeId));
   if (!st) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
 
   const result = await recordVendorPayment({
-    storeId,
-    amount,
-    method: method as "mpesa" | "cash" | "bank" | "offset",
-    reference:
-      typeof body.reference === "string" && body.reference.trim() ? body.reference.trim() : null,
-    note: typeof body.note === "string" ? body.note.trim().slice(0, 300) : null,
+    storeId: input.storeId,
+    amount: input.amount,
+    method: input.method as FeeMethod,
+    reference: input.reference,
+    note: input.note,
     recordedBy: admin.id,
   });
 
-  await auditAdminAction(admin, "vendorFeePayment", "store", storeId, {
-    amount,
-    method,
+  await auditAdminAction(admin, "vendorFeePayment", "store", input.storeId, {
+    amount: input.amount,
+    method: input.method,
     linesSettled: result.settledIds.length,
     unapplied: result.remaining,
   });
@@ -71,52 +81,52 @@ export async function handleVendorFeePayment(admin: AdminUser, body: Record<stri
 }
 
 export async function handleVendorFeeAdjust(admin: AdminUser, body: Record<string, unknown>) {
-  const storeId = Number(body.storeId);
-  const lineId = Number(body.id);
-  /* the sub-action lives in `op`: `action` already carries the dispatch
-     name ("vendorFeeAdjust") */
-  const action = String(body.op ?? "");
-  const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : null;
-  if (!["waive", "dispute", "reinstate"].includes(action)) {
+  const input = {
+    storeId: getInt(body, "storeId"),
+    id: getInt(body, "id"),
+    op: getString(body, "op"),
+    reason: optionalString(body, "reason", { maxLen: 300 }),
+  };
+  if (!["waive", "dispute", "reinstate"].includes(input.op)) {
     return NextResponse.json({ ok: false, error: "Unknown action" }, { status: 400 });
   }
-  if (action !== "reinstate" && (!reason || reason.length < 3)) {
+  if (input.op !== "reinstate" && (!input.reason || input.reason.length < 3)) {
     return NextResponse.json({ ok: false, error: "Give a reason (min 3 characters)" }, { status: 400 });
   }
-  const [line] = await db.select().from(vendorFeeLedger).where(eq(vendorFeeLedger.id, lineId));
+  const [line] = await db.select().from(vendorFeeLedger).where(eq(vendorFeeLedger.id, input.id));
   if (!line) return NextResponse.json({ ok: false, error: "Fee line not found" }, { status: 404 });
-  if (line.storeId !== storeId) {
+  if (line.storeId !== input.storeId) {
     return NextResponse.json({ ok: false, error: "That fee line is not for this store" }, { status: 400 });
   }
 
   const nextStatus =
-    action === "waive" ? "waived" : action === "dispute" ? "disputed" : "accrued";
+    input.op === "waive" ? "waived" : input.op === "dispute" ? "disputed" : "accrued";
   await db
     .update(vendorFeeLedger)
-    .set({ status: nextStatus, note: reason ?? line.note })
-    .where(eq(vendorFeeLedger.id, lineId));
+    .set({ status: nextStatus, note: input.reason ?? line.note })
+    .where(eq(vendorFeeLedger.id, input.id));
 
-  await auditAdminAction(admin, `vendorFee${action}`, "store", storeId, {
-    lineId,
+  await auditAdminAction(admin, `vendorFee${input.op}`, "store", input.storeId, {
+    lineId: input.id,
     amount: line.platformFee,
     from: line.status,
     to: nextStatus,
-    reason,
+    reason: input.reason,
   });
   return ok();
 }
 
 export async function handleVendorFeeLedger(_admin: AdminUser, body: Record<string, unknown>) {
-  const day = String(body.day ?? new Date().toISOString().slice(0, 10));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+  const input = { day: getString(body, "day", new Date().toISOString().slice(0, 10)) };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.day)) {
     return NextResponse.json({ ok: false, error: "Bad date" }, { status: 400 });
   }
-  const rows = await dailyFeeLedger(day);
-  return NextResponse.json({ ok: true, data: { day, rows } });
+  const rows = await dailyFeeLedger(input.day);
+  return NextResponse.json({ ok: true, data: { day: input.day, rows } });
 }
 
 export async function handleStoreMonetization(admin: AdminUser, body: Record<string, unknown>) {
-  const storeId = Number(body.storeId);
+  const storeId = getInt(body, "storeId");
   if (!Number.isInteger(storeId) || storeId <= 0) {
     return NextResponse.json({ ok: false, error: "Store id required" }, { status: 400 });
   }
@@ -124,7 +134,7 @@ export async function handleStoreMonetization(admin: AdminUser, body: Record<str
   if (!st) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
 
   const plans = ["markup", "commission", "subscription", "lead_fee", "free"] as const;
-  const plan = String(body.plan ?? st.monetizationPlan ?? "markup") as (typeof plans)[number];
+  const plan = getString(body, "plan", st.monetizationPlan ?? "markup") as MonetizationPlan;
   if (!plans.includes(plan)) {
     return NextResponse.json({ ok: false, error: "Pick a valid plan" }, { status: 400 });
   }
@@ -133,8 +143,8 @@ export async function handleStoreMonetization(admin: AdminUser, body: Record<str
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fb;
   };
 
-  const fromRaw = typeof body.planActiveFrom === "string" ? body.planActiveFrom.trim() : "";
-  const untilRaw = typeof body.planActiveUntil === "string" ? body.planActiveUntil.trim() : "";
+  const fromRaw = getTrimmedString(body, "planActiveFrom");
+  const untilRaw = getTrimmedString(body, "planActiveUntil");
   const parseDate = (raw: string) => {
     if (!raw) return null;
     const d = new Date(raw);

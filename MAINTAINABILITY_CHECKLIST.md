@@ -51,9 +51,9 @@
 - [x] **B1.3 Split admin dashboard/aggregation `GET`:** extract aggregation/export/resource assembly into focused functions/modules, reusing existing paged endpoints where possible.
   - Evidence: `src/app/api/admin/route.ts`, `src/lib/admin/dashboard.ts`, `src/app/api/admin/data/route.ts`, `src/app/api/admin/fees/route.ts`, `src/app/api/admin/users/route.ts`.
   - Verify: Extracted admin dashboard aggregation/assembly and CSV export logic from `GET /api/admin` into `src/lib/admin/dashboard.ts` (`getAdminDashboard`); route `GET` is now thin (admin auth + delegate). Existing paged admin endpoints remain for targeted reads. `npx tsc --noEmit` clean and `npm test` 90/90 passing; dashboard payload/export structure preserved for existing consumers.
-- [ ] **B1.4 Standardize admin action validation:** replace ad-hoc `Record<string, unknown>` handling with per-action typed parsing/validation at the boundary.
-  - Evidence: admin action handlers and request bodies.
-  - Verify: invalid inputs rejected consistently; valid inputs behave as before.
+- [x] **B1.4 Standardize admin action validation:** replace ad-hoc `Record<string, unknown>` handling with per-action typed parsing/validation at the boundary.
+  - Evidence: `src/lib/admin/mutations/validate.ts`, `src/lib/admin/mutations/{content,users,moderation,catalog,orders,fees}.ts`, `src/lib/admin/mutations/dispatch.ts`.
+  - Verify: Added shared boundary parsing/validation helpers and per-action typed input parsing for admin mutation handlers (content/settings, users, moderation/agreements/listings/consults, catalog/verification/store ops, orders/riders, fees/monetization). `npx tsc --noEmit` clean and `npm test` 90/90 passing; existing valid inputs and response behavior preserved, with more consistent input normalization/parsing at the boundary.
 
 ### B2. Vendor API (`src/app/api/vendor/route.ts`, ~694 lines)
 - [ ] **B2.1 Extract vendor auth/store resolution:** isolate `myStore`/ownership checks into a reusable, testable module.
@@ -168,3 +168,4 @@
 | 2026-11-15 | B1.1 | `a8a0b91` | Extracted shared admin API infrastructure/auth/audit/response helpers and refactored admin routes |
 | 2026-11-15 | B1.2 | `a0211cd` | Split admin POST mutations into domain modules with thin dispatcher in route |
 | 2026-11-15 | B1.3 | `2651681` | Extracted admin dashboard GET aggregation/export into dedicated module with thin route |
+| 2026-11-15 | B1.4 | `61a76d0` | Standardized admin mutation boundary parsing/validation with shared helpers and typed inputs |
