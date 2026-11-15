@@ -99,9 +99,9 @@
 - [x] **F2.1 Split `ShopDashboard.tsx` (~1157) and other large vendor dashboards:** separate by panel/feature (orders, catalog/products, pricing, fees/agreements, settings) with hooks for data/actions.
   - Evidence: `src/components/vendor/ShopDashboard.tsx`, `src/components/vendor/shop/{PackQueue,ShelfTab,BulkPricesTab,SectionsTab,DealsTab,SettlementsTab}.tsx`, `src/components/vendor/MenuDashboard.tsx`, `src/components/vendor/menu/{KitchenRail,MenuTab,SectionsTab,SpecialsTab}.tsx`; existing shared hooks/actions in `src/components/vendor/shared.tsx` retained. `PharmacyDashboard.tsx`, `ReorderDashboard.tsx`, `StoreSettings.tsx` remain available for incremental panel extraction as touched.
   - Verify: Split largest vendor dashboards (Shop, Menu) into focused panel modules with thin composers while preserving tab behavior/data-action wiring. `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed. Local `eslint/tsc` verification was limited by in-progress dependency sync after Next/eslint-config-next lockfile update; CI (`npm ci` + checks) should validate on clean install.
-- [ ] **F2.2 Split `AccountClient.tsx` (~1607):** separate profile, addresses, orders/history, favorites/wishlist, posts/listings, security/settings into focused components.
-  - Evidence: `src/components/account/AccountClient.tsx`.
-  - Verify: account tabs and actions behave the same (including admin view-mode behavior).
+- [x] **F2.2 Split `AccountClient.tsx` (~1607):** separate profile, addresses, orders/history, favorites/wishlist, posts/listings, security/settings into focused components.
+  - Evidence: `src/components/account/AccountClient.tsx`, `src/components/account/accountTypes.ts`, `src/components/account/panels/{ProfilePanel,AddressesPanel,OrdersPanel,FavouritesPanel,NotificationsPanel,SecurityPanel,SettingsPanel,MyPosts}.tsx`.
+  - Verify: Extracted account panels into focused modules and kept `AccountClient` as thin composer preserving tab/nav filtering, admin view-mode behavior, sign-out flow, and panel wiring. `npx vitest run test/ui-smoke-contracts.test.ts` 5/5 passed. Local `eslint/tsc` verification limited by in-progress dependency sync after Next/eslint-config-next lockfile update; CI (`npm ci` + checks) should validate on clean install.
 - [ ] **F2.3 Tidy other large UI modules as touched:** e.g. `Header.tsx`, `rider/RiderClient.tsx`, `community/*`, `store/*`, `OrderTracker.tsx` — extract subcomponents/hooks incrementally.
   - Evidence: respective large files in `src/components/**`.
   - Verify: no regressions in touched flows.
@@ -190,4 +190,6 @@
 
 
 | 2026-11-16 | F2.1 | `1d0fc87` | Split ShopDashboard and MenuDashboard into panel modules |
+
+| 2026-11-16 | F2.2 | `863f24b` | Split AccountClient into focused panel modules |
 
