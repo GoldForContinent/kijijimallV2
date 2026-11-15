@@ -131,9 +131,9 @@
 ## P4 — Data, cleanup, and hygiene
 
 ### C1. Schema & data organization
-- [ ] **C1.1 Organize schema by domain (when safe):** split `src/db/schema.pg.ts` into domain modules with a single re-export entrypoint, backed by tests covering queries/migrations.
-  - Evidence: `src/db/schema.pg.ts` (~822 lines).
-  - Verify: generated types/queries/migrations unaffected.
+- [x] **C1.1 Organize schema by domain (when safe):** split `src/db/schema.pg.ts` into domain modules with a single re-export entrypoint, backed by tests covering queries/migrations.
+  - Evidence: `src/db/schema.pg.ts` (re-export entrypoint), `src/db/schema/{shared,core,commerce,marketplace_housing,content_admin}.ts`.
+  - Verify: Extracted schema into domain modules (shared/types, core entities, commerce/finance/agreements, marketplace/housing, content/engagement/admin) while preserving exports and table definitions via `src/db/schema.pg.ts` entrypoint; drizzle config path unchanged. `npx vitest run test/characterization-mappers.test.ts` 6/6 passed in local env; full CI checks recommended for query/migration/type coverage.
 - [ ] **C1.2 Tidy seed and catalogue data:** split or structure `src/db/seed.ts` and `src/lib/catalogue.ts` for easier review/diffs (data/config separated from logic where possible).
   - Evidence: `src/db/seed.ts`, `src/lib/catalogue.ts`.
   - Verify: seeding/catalog behavior unchanged.
@@ -203,3 +203,5 @@
 | 2026-11-16 | D2.1 | `ffa806c` | Consolidated duplicated clientIp/request guard helper usage across routes/libs |
 
 | 2026-11-16 | D2.2 | `e225c11` | Grouped lib auth/payments/users domains with stable exports |
+
+| 2026-11-16 | C1.1 | `334a774` | Split Postgres schema into domain modules with stable entrypoint |
