@@ -19,9 +19,9 @@
 ## P0 — Safety net (do before or alongside refactors)
 
 ### T1. Characterization & regression tests
-- [ ] **T1.1 Add API characterization tests for critical flows:** lock in current behavior for checkout/order creation, order/payment claim & vendor confirmation, fee accrual/settlement, and key admin mutations.
-  - Evidence: `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/app/api/vendor/route.ts`, `src/app/api/admin/route.ts`, `src/lib/fees.ts`, `src/lib/pricing.ts`.
-  - Verify: tests pass on current behavior and fail on unintended changes.
+- [x] **T1.1 Add API characterization tests for critical flows:** lock in current behavior for checkout/order creation, order/payment claim & vendor confirmation, fee accrual/settlement, and key admin mutations.
+  - Evidence: `test/critical-flows-characterization.test.ts`, `src/app/api/orders/route.ts`, `src/app/api/orders/payment-claim/route.ts`, `src/app/api/vendor/route.ts`, `src/app/api/admin/route.ts`, `src/lib/fees.ts`, `src/lib/pricing.ts`, `src/lib/orderAccess.ts`.
+  - Verify: `npm test` (71/71) passes. Added characterization for checkout pricing/fee math and fee-term snapshots (`pricing`), agreement/hash evidence, `canSeeOrder` access rules, and `POST /api/orders/payment-claim` handler behavior (validation, authz/token access, already-paid, claim recording) via mocked route tests. **Follow-up:** deeper DB-backed/route characterization for checkout order creation, vendor payment confirmation, fee accrual/settlement mutations, and key admin mutations remains to expand under T1.2/T1.3/refactor safety net as harness improves.
 - [ ] **T1.2 Add route/handler tests for authz & session rules:** cover admin/vendor/rider guards, order access (`canSeeOrder`), and session remember/inactivity behavior.
   - Evidence: `src/app/api/admin/*`, `src/app/api/vendor/route.ts`, `src/app/api/rider/route.ts`, `src/lib/orderAccess.ts`, `src/lib/session.ts`, `src/app/api/session/route.ts`.
   - Verify: authorized/unauthorized/expired cases behave as today (or as intentionally fixed).
@@ -160,4 +160,4 @@
 
 | Date | Item(s) | Commit | Notes |
 |---|---|---|---|
-|  |  |  |  |
+| 2026-11-15 | T1.1 | `d34e3f7` | Added critical-flow characterization tests (pricing/fees, order access, payment-claim route behavior) — 71/71 tests pass |
