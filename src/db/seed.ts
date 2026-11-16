@@ -1,4 +1,4 @@
-import { db } from "./index";
+﻿import { db } from "./index";
 import { eq, sql } from "drizzle-orm";
 import {
   zones,
@@ -26,48 +26,7 @@ import {
   type StatusEntry,
   type ProductOption,
 } from "./schema";
-
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
-
-/* Images live in public/img so the demo works fully offline.
-   Real photos are pre-downloaded there; if one is missing, a
-   deterministic gradient SVG placeholder is generated instead. */
-const imgDir = path.join(process.cwd(), "public", "img");
-mkdirSync(imgDir, { recursive: true });
-
-const hueOf = (s: string) => {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
-  return h;
-};
-
-const img = (id: number, w: number, h: number, ext = "jpeg") => {
-  const real = `p${id}-${w}x${h}.${ext}`;
-  if (existsSync(path.join(imgDir, real))) return `/img/${real}`;
-
-  const name = `p${id}-${w}x${h}.svg`;
-  const hue = hueOf(`${id}:${w}:${h}`);
-  const hue2 = (hue + 38) % 360;
-  const r = Math.min(w, h);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="hsl(${hue} 42% 30%)"/>
-<stop offset="1" stop-color="hsl(${hue2} 48% 13%)"/>
-</linearGradient></defs>
-<rect width="${w}" height="${h}" fill="url(#g)"/>
-<circle cx="${Math.round(w * 0.82)}" cy="${Math.round(h * 0.18)}" r="${Math.round(r * 0.38)}" fill="hsl(${hue} 65% 62%)" opacity="0.14"/>
-<circle cx="${Math.round(w * 0.14)}" cy="${Math.round(h * 0.86)}" r="${Math.round(r * 0.3)}" fill="hsl(${hue2} 70% 65%)" opacity="0.12"/>
-<circle cx="${Math.round(w * 0.55)}" cy="${Math.round(h * 0.72)}" r="${Math.round(r * 0.16)}" fill="hsl(${(hue + 180) % 360} 60% 70%)" opacity="0.10"/>
-</svg>`;
-  writeFileSync(path.join(imgDir, name), svg);
-  return `/img/${name}`;
-};
-
-const H = 3600_000;
-const now = Date.now();
-const later = (h: number) => new Date(now + h * H);
-const ago = (h: number) => new Date(now - h * H);
+import { img, later, ago } from "./seed/helpers";
 
 async function main() {
   // wipe everything (children first) so re-seeding is idempotent
@@ -83,7 +42,7 @@ async function main() {
   await db.delete(deals);
   await db.delete(products);
   await db.delete(storeCategories);
-  /* stores reference their vendor account — release that link before the
+  /* stores reference their vendor account â€” release that link before the
      users go, otherwise a real signup would block the wipe */
   await db.update(stores).set({ ownerId: null });
   await db.delete(users);
@@ -101,7 +60,7 @@ async function main() {
     .values({
       name: "Rafiki",
       slug: "rafiki",
-      description: "Launch zone — 14 blocks around Rafiki roundabout.",
+      description: "Launch zone â€” 14 blocks around Rafiki roundabout.",
     })
     .returning();
 
@@ -146,7 +105,7 @@ async function main() {
     .values({
       zoneId: rafiki.id, businessTypeId: minimart.id, name: "Baraka Shop", slug: "baraka-shop",
       tagline: "Your corner shop, delivered",
-      description: "The busiest minimart in Rafiki. Groceries, drinks and household essentials at kiosk prices — delivered to your gate in under 30 minutes.",
+      description: "The busiest minimart in Rafiki. Groceries, drinks and household essentials at kiosk prices â€” delivered to your gate in under 30 minutes.",
       cover: img(36749151, 1200, 700), phone: "254711200301", isVerified: true, badge: "verified",
       isOpen: true, deliveryFee: 80, minOrder: 200, prepMinutes: 15, rating: 47, reviewCount: 128,
     })
@@ -189,7 +148,7 @@ async function main() {
     .insert(stores)
     .values({
       zoneId: rafiki.id, businessTypeId: pharmacy.id, name: "Baraka Pharmacy", slug: "baraka-pharmacy",
-      tagline: "Licensed chemist · consult first",
+      tagline: "Licensed chemist Â· consult first",
       description: "A licensed chemist running the three-lane model: a small over-the-counter shelf, prescription upload for review, and a pharmacist you can talk to before you buy anything.",
       cover: img(14797855, 1200, 700), phone: "254711200305", isVerified: false,
       isOpen: true, deliveryFee: 80, minOrder: 0, prepMinutes: 15, rating: 44, reviewCount: 31,
@@ -213,7 +172,7 @@ async function main() {
     .insert(stores)
     .values({
       zoneId: rafiki.id, businessTypeId: type("fundi").id, name: "J. Mjamaa Plumbing & Repairs", slug: "j-mjamaa-plumbing",
-      tagline: "Leaks, blocked drains, tank installation — same-day callouts",
+      tagline: "Leaks, blocked drains, tank installation â€” same-day callouts",
       description: "Fundi wa maji serving Rafiki blocks. Leaks, blocked drains, tank installation and general repairs.",
       cover: img(15645054, 1200, 700), phone: "254744111222", isVerified: true, badge: "verified",
       isOpen: true, deliveryFee: 100, minOrder: 500, prepMinutes: 30, rating: 47, reviewCount: 23,
@@ -249,7 +208,7 @@ async function main() {
     firstAid: await cat(pharmacyStore.id, "First Aid", 2),
     care: await cat(pharmacyStore.id, "Personal Care", 3),
     vitamins: await cat(pharmacyStore.id, "Vitamins", 4),
-    /* not browsable on the storefront — dispensed only after review */
+    /* not browsable on the storefront â€” dispensed only after review */
     rx: await cat(pharmacyStore.id, "Prescription Only", 5),
   };
   const cNjeri = {
@@ -319,8 +278,8 @@ async function main() {
     P({ storeId: bakers.id, categoryId: cBakery.pastries.id, name: "Sliced Croissant 12pc", price: 110, image: img(13428169, 640, 640) }),
     P({ storeId: bakers.id, categoryId: cBakery.bread.id, name: "Baguette", price: 70, image: img(7966005, 640, 640) }),
     P({ storeId: bakers.id, categoryId: cBakery.pastries.id, name: "Mandazi (2)", price: 40, image: img(5112575, 640, 640) }),
-    P({ storeId: bakers.id, categoryId: cBakery.cakes.id, name: "Chocolate Cake ¼", price: 250, image: img(35565554, 640, 640) }),
-    P({ storeId: bakers.id, categoryId: cBakery.cakes.id, name: "Fruit Cake ¼", price: 280, image: img(5112575, 640, 640) }),
+    P({ storeId: bakers.id, categoryId: cBakery.cakes.id, name: "Chocolate Cake Â¼", price: 250, image: img(35565554, 640, 640) }),
+    P({ storeId: bakers.id, categoryId: cBakery.cakes.id, name: "Fruit Cake Â¼", price: 280, image: img(5112575, 640, 640) }),
   ]);
 
   const [jerrycan] = await Promise.all([
@@ -522,13 +481,13 @@ async function main() {
   /* ---------- marketplace listings ---------- */
 
   await db.insert(listings).values([
-    { title: "Hendrickson bike — like new", description: "Rarely ridden, serviced last month. Ideal for school runs.", price: 12500, category: "Bikes", condition: "Used", image: img(29884336, 800, 600), zoneId: rafiki.id, sellerName: "Kiprop", sellerPhone: "254733111222", isNegotiable: true, createdAt: ago(3) },
-    { title: "iPhone 11 64GB — unlocked", description: "Battery 87%. Box and cable included.", price: 18000, category: "Phones", condition: "Used", image: img(4828816, 800, 600), zoneId: rafiki.id, sellerName: "Amina", sellerPhone: "254733222333", createdAt: ago(8) },
+    { title: "Hendrickson bike â€” like new", description: "Rarely ridden, serviced last month. Ideal for school runs.", price: 12500, category: "Bikes", condition: "Used", image: img(29884336, 800, 600), zoneId: rafiki.id, sellerName: "Kiprop", sellerPhone: "254733111222", isNegotiable: true, createdAt: ago(3) },
+    { title: "iPhone 11 64GB â€” unlocked", description: "Battery 87%. Box and cable included.", price: 18000, category: "Phones", condition: "Used", image: img(4828816, 800, 600), zoneId: rafiki.id, sellerName: "Amina", sellerPhone: "254733222333", createdAt: ago(8) },
     { title: "3-seater sofa, light wear", description: "Moving abroad, selling cheap. Pickup only.", price: 7500, category: "Furniture", condition: "Used", image: img(18882063, 800, 600), zoneId: rafiki.id, sellerName: "Juma", sellerPhone: "254733333444", isNegotiable: true, createdAt: ago(20) },
     { title: "Acoustic guitar + case", description: "Yamaha F310, fresh strings.", price: 4500, category: "Music", condition: "Used", image: img(13742518, 800, 600), zoneId: rafiki.id, sellerName: "Kevin B.", sellerPhone: "254733444555", createdAt: ago(30) },
     { title: "Vintage radio & table lamps", description: "Working radio, two brass lamps. Perfect for a reading corner.", price: 3000, category: "Electronics", condition: "Used", image: img(27555698, 800, 600), zoneId: rafiki.id, sellerName: "Neema", sellerPhone: "254733555666", isNegotiable: true, createdAt: ago(50) },
-    { title: "Sukuma wiki — 50kg crate", description: "Harvested this morning from my shamba. Bulk buyers welcome.", price: 2500, category: "Farm produce", condition: "New", image: img(34700570, 800, 600), zoneId: rafiki.id, sellerName: "Mama Wanjiku", sellerPhone: "254733666888", isNegotiable: true, createdAt: ago(6) },
-    { title: "Kienyeji chicken — 10 birds", description: "Free-range, well-fed. Sold as a batch or individually.", price: 800, category: "Livestock", condition: "New", image: img(15645054, 800, 600), zoneId: rafiki.id, sellerName: "Kibet Farm", sellerPhone: "254733777999", isNegotiable: true, createdAt: ago(12) },
+    { title: "Sukuma wiki â€” 50kg crate", description: "Harvested this morning from my shamba. Bulk buyers welcome.", price: 2500, category: "Farm produce", condition: "New", image: img(34700570, 800, 600), zoneId: rafiki.id, sellerName: "Mama Wanjiku", sellerPhone: "254733666888", isNegotiable: true, createdAt: ago(6) },
+    { title: "Kienyeji chicken â€” 10 birds", description: "Free-range, well-fed. Sold as a batch or individually.", price: 800, category: "Livestock", condition: "New", image: img(15645054, 800, 600), zoneId: rafiki.id, sellerName: "Kibet Farm", sellerPhone: "254733777999", isNegotiable: true, createdAt: ago(12) },
     { title: "Schwinn red bike", description: "Solid frame, new tyres.", price: 9000, category: "Bikes", condition: "Used", image: img(4828814, 800, 600), zoneId: rafiki.id, sellerName: "Otieno", sellerPhone: "254733666777", isSold: true, createdAt: ago(96) },
   ]);
 
@@ -550,12 +509,12 @@ async function main() {
   const [plumber, salon, laundryService, tutor, events, movers] = await db
     .insert(listings)
     .values([
-      { kind: "service", title: "Fundi wa maji — plumbing & repairs", description: "Leaks, blocked drains, tank installation. Same-day callouts around Rafiki.", price: 500, rateNote: "From KSh 500 · callout", category: "Fundi & repairs", condition: "New", image: "/img/svc-plumbing-1.jpg", zoneId: rafiki.id, sellerName: "Joseph M.", sellerPhone: "254744111222", createdAt: ago(4) },
-      { kind: "service", title: "Salon & braiding at home", description: "Braids, cornrows, nails. I come to you with everything.", price: 800, rateNote: "From KSh 800 · at yours", category: "Salon & barber", condition: "New", image: "/img/svc-salon-1.jpg", zoneId: rafiki.id, sellerName: "Shiro Beauty", sellerPhone: "254744222333", createdAt: ago(9) },
-      { kind: "service", title: "Laundry & ironing, picked up", description: "Weekly wash, iron and fold. Collection and delivery included.", price: 300, rateNote: "KSh 300/kg · door to door", category: "Laundry & cleaning", condition: "New", image: "/img/svc-laundry-1.jpg", zoneId: rafiki.id, sellerName: "Fresh Fold", sellerPhone: "254744333444", createdAt: ago(15) },
-      { kind: "service", title: "Maths & sciences tutor", description: "Form 1–4, KCSE prep. Evenings and weekends, home visits.", price: 1000, rateNote: "KSh 1,000/hr · home visits", category: "Tutoring", condition: "New", image: "/img/svc-tutor-1.jpg", zoneId: rafiki.id, sellerName: "Mr. Njoroge", sellerPhone: "254744444555", createdAt: ago(26) },
-      { kind: "service", title: "DJ & photography for events", description: "Sound, lights and photos for birthdays, weddings and funerals.", price: 8000, rateNote: "From KSh 8,000 · per event", category: "Events & media", condition: "New", image: "/img/svc-events-1.jpg", zoneId: rafiki.id, sellerName: "Vibe Studios", sellerPhone: "254744555666", isNegotiable: true, createdAt: ago(40) },
-      { kind: "service", title: "Movers — pickups & house moves", description: "Two-man team with a pickup. Within Rafiki and to town.", price: 2000, rateNote: "From KSh 2,000 · per trip", category: "Transport & moving", condition: "New", image: "/img/svc-movers-1.jpg", zoneId: rafiki.id, sellerName: "Onge Transport", sellerPhone: "254744666777", createdAt: ago(55) },
+      { kind: "service", title: "Fundi wa maji â€” plumbing & repairs", description: "Leaks, blocked drains, tank installation. Same-day callouts around Rafiki.", price: 500, rateNote: "From KSh 500 Â· callout", category: "Fundi & repairs", condition: "New", image: "/img/svc-plumbing-1.jpg", zoneId: rafiki.id, sellerName: "Joseph M.", sellerPhone: "254744111222", createdAt: ago(4) },
+      { kind: "service", title: "Salon & braiding at home", description: "Braids, cornrows, nails. I come to you with everything.", price: 800, rateNote: "From KSh 800 Â· at yours", category: "Salon & barber", condition: "New", image: "/img/svc-salon-1.jpg", zoneId: rafiki.id, sellerName: "Shiro Beauty", sellerPhone: "254744222333", createdAt: ago(9) },
+      { kind: "service", title: "Laundry & ironing, picked up", description: "Weekly wash, iron and fold. Collection and delivery included.", price: 300, rateNote: "KSh 300/kg Â· door to door", category: "Laundry & cleaning", condition: "New", image: "/img/svc-laundry-1.jpg", zoneId: rafiki.id, sellerName: "Fresh Fold", sellerPhone: "254744333444", createdAt: ago(15) },
+      { kind: "service", title: "Maths & sciences tutor", description: "Form 1â€“4, KCSE prep. Evenings and weekends, home visits.", price: 1000, rateNote: "KSh 1,000/hr Â· home visits", category: "Tutoring", condition: "New", image: "/img/svc-tutor-1.jpg", zoneId: rafiki.id, sellerName: "Mr. Njoroge", sellerPhone: "254744444555", createdAt: ago(26) },
+      { kind: "service", title: "DJ & photography for events", description: "Sound, lights and photos for birthdays, weddings and funerals.", price: 8000, rateNote: "From KSh 8,000 Â· per event", category: "Events & media", condition: "New", image: "/img/svc-events-1.jpg", zoneId: rafiki.id, sellerName: "Vibe Studios", sellerPhone: "254744555666", isNegotiable: true, createdAt: ago(40) },
+      { kind: "service", title: "Movers â€” pickups & house moves", description: "Two-man team with a pickup. Within Rafiki and to town.", price: 2000, rateNote: "From KSh 2,000 Â· per trip", category: "Transport & moving", condition: "New", image: "/img/svc-movers-1.jpg", zoneId: rafiki.id, sellerName: "Onge Transport", sellerPhone: "254744666777", createdAt: ago(55) },
     ])
     .returning();
 
@@ -568,12 +527,12 @@ async function main() {
     ]),
     ...photoSet(salon.id, "salon", [
       "Knotless braids, finished at the client's home",
-      "Braiding with extensions — four hours, one sitting",
+      "Braiding with extensions â€” four hours, one sitting",
       "Cornrows for a young client",
       "Plaiting, wash and finish",
     ]),
     ...photoSet(laundryService.id, "laundry", [
-      "Wash, iron and fold — the weekly bundle",
+      "Wash, iron and fold â€” the weekly bundle",
       "Press finish on office shirts",
       "Every shirt pressed and ready",
       "Back from the wash, ready to return",
@@ -643,7 +602,7 @@ async function main() {
 
   await db.insert(banners).values([
     { title: "Mtaani Fridays", subtitle: "20% off groceries at Baraka Shop, every Friday. Stock up before the week eats it all.", image: img(19138180, 1600, 760), ctaText: "Shop Baraka", ctaLink: "/store/baraka-shop", zoneId: rafiki.id, startsAt: ago(2), endsAt: later(168), sortOrder: 1 },
-    { title: "Grill season at Winsville", subtitle: "Nyama Choma now delivered to your gate — still sizzling.", image: img(7462841, 1600, 760), ctaText: "See the menu", ctaLink: "/store/winsville-grill", zoneId: rafiki.id, startsAt: ago(2), endsAt: later(200), sortOrder: 2 },
+    { title: "Grill season at Winsville", subtitle: "Nyama Choma now delivered to your gate â€” still sizzling.", image: img(7462841, 1600, 760), ctaText: "See the menu", ctaLink: "/store/winsville-grill", zoneId: rafiki.id, startsAt: ago(2), endsAt: later(200), sortOrder: 2 },
     { title: "30 minutes, every time", subtitle: "Trusted boda riders deliver your whole order. OTP-secured handoff, live status.", image: img(30661401, 1600, 760), ctaText: "Meet the stores", ctaLink: "#stores", zoneId: rafiki.id, startsAt: ago(2), endsAt: later(240), sortOrder: 3 },
     { title: "Sell anything near you", subtitle: "Post in 60 seconds. Deal face-to-face, no middleman.", image: img(18882063, 1600, 760), ctaText: "Post a listing", ctaLink: "/marketplace", zoneId: rafiki.id, startsAt: ago(2), endsAt: later(300), sortOrder: 4 },
   ]);
@@ -669,7 +628,7 @@ async function main() {
     ]) },
     { key: "delivery_bands", value: JSON.stringify([
       { label: "Rafiki centre (< 1km)", fee: 60 },
-      { label: "Mid zone (1–3km)", fee: 100 },
+      { label: "Mid zone (1â€“3km)", fee: 100 },
       { label: "Far zone (3km+)", fee: 150 },
     ]) },
   ]);

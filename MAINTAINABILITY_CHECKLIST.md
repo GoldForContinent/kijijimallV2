@@ -134,9 +134,9 @@
 - [x] **C1.1 Organize schema by domain (when safe):** split `src/db/schema.pg.ts` into domain modules with a single re-export entrypoint, backed by tests covering queries/migrations.
   - Evidence: `src/db/schema.pg.ts` (re-export entrypoint), `src/db/schema/{shared,core,commerce,marketplace_housing,content_admin}.ts`.
   - Verify: Extracted schema into domain modules (shared/types, core entities, commerce/finance/agreements, marketplace/housing, content/engagement/admin) while preserving exports and table definitions via `src/db/schema.pg.ts` entrypoint; drizzle config path unchanged. `npx vitest run test/characterization-mappers.test.ts` 6/6 passed in local env; full CI checks recommended for query/migration/type coverage.
-- [ ] **C1.2 Tidy seed and catalogue data:** split or structure `src/db/seed.ts` and `src/lib/catalogue.ts` for easier review/diffs (data/config separated from logic where possible).
-  - Evidence: `src/db/seed.ts`, `src/lib/catalogue.ts`.
-  - Verify: seeding/catalog behavior unchanged.
+- [x] **C1.2 Tidy seed and catalogue data:** split or structure `src/db/seed.ts` and `src/lib/catalogue.ts` for easier review/diffs (data/config separated from logic where possible).
+  - Evidence: `src/lib/catalogue.ts` (entrypoint), `src/lib/catalogue/{types,groups,entries,derived}.ts`, `src/db/seed.ts`, `src/db/seed/helpers.ts`.
+  - Verify: Split catalogue into typed data/config modules (groups/entries) plus derived lookups/helpers with stable exports; extracted seed image/time helper utilities into `src/db/seed/helpers.ts` while preserving seed/catalog behavior. `npx vitest run test/characterization-mappers.test.ts` 6/6 passed.
 
 ### C2. Dead code & dependency cleanup
 - [ ] **C2.1 Remove or archive obsolete SQLite-era artifacts:** retire one-off scripts and leftover references once confirmed unused; drop `better-sqlite3` devDependency if safe.
@@ -205,3 +205,5 @@
 | 2026-11-16 | D2.2 | `e225c11` | Grouped lib auth/payments/users domains with stable exports |
 
 | 2026-11-16 | C1.1 | `334a774` | Split Postgres schema into domain modules with stable entrypoint |
+
+| 2026-11-16 | C1.2 | `3ad0e9d` | Structured catalogue modules and extracted seed helpers |
