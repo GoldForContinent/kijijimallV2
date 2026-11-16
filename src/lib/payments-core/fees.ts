@@ -29,11 +29,7 @@ export type FeeStatus = "accrued" | "settled" | "waived" | "disputed";
 /** Days a vendor has to pay a fee before it counts as arrears. */
 export const FEE_DUE_DAYS = 7;
 
-export interface FeeTerms {
-  plan?: string | null;
-  markupPercent?: number | null;
-  commissionPercent?: number | null;
-}
+export type { FeeTerms } from "./pricing";
 
 export { feeTermsFor };
 
