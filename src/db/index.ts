@@ -1,8 +1,10 @@
 import "server-only";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { rootCertificates } from "node:tls";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { SUPABASE_POOLER_CA } from "./supabaseCa";
 
 /* ==========================================================================
    Postgres (Supabase) connection — pooled, serverless-safe.
@@ -84,9 +86,20 @@ function createPool(): Pool {
   // local/dev troubleshooting: DB_SSL_REJECT_UNAUTHORIZED=false
   const sslRejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false";
 
+  /* Supabase's pooler certificate chain is anchored in its own 2021 CA, which
+     is not in Node's public trust store. Add it alongside the public roots so
+     verification can stay on (the default) instead of failing every query
+     with "self-signed certificate in certificate chain". DB_SSL_CA overrides
+     this for databases that use a different private CA. */
+  const extraCa = process.env.DB_SSL_CA?.replace(/\\n/g, "\n").trim();
+  const ssl = {
+    ca: extraCa ? [...rootCertificates, extraCa] : [...rootCertificates, SUPABASE_POOLER_CA],
+    rejectUnauthorized: sslRejectUnauthorized,
+  };
+
   const pool = new Pool({
     connectionString,
-    ssl: { rejectUnauthorized: sslRejectUnauthorized },
+    ssl,
     max: 3,
     idleTimeoutMillis: 15_000,
     connectionTimeoutMillis: 30_000,

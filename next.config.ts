@@ -8,7 +8,10 @@ const csp = [
   "form-action 'self'",
   "frame-ancestors 'none'",
   "object-src 'none'",
-  "script-src 'self' 'unsafe-inline' 'sha256-KAL9nm402AyJjHnBlzkAptnAdxFcxuPJV4BOojbC+PM='",
+  // NOTE: do not add a hash/nonce here. When any hash source is present,
+  // browsers ignore 'unsafe-inline', which blocks Next's own inline
+  // bootstrap/RSC scripts and leaves the app unhydrated (blank interactions).
+  "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.supabase.co https://*.supabase.in https://images.unsplash.com https://unpkg.com https://*.tile.openstreetmap.org",
   "font-src 'self' data:",
