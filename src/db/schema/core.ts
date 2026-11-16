@@ -1,7 +1,5 @@
-﻿import { pgTable, serial, integer, text, boolean, jsonb, timestamp, numeric } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, boolean, jsonb, timestamp, numeric } from "drizzle-orm/pg-core";
 import { createdAt, type OrderItem, type ProductOption } from "./shared";
-export { FLOW_TYPES, BUSINESS_GROUPS } from "./shared";
-export type { FlowType, BusinessGroup, OrderItem, StatusEntry, ProductOption } from "./shared";
 
 export const zones = pgTable("zones", {
   id: serial("id").primaryKey(),
@@ -53,7 +51,7 @@ export const users = pgTable("users", {
     .notNull()
     .default("customer"),
   storeId: integer("store_id"),
-  /* account lifecycle â€” enforced in getSessionUser, so a ban takes effect on
+  /* account lifecycle — enforced in getSessionUser, so a ban takes effect on
      the next request without waiting for the cookie to expire */
   status: text("status", { enum: ["active", "suspended", "banned", "deleted"] })
     .notNull()
@@ -109,11 +107,11 @@ export const stores = pgTable("stores", {
   markupPercent: integer("markup_percent").notNull().default(5),
   /* ---- negotiated monetization plan (per-store, toggled by admin, not hard-coded by flow) ----
      Plans:
-       markup       â€” customer pays baseÃ—(1+%), you keep the spread
-       commission   â€” customer pays vendor's price, you take % from payout
-       subscription â€” flat monthly fee (+ optional small commission)
-       lead_fee     â€” fee per confirmed booking
-       free         â€” no fee (e.g. listing-only sellers)
+       markup       — customer pays base×(1+%), you keep the spread
+       commission   — customer pays vendor's price, you take % from payout
+       subscription — flat monthly fee (+ optional small commission)
+       lead_fee     — fee per confirmed booking
+       free         — no fee (e.g. listing-only sellers)
      Admin can switch the plan monthly; existing orders keep the fee frozen
      at order time. */
   monetizationPlan: text("monetization_plan", {
@@ -121,7 +119,7 @@ export const stores = pgTable("stores", {
   })
     .notNull()
     .default("markup"),
-  /* hybrid markup guardrails: fee = clamp(baseÃ—%, floor, cap). Keeps cheap
+  /* hybrid markup guardrails: fee = clamp(base×%, floor, cap). Keeps cheap
      groceries affordable (small fee) while big-ticket items don't explode. */
   markupFloorKes: integer("markup_floor_kes").notNull().default(5),
   markupCapKes: integer("markup_cap_kes").notNull().default(50),
@@ -174,7 +172,7 @@ export const products = pgTable("products", {
   description: text("description"),
   /* online_price: what the customer pays on the platform. This is the only
      number the vendor enters. */
-  price: integer("price").notNull(), // KES â€” online price
+  price: integer("price").notNull(), // KES — online price
   /* base_price: what the vendor actually earns for this item. Derived from
      online_price and the store's markupPercent agreement. */
   basePrice: integer("base_price"),
