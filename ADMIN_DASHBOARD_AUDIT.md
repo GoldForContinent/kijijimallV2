@@ -1,4 +1,4 @@
-# Admin Dashboard — Audit & Build Plan
+merge# Admin Dashboard — Audit & Build Plan
 
 > **Audited at:** commit `0c0cf5e` (`main` = `dev`)
 > **Method:** every claim below was checked against the source, the live Supabase schema, and the live DB — not taken on trust from the earlier analysis.
