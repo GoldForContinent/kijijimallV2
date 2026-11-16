@@ -155,9 +155,10 @@ export interface AdminOrder {
   vendorConfirmedPaidAt?: string | null;
   platformFeeAccruedAt?: string | null;
   deliveryOtp?: string;
-  statusLog?: { status: string; at: string; note?: string }[];
+  statusLog: { status: string; at: string; note?: string }[];
   riderId?: number | null;
   riderName?: string | null;
+  riderPhone?: string;
   createdAt: string;
   updatedAt?: string;
 }

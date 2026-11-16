@@ -1,5 +1,5 @@
-import { pgTable, serial, integer, text, boolean, jsonb, timestamp, numeric } from "drizzle-orm/pg-core";
-import { createdAt, type OrderItem, type ProductOption } from "./shared";
+import { pgTable, serial, integer, text, boolean, jsonb, timestamp, numeric, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { createdAt, FLOW_TYPES, BUSINESS_GROUPS, type OrderItem, type ProductOption } from "./shared";
 
 export const zones = pgTable("zones", {
   id: serial("id").primaryKey(),

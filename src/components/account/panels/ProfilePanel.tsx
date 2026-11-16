@@ -11,6 +11,17 @@ import { useCart } from "@/components/cart/CartContext";
 import { useWishlist } from "@/components/wishlist/WishlistContext";
 import type { ProfileUser } from "../accountTypes";
 
+function roleLabel(role: string) {
+  return role === "admin"
+    ? "Super admin"
+    : role === "vendor"
+      ? "Vendor"
+      : role === "rider"
+        ? "Rider"
+        : role === "landlord"
+          ? "Landlord"
+          : "Customer";
+}
 
 export function ProfilePanel({ user }: { user: ProfileUser }) {
   const router = useRouter();
