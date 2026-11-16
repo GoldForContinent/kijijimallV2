@@ -42,7 +42,6 @@ export function ListingsDashboard({ vendor }: { vendor: Vendor }) {
   ];
 
   useEffect(() => {
-    setLoaded(false);
     fetch("/api/my-posts", { cache: "no-store" })
       .then((r) => r.json())
       .then((json) => {

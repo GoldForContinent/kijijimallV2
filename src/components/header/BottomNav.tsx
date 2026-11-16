@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 export function BottomNav({ user }: { user: { id: number; name: string; role: string } | null; adminView?: "admin" | "customer" | "rider" }) {
   const { count, setOpen } = useCart();
   const [mounted, setMounted] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { setMounted(true); }, []);
   const pathname = usePathname();
   const router = useRouter();

@@ -18,7 +18,15 @@ export function ThemeToggle({ className }: { className?: string }) {
   // Read the class the pre-paint script applied. Must happen after mount so
   // server rendering never touches `document`.
   useEffect(() => {
+    const toggle = () => setMode(document.documentElement.classList.contains("dark") ? "dark" : "light");
     setMode(document.documentElement.classList.contains("dark") ? "dark" : "light");
+    const listener = () => toggle();
+    window.addEventListener("orientationchange", listener);
+    window.addEventListener("resize", listener);
+    return () => {
+      window.removeEventListener("orientationchange", listener);
+      window.removeEventListener("resize", listener);
+    };
   }, []);
 
   const toggle = () => {

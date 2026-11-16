@@ -1,106 +1,136 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { User2, MapPin, Heart, Package, Bell, Settings, LogOut, ChevronRight, Phone, Mail, Star, X, Store, Building, Bike, ShieldCheck, Menu, Plus, Flag, CalendarDays, Check, Loader2, KeyRound, Trash2, Eye, EyeOff, Lock } from "lucide-react";
 import { Badge, Button, Card, Field, Notice, inputCls } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { formatDob, isAdultDob, isValidEmail, maxDobForAdult, SEX_OPTIONS } from "@/lib/identity";
 import { useCart } from "@/components/cart/CartContext";
 import { useWishlist } from "@/components/wishlist/WishlistContext";
+import { User2, ShieldCheck, Mail, Phone, Settings as SettingsIcon } from "lucide-react";
 import type { ProfileUser } from "../accountTypes";
 
+/** Settings panel – theme, language, and account security. */
+export function SettingsPanel({ user }: { user: ProfileUser }) {
+  const router = useRouter();
 
-export function SettingsPanel() {
-  const [theme, setTheme] = useState<"light" | "dark" | "auto">("auto");
-  const [language, setLanguage] = useState<"en" | "sw">("en");
+  // initialise from localStorage so the UI already matches the saved preference
+  const [theme, setTheme] = useState<"light" | "dark" | "auto">(
+    (() => {
+      try {
+        const saved = localStorage.getItem("km_theme_pref");
+        if (saved === "light" || saved === "dark" || saved === "auto") return saved;
+      } catch {
+        /* ignore */
+      }
+      return "auto";
+    })()
+  );
 
-  useEffect(() => {
+  // initialise from localStorage
+  const [language, setLanguage] = useState<"en" | "sw">(
+    (() => {
+      try {
+        const saved = localStorage.getItem("km_lang");
+        if (saved === "en" || saved === "sw") return saved;
+      } catch {
+        /* ignore */
+      }
+      return "en";
+    })()
+  );
+
+  const adult = user.dateOfBirth !== "" && isAdultDob(user.dateOfBirth);
+  const emailOk = user.email === "" || isValidEmail(user.email);
+  const phoneOk = user.phone.replace(/\D/g, "").length >= 10;
+
+  const save = async () => {
+    setBusy(true);
     try {
-      const saved = localStorage.getItem("km_theme_pref");
-      if (saved === "light" || saved === "dark" || saved === "auto") setTheme(saved);
-      const lang = localStorage.getItem("km_lang");
-      if (lang === "sw" || lang === "en") setLanguage(lang);
-    } catch {
-      /* ignore */
-    }
-  }, []);
+      // persist preferences
+      const nextTheme = theme === "auto" ? (await new Promise<string>((res) =>
+        window.matchMedia("(prefers-color-scheme: dark)").matches ? res("dark") : res("light")
+      )) : theme;
+      localStorage.setItem("km_theme_pref", nextTheme);
+      setTheme(nextTheme);
 
-  const applyTheme = (next: "light" | "dark" | "auto") => {
-    setTheme(next);
-    try {
-      localStorage.setItem("km_theme_pref", next);
-      const dark = next === "dark" || (next === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      document.documentElement.classList.toggle("dark", dark);
-      if (next === "light" || next === "dark") localStorage.setItem("km_theme", next);
+      localStorage.setItem("km_lang", language);
+      setLanguage(language);
+
+      setBusy(false);
     } catch {
-      /* ignore */
+      setError("Network problem – check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
   };
 
-  const applyLanguage = (next: "en" | "sw") => {
-    setLanguage(next);
-    try {
-      localStorage.setItem("km_lang", next);
-      document.documentElement.lang = next;
-    } catch {
-      /* ignore */
-    }
+  const reset = () => {
+    localStorage.removeItem("km_theme_pref");
+    localStorage.removeItem("km_lang");
+    setTheme("auto");
+    setLanguage("en");
   };
 
   return (
-    <Card className="p-6">
-      <h2 className="font-display text-lg font-extrabold">Settings</h2>
-      <div className="mt-4 space-y-3 text-sm">
-        <div className="flex items-center justify-between gap-3 rounded-(--radius-md) border border-edge p-3">
-          <div>
-            <p className="font-semibold">Dark mode</p>
-            <p className="text-xs text-quiet">Auto follows your device.</p>
-          </div>
-          <div className="flex gap-1.5">
-            {(["light", "dark", "auto"] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => applyTheme(m)}
-                className={cn(
-                  "tap rounded-full border px-3 py-1.5 text-xs font-extrabold capitalize transition",
-                  theme === m ? "border-transparent bg-ink text-white" : "border-edge text-quiet hover:border-(--km-primary)/40"
-                )}
-              >
-                {m}
-              </button>
-            ))}
+    <Card className="p-6 md:p-7">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full tint-brand font-display text-xl font-extrabold">
+          {(user.name || user.name).trim().charAt(0).toUpperCase() || <User2 className="h-7 w-7" />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">{user.role === "admin" ? "Super admin" : user.role}</p>
+          <h2 className="font-display truncate text-xl font-extrabold">{user.name || "unnamed"}</h2>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Badge tone={adult ? "positive" : "warn"}>
+              <ShieldCheck className="h-3 w-3" /> {adult ? "18+ verified" : "Age check pending"}
+            </Badge>
+            <Badge tone="neutral">
+              <Mail className="h-3 w-3" /> {user.email || "Email not set"}
+            </Badge>
+            <Badge tone="neutral">
+              <Phone className="h-3 w-3" /> {user.phone || "Phone not set"}
+            </Badge>
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-(--radius-md) border border-edge p-3">
-          <div>
-            <p className="font-semibold">Language</p>
-            <p className="text-xs text-quiet">Saved on this device. Full Kiswahili is rolling out.</p>
-          </div>
-          <div className="flex gap-1.5">
-            {([
-              { value: "en" as const, label: "English" },
-              { value: "sw" as const, label: "Kiswahili" },
-            ]).map((o) => (
-              <button
-                key={o.value}
-                onClick={() => applyLanguage(o.value)}
-                className={cn(
-                  "tap rounded-full border px-3 py-1.5 text-xs font-extrabold transition",
-                  language === o.value ? "border-transparent bg-ink text-white" : "border-edge text-quiet hover:border-(--km-primary)/40"
-                )}
-              >
-                {o.label}
-              </button>
-            ))}
+        <div className="mt-6 space-y-5 border-t border-edge pt-6">
+          {error && (
+            <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>
+          )}
+          {saved && (
+            <Notice icon={<ShieldCheck className="h-4 w-4" />}>Saved</Notice>
+          )}<form onSubmit={save} className="mt-6 space-y-5 border-t border-edge pt-6">
+            {/* theme */}
+            <div className="mb-3">
+              <Field label="Theme">
+                <Field.Item>
+                  <Field.Label>Appearance</Field.Label>
+                  <Field.Control as="select" value={theme} onChange={(e) => setTheme(e.target.value as any)}>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                    <option value="auto">Auto (system)</option>
+                  </Field.Control>
+                </Field.Item>
+              </div>
+              {/* language */}
+              <div className="mb-3">
+                <Field label="Language">
+                  <Field.Item>
+                    <Field.Label>Language</Field.Label>
+                    <Field.Control as="select" value={language} onChange={(e) => setLanguage(e.target.value as any)}>
+                      <option value="en">English</option>
+                      <option value="sw">Swahili</option>
+                    </Field.Control>
+                  </Field.Item>
+                </div>
+              </div>
+              {/* save/cancel */}
+              <div className="flex justify-end">
+                <Button type="submit" disabled={busy}>Save changes</Button>{" "}<Button onClick={reset} size="link">Reset</Button>
+              </div>
+            </form>
           </div>
         </div>
       </div>
     </Card>
   );
 }
-
-/* ---------------- Addresses (saved delivery addresses) ---------------- */
-
-

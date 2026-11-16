@@ -51,7 +51,7 @@ export default async function AccountReviewsPage() {
     .orderBy(desc(storeReviews.createdAt));
 
   /* Pending reviews: delivered orders from shop/menu/pharmacy stores
-     that the user hasn't reviewed yet */
+     that the user &apos;hasn&apos;t reviewed yet */
   const reviewedStoreRows = await db
     .select({ storeId: storeReviews.storeId })
     .from(storeReviews)
@@ -132,7 +132,7 @@ export default async function AccountReviewsPage() {
           <div className="text-center py-12">
             <Star className="mx-auto h-12 w-12 text-faint" />
             <h3 className="mt-4 font-display text-lg font-extrabold">No reviews yet</h3>
-            <p className="mt-1 text-sm text-quiet">You haven't reviewed any stores yet.</p>
+            <p className="mt-1 text-sm text-quiet">You &apos;haven&apos;t reviewed any stores yet.</p>
           </div>
         ) : (
           <div className="space-y-4">

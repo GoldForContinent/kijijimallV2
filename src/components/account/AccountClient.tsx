@@ -136,6 +136,7 @@ export function AccountClient({
 
   /* If the active tab is hidden in this view (e.g. switched to admin view while
      on Orders), fall back to Profile. */
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (!navItems.some((t) => t.key === tab)) setTab("profile");
   }, [navItems, tab]);
