@@ -41,7 +41,8 @@ export function SettingsPanel({ user }: { user: ProfileUser }) {
 
   const adult = user.dateOfBirth !== "" && isAdultDob(user.dateOfBirth);
   const emailOk = user.email === "" || isValidEmail(user.email);
-  const phoneOk = user.phone.replace(/\D/g, "").length >= 10;
+  const strippedPhone = user.phone.replace(/\D/g, "");
+  const phoneOk = strippedPhone.length >= 10;
 
   const save = async () => {
     setBusy(true);
