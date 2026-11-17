@@ -6,6 +6,7 @@ import { getSessionUser, getSessionWithData, sessionCookie, sessionMaxAge, encod
 import { hashPassword, isPasswordStrong, verifyPassword } from "@/lib/auth";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp } from "@/lib/clientIp";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +95,34 @@ export async function POST(req: Request) {
   const currentPassword = body.currentPassword ?? "";
   const newPassword = body.newPassword ?? "";
 
+  /* Linked accounts change their password in Supabase Auth. Reauthenticate
+     with the current password first so a stolen session alone is not enough. */
+  if (me.authUserId) {
+    if (!me.email) return bad("This account has no email on file.", 400);
+    if (!isPasswordStrong(newPassword)) return bad("New password needs at least 8 characters.");
+    try {
+      const supabase = await createSupabaseServerClient();
+      const { error: reauthError } = await supabase.auth.signInWithPassword({
+        email: me.email,
+        password: currentPassword,
+      });
+      if (reauthError) {
+        await recordPasswordEvent(`password:${me.id}`, ip, false, me.id);
+        return bad("Your current password doesn't match.", 401);
+      }
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) return bad(error.message, 400);
+      await db
+        .update(users)
+        .set({ mustChangePassword: false, failedLoginCount: 0 })
+        .where(eq(users.id, me.id));
+      await recordPasswordEvent(`password:${me.id}`, ip, true, me.id);
+      return NextResponse.json({ ok: true });
+    } catch {
+      return bad("Password service is temporarily unavailable.", 503);
+    }
+  }
+
   if (!me.passwordHash) {
     return bad(
       "This is a demo account with no password. Create your own account to set one.",
@@ -162,6 +191,19 @@ export async function DELETE(req: Request) {
 
   if ((body.confirmation ?? "").trim() !== me.name && (body.confirmation ?? "").trim() !== "DELETE") {
     return bad("Type your name or DELETE to confirm.");
+  }
+
+  /* Remove the Supabase identity first so a deleted profile cannot leave a
+     reusable Auth login behind. If Auth is down, keep the local account too. */
+  if (me.authUserId) {
+    try {
+      const admin = createSupabaseAdminClient();
+      const { error } = await admin.auth.admin.deleteUser(me.authUserId);
+      if (error) throw error;
+    } catch (e) {
+      console.error("[account-delete] Supabase Auth deletion failed:", (e as Error).message);
+      return bad("Account deletion is temporarily unavailable. Try again shortly.", 503);
+    }
   }
 
   /* hard-remove what the account owns; history that belongs to orders stays */

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db/index";
 import { listings } from "@/db/schema/marketplace_housing";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       })
       .from(listings)
       .where(eq(listings.zoneId, zoneIdNum))
-      .orderBy(listings.createdAt.desc);
+      .orderBy(desc(listings.createdAt));
 
     return NextResponse.json({ listings: listingsData });
   } catch (error) {

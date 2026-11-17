@@ -7,6 +7,7 @@ import { normaliseEmail } from "@/lib/identity";
 import { encodeSession, isAccountBlocked, sessionCookie, sessionMaxAge } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp } from "@/lib/clientIp";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -102,6 +103,12 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "logout") {
+    try {
+      const supabase = await createSupabaseServerClient();
+      await supabase.auth.signOut();
+    } catch {
+      /* no Supabase session — the legacy cookie is cleared below */
+    }
     const res = NextResponse.json({ ok: true });
     const cookie = sessionCookie("", 0);
     res.cookies.set(cookie.name, cookie.value, cookie.options);
@@ -158,6 +165,41 @@ export async function POST(req: Request) {
       return bad("This account is disabled. Contact support.", 403);
     }
 
+    /* Linked accounts authenticate against Supabase Auth. Their legacy scrypt
+       hash is intentionally ignored so an old password cannot bypass Auth. */
+    if (user.authUserId) {
+      if (!user.email) {
+        await recordAuthEvent(throttleKey, ip, false, user.id);
+        return bad("Those details don't match an account.", 401);
+      }
+      try {
+        const supabase = await createSupabaseServerClient();
+        const { error } = await supabase.auth.signInWithPassword({
+          email: user.email,
+          password: body.password ?? "",
+        });
+        if (error) {
+          await recordAuthEvent(throttleKey, ip, false, user.id);
+          await db
+            .update(users)
+            .set({
+              failedLoginCount: (user.failedLoginCount ?? 0) + 1,
+              lastFailedLoginAt: new Date(),
+            })
+            .where(eq(users.id, user.id));
+          return bad("Those details don't match an account.", 401);
+        }
+      } catch {
+        return bad("Sign-in is temporarily unavailable. Try again shortly.", 503);
+      }
+      await recordAuthEvent(throttleKey, ip, true, user.id);
+      await db
+        .update(users)
+        .set({ lastLoginAt: new Date(), failedLoginCount: 0 })
+        .where(eq(users.id, user.id));
+      return withSession(user, body.remember === true);
+    }
+
     /* Demo accounts have no hash. If demo mode is on, point at the buttons;
        otherwise answer exactly like "no such account" so the response can't
        be used to enumerate users. */
@@ -196,7 +238,14 @@ export async function POST(req: Request) {
 function withSession(user: typeof users.$inferSelect, remember: boolean) {
   const res = NextResponse.json({
     ok: true,
-    data: { user: { id: user.id, name: user.name, role: user.role } },
+    data: {
+      user: {
+        id: user.id,
+        name: user.name,
+        role: user.role,
+        mustChangePassword: user.mustChangePassword,
+      },
+    },
   });
   const cookie = sessionCookie(
     encodeSession(user.id, user.sessionVersion, remember),

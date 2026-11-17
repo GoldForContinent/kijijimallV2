@@ -67,6 +67,7 @@ export async function GET(req: Request) {
       role: user.role,
       remember: session.remember,
       inactivityMs,
+      mustChangePassword: user.mustChangePassword,
     },
   };
   const res = NextResponse.json(payload, { status: 200 });

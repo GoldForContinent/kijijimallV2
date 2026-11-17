@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.json({
-      county: county[0],
+      county: county[0].county,
     });
   } catch (error) {
     console.error("Error fetching county details:", error);

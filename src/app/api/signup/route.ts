@@ -9,6 +9,7 @@ import { slugify } from "@/lib/utils";
 import { encodeSession, sessionCookie, sessionMaxAge } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp } from "@/lib/clientIp";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -243,6 +244,34 @@ export async function POST(req: Request) {
 
     await db.update(users).set({ storeId: createdStore.id }).where(eq(users.id, user.id));
     user.storeId = createdStore.id;
+  }
+
+  /* New accounts go straight into Supabase Auth. email_confirm is true so no
+     verification email is sent (zero email cost); add SMTP later to enable
+     confirmation without changing this flow. If Auth is unavailable we leave
+     authUserId null and the account uses the legacy path until linked. */
+  try {
+    const admin = createSupabaseAdminClient();
+    const { data: authData, error: authError } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { name, kijiji_user_id: user.id },
+    });
+    if (authError) throw authError;
+    if (authData.user) {
+      const supabase = await createSupabaseServerClient();
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError) throw signInError;
+      /* Only link after the browser actually holds a Supabase session. */
+      await db
+        .update(users)
+        .set({ authUserId: authData.user.id, passwordHash: null })
+        .where(eq(users.id, user.id));
+      user.authUserId = authData.user.id;
+    }
+  } catch (e) {
+    console.warn("[signup] Supabase Auth unavailable, using legacy account:", (e as Error).message);
   }
 
   const res = NextResponse.json({

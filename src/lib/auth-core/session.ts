@@ -2,8 +2,14 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
-import { db } from "@/db";
 import { users } from "@/db/schema";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+/* Importing @/db validates DATABASE_URL at module load. Keep it lazy so the
+   pure session helpers in this module can be unit-tested without a DB. */
+async function getDb() {
+  return (await import("@/db")).db;
+}
 
 export type SessionUser = typeof users.$inferSelect;
 
@@ -146,7 +152,7 @@ export async function isAccountBlocked(user: {
     user.suspendedUntil &&
     user.suspendedUntil.getTime() <= Date.now()
   ) {
-    await db
+    await (await getDb())
       .update(users)
       .set({ status: "active", suspendedUntil: null, statusChangedAt: new Date() })
       .where(eq(users.id, user.id));
@@ -160,16 +166,50 @@ function isInactive(session: SessionData, user: { role: string }): boolean {
   return Date.now() - session.lastActivity > inactivityLimitMs(user.role, session.remember);
 }
 
+/** A Supabase SSR session cookie exists only for linked (migrated) accounts. */
+async function hasSupabaseSessionCookie(): Promise<boolean> {
+  const store = await cookies();
+  return store.getAll().some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"));
+}
+
+/**
+ * Resolve the signed-in user. Supabase Auth wins for linked accounts; the
+ * legacy signed cookie remains valid for accounts that have not been migrated
+ * yet, so the cutover can happen account-by-account with no lockout.
+ */
 export async function getSessionUser(): Promise<SessionUser | null> {
+  if (await hasSupabaseSessionCookie()) {
+    try {
+      const supabase = await createSupabaseServerClient();
+      const {
+        data: { user: authUser },
+      } = await supabase.auth.getUser();
+      if (authUser) {
+        const rows = await (await getDb())
+          .select()
+          .from(users)
+          .where(eq(users.authUserId, authUser.id))
+          .limit(1);
+        const user = rows[0];
+        if (!user || (await isAccountBlocked(user))) return null;
+        return user;
+      }
+    } catch {
+      /* Supabase unavailable — fall back to the signed legacy cookie. */
+    }
+  }
+
   const store = await cookies();
   const raw = store.get(SESSION_COOKIE)?.value;
   if (!raw) return null;
   const session = decodeSession(raw);
   if (!session) return null;
-  const rows = await db.select().from(users).where(eq(users.id, session.id));
+  const rows = await (await getDb()).select().from(users).where(eq(users.id, session.id));
   const user = rows[0];
   if (!user) return null;
 
+  /* Once an account is linked, its old scrypt cookie must not be accepted. */
+  if (user.authUserId) return null;
   if (user.sessionVersion !== session.version) return null;
   if (await isAccountBlocked(user)) return null;
   if (isInactive(session, user)) return null;
@@ -179,14 +219,46 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 
 /** Like getSessionUser but also returns the decoded session (for refresh). */
 export async function getSessionWithData(): Promise<{ user: SessionUser; session: SessionData } | null> {
+  if (await hasSupabaseSessionCookie()) {
+    try {
+      const supabase = await createSupabaseServerClient();
+      const {
+        data: { user: authUser },
+      } = await supabase.auth.getUser();
+      if (authUser) {
+        const rows = await (await getDb())
+          .select()
+          .from(users)
+          .where(eq(users.authUserId, authUser.id))
+          .limit(1);
+        const user = rows[0];
+        if (!user || (await isAccountBlocked(user))) return null;
+        /* Supabase owns the inactivity policy for linked accounts. */
+        return {
+          user,
+          session: {
+            id: user.id,
+            version: user.sessionVersion,
+            remember: true,
+            lastActivity: Date.now(),
+            legacy: true,
+          },
+        };
+      }
+    } catch {
+      /* fall through to legacy cookie */
+    }
+  }
+
   const store = await cookies();
   const raw = store.get(SESSION_COOKIE)?.value;
   if (!raw) return null;
   const session = decodeSession(raw);
   if (!session) return null;
-  const rows = await db.select().from(users).where(eq(users.id, session.id));
+  const rows = await (await getDb()).select().from(users).where(eq(users.id, session.id));
   const user = rows[0];
   if (!user) return null;
+  if (user.authUserId) return null;
   if (user.sessionVersion !== session.version) return null;
   if (await isAccountBlocked(user)) return null;
   if (isInactive(session, user)) return null;

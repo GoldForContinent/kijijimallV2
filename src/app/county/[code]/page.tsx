@@ -1,17 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { db } from "@/db/index";
-import { counties, type County } from "@/db/schema/counties";
-import { zones } from "@/db/schema/zones";
-import { getZonesByCounty } from "@/lib/utils";
+import { useEffect, useState } from "react";
+
+interface County {
+  id: number;
+  name: string | null;
+  code: string | null;
+}
+
+interface ZoneRow {
+  id: number;
+  name: string | null;
+  slug: string | null;
+  countyId: number | null;
+}
+
+interface ListingRow {
+  id: number;
+  zoneId: number;
+  title: string;
+  kind: string;
+  price: number;
+}
 
 export default function CountyPage() {
   const { code } = useParams<{ code: string }>();
   const [county, setCounty] = useState<County | null>(null);
-  const [zonesList, setZonesList] = useState([]);
-  const [listings, setListings] = useState([]);
+  const [zonesList, setZonesList] = useState<ZoneRow[]>([]);
+  const [listings, setListings] = useState<ListingRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -19,96 +37,110 @@ export default function CountyPage() {
       setLoading(false);
       return;
     }
-
-    // Find county by code
-    fetch(`/api/county-details?code=${code}`).then(async (res) => {
-      const data = await res.json();
-      if (data.county) {
-        setCounty(data.county);
-        // Fetch zones for this county
-        if (data.county.id) {
-          const zonesData = await getZonesByCounty(data.county.id);
-          setZonesList(zonesData);
-        }
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/county-details?code=${encodeURIComponent(String(code))}`);
+        const data = await res.json();
+        if (cancelled) return;
+        if (data.county) setCounty(data.county as County);
+        else setCounty(null);
+      } catch {
+        if (!cancelled) setCounty(null);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    });
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [code]);
 
   useEffect(() => {
-    if (!county?.id) {
-      setLoading(false);
-      return;
-    }
+    if (!county?.id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [zonesRes, listingsRes] = await Promise.all([
+          fetch(`/api/county-zones?countyId=${county.id}`),
+          fetch(`/api/county-listings?countyId=${county.id}`),
+        ]);
+        const zoneData = await zonesRes.json();
+        const listingData = await listingsRes.json();
+        if (cancelled) return;
+        setZonesList(Array.isArray(zoneData.zones) ? zoneData.zones : []);
+        setListings(Array.isArray(listingData.listings) ? listingData.listings : []);
+      } catch {
+        if (!cancelled) {
+          setZonesList([]);
+          setListings([]);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [county?.id]);
 
-    // Fetch listings for zones in this county
-    fetch(`/api/county-listings?countyId=${county.id}`).then((res) =>
-      res.json().then(setListings)
-    );
-  }, [county.id]);
-
-  if (loading || !county) {
+  if (loading) {
+    return <div className="p-6 text-sm text-quiet">Loading county…</div>;
+  }
+  if (!county) {
     return (
       <div className="p-6">
-        <h2 className="text-2xl font-bold mb-4">County Not Found</h2>
-        <p className="text-body">
-          The county code "{code}" could not be found. Please check and try again.
+        <h1 className="font-display text-2xl font-extrabold">County not found</h1>
+        <p className="mt-2 text-sm text-quiet">
+          The county code &ldquo;{String(code)}&rdquo; could not be found. Please check and try again.
         </p>
       </div>
     );
   }
 
+  const counts = listings.reduce<Record<number, number>>((acc, item) => {
+    acc[item.zoneId] = (acc[item.zoneId] ?? 0) + 1;
+    return acc;
+  }, {});
+
   return (
     <div className="p-6">
       <div className="mb-6">
-        <h2 className="text-2xl font-bold mb-2">
-          {county.name} County
-        </h2>
-        <p className="text-quiet text-lg">
-          One of {counties.length} counties in the platform
-        </p>
+        <h1 className="font-display text-2xl font-extrabold">{county.name} County</h1>
+        <p className="mt-1 text-sm text-quiet">One of Kenya&apos;s 47 counties on KijijiMall.</p>
       </div>
 
-      {/* Zones list */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
+      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3">
         {zonesList.map((zone) => (
-          <div
+          <Link
             key={zone.id}
-            className="p-4 border rounded hover:bg-surface/5 transition"
+            href={zone.slug ? `/zone/${zone.slug}` : "/"}
+            className="rounded-(--radius-md) border border-edge p-4 transition hover:bg-mist/60"
           >
-            <h3 className="font-bold text-primary">{zone.name}</h3>
-            <p className="text-quient text-sm">{zone.slug}</p>
-            <p className="text-xs text-quiet">
-              Listings: {listingCountByZone[zone.id] || 0}
-            </p>
-          </div>
+            <h2 className="font-display font-bold">{zone.name}</h2>
+            <p className="text-xs text-quiet">{zone.slug}</p>
+            <p className="mt-1 text-xs text-quiet">Listings: {counts[zone.id] ?? 0}</p>
+          </Link>
         ))}
+        {zonesList.length === 0 && (
+          <p className="text-sm text-quiet">No zones linked to this county yet.</p>
+        )}
       </div>
 
-      {/* Listings */}
       <div className="space-y-4">
+        <h2 className="font-display text-lg font-extrabold">Listings in this county</h2>
         {listings.length === 0 && (
-          <div className="empty-state">
-            <p className="text-quiet">
-              No listings in this county yet. <a href="/">Browse all listings</a>
-            </p>
-          </div>
+          <p className="text-sm text-quiet">
+            No listings in this county yet. <Link href="/" className="font-bold">Browse all listings</Link>
+          </p>
         )}
         {listings.map((listing) => (
-          <div key={listing.id} className="p-4 border rounded">
+          <div key={listing.id} className="rounded-(--radius-md) border border-edge p-4">
             <h3 className="font-bold">{listing.title}</h3>
-            <p className="text-quiet text-sm">{listing.kind}</p>
-            <p className="text-primary">
-              {listing.price ? `Ksh ${listing.price}` : "Contact for price"}
-            </p>
+            <p className="text-xs text-quiet">{listing.kind}</p>
+            <p className="text-sm font-bold">{`Ksh ${listing.price}`}</p>
           </div>
         ))}
       </div>
     </div>
   );
 }
-
-// Helper mapping for demo
-const listingCountByZone: Record<number, number> = {
-  1: 12,
-  2: 5,
-};

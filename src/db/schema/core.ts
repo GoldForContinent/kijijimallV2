@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, boolean, jsonb, timestamp, numeric, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, boolean, jsonb, timestamp, numeric, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { createdAt, FLOW_TYPES, BUSINESS_GROUPS, type OrderItem, type ProductOption } from "./shared";
 
 export const zones = pgTable("zones", {
@@ -38,6 +38,10 @@ export const users = pgTable("users", {
   username: text("username").unique(),
   phone: text("phone").notNull(),
   email: text("email").unique(),
+  /* Supabase Auth identity. Null until the one-time migration links the account.
+     When set, login/password changes are handled by Supabase Auth; when null,
+     the legacy scrypt path still works so nobody is locked out mid-migration. */
+  authUserId: uuid("auth_user_id").unique(),
   /* profile details captured at signup; nullable only because demo/legacy
      accounts predate the 18+ gate */
   sex: text("sex", { enum: ["female", "male", "other", "prefer_not_to_say"] }),

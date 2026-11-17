@@ -1,59 +1,72 @@
-import { useState, useEffect, useParams } from "react";
-import { db } from "@/db/index";
-import { zones, Zone } from "@/db/schema/zones";
-import { counties, County } from "@/db/schema/counties";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import { ZoneFormSchema, type ZoneFormValues } from "@/lib/validations";
+
+interface ZoneRow {
+  id: number;
+  name: string | null;
+  slug: string | null;
+}
 
 export default function ZonesPage() {
   const { countyId } = useParams<{ countyId: string }>();
-  const [zonesList, setZonesList] = useState<Zone[]>([]);
+  const [zonesList, setZonesList] = useState<ZoneRow[]>([]);
   const [form, setForm] = useState<ZoneFormValues>({ name: "", slug: "" });
   const [editing, setEditing] = useState<number | null>(null);
-  const [countyName, setCountyName] = useState<string>("");
+  const [countyName, setCountyName] = useState("County");
 
-  // Fetch county name
-  useEffect(() => {
-    fetch(`/api/admin/counties`).then((res) => res.json()).then((counties) => {
-      const c = counties.find((c: any) => c.id === parseInt(countyId));
-      setCountyName(c ? c.name : "County");
-    });
-  }, [countyId]);
+  const load = async () => {
+    if (!countyId) return;
+    try {
+      const [countiesRes, zonesRes] = await Promise.all([
+        fetch("/api/admin/counties"),
+        fetch(`/api/admin/counties/${countyId}/zones`),
+      ]);
+      const countiesData = await countiesRes.json();
+      const list: Array<{ id: number; name: string | null }> = Array.isArray(countiesData)
+        ? countiesData
+        : countiesData.counties ?? [];
+      const match = list.find((c) => c.id === Number(countyId));
+      if (match) setCountyName(match.name ?? "County");
 
-  // Fetch zones for this county
+      const zonesData = await zonesRes.json();
+      setZonesList(Array.isArray(zonesData) ? zonesData : zonesData.zones ?? []);
+    } catch {
+      /* keep the last good list on screen */
+    }
+  };
+
   useEffect(() => {
-    fetch(`/api/admin/counties/${countyId}/zones`).then((res) => res.json()).then(setZonesList);
+    void load();
   }, [countyId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!countyId) return;
     try {
       const validated = ZoneFormSchema.parse(form);
-      if (editing) {
-        await fetch(`/api/admin/counties/${countyId}/zones/${editing}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(validated),
-        });
-      } else {
-        await fetch(`/api/admin/counties/${countyId}/zones`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(validated),
-        });
-      }
+      const url = editing
+        ? `/api/admin/counties/${countyId}/zones/${editing}`
+        : `/api/admin/counties/${countyId}/zones`;
+      const res = await fetch(url, {
+        method: editing ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(validated),
+      });
+      if (!res.ok) throw new Error("Could not save zone");
       setForm({ name: "", slug: "" });
       setEditing(null);
-      useEffect(() => fetch(`/api/admin/counties/${countyId}/zones`).then((res) => res.json()).then(setZonesList), [countyId]);
-    } catch (e) {
-      console.error("Validation error:", e);
+      await load();
+    } catch (err) {
+      console.error("Validation error:", err);
     }
   };
 
   return (
     <div className="p-6">
-      <h2 className="text-2xl font-bold mb-4">
-        Zones for {countyName} County
-      </h2>
+      <h2 className="font-display text-2xl font-extrabold">Zones for {countyName}</h2>
 
       <div className="mb-4">
         <form onSubmit={handleSubmit} className="space-y-2">
@@ -61,48 +74,39 @@ export default function ZonesPage() {
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             placeholder="Zone name"
-            className="w-full border rounded p-2"
+            className="w-full rounded-(--radius-sm) border border-edge p-2"
             required
           />
           <input
             value={form.slug}
             onChange={(e) => setForm({ ...form, slug: e.target.value })}
             placeholder="Zone slug (e.g., rafiki)"
-            className="w-full border rounded p-2"
+            className="w-full rounded-(--radius-sm) border border-edge p-2"
             required
           />
-          <button type="submit" className="bg-green-600 text-white px-4 py-2 rounded">
+          <button type="submit" className="rounded-full bg-ink px-4 py-2 text-white">
             {editing ? "Update" : "Add Zone"}
           </button>
         </form>
       </div>
 
       <div className="mt-6 overflow-x-auto">
-        <table className="min-w-full bordered rounded">
+        <table className="min-w-full">
           <thead>
-            <tr className="bg-gray-100">
-              <th className="p-3">Name</th>
-              <th className="p-3">Slug</th>
-              <th className="p-3">Actions</th>
+            <tr>
+              <th className="p-3 text-left">Name</th>
+              <th className="p-3 text-left">Slug</th>
+              <th className="p-3 text-left">Actions</th>
             </tr>
           </thead>
           <tbody>
             {zonesList.map((zone) => (
-              <tr key={zone.id} className="hover:bg-gray-50">
+              <tr key={zone.id} className="border-t border-edge">
                 <td className="p-3">{zone.name}</td>
                 <td className="p-3">{zone.slug}</td>
                 <td className="p-3">
-                  <button
-                    onClick={() => setEditing(zone.id)}
-                    className="mr-2 text-blue-600 underline"
-                  >
+                  <button onClick={() => setEditing(zone.id)} className="mr-2 underline">
                     Edit
-                  </button>
-                  <button
-                    onClick={() => alert("Delete zone")}
-                    className="text-red-600 underline"
-                  >
-                    Delete
                   </button>
                 </td>
               </tr>

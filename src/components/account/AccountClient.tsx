@@ -304,7 +304,7 @@ export function AccountClient({
         )}
         {tab === "posts" && <MyPosts userId={user.id} phone={user.phone} name={user.name} />}
         {tab === "security" && <SecurityPanel user={user} />}
-        {tab === "settings" && <SettingsPanel />}
+        {tab === "settings" && <SettingsPanel user={user} />}
       </div>
     </div>
   );

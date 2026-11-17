@@ -19,6 +19,7 @@ export interface SessionStatusData {
   role: string;
   remember: boolean;
   inactivityMs: number;
+  mustChangePassword?: boolean;
 }
 
 export type SessionStatusSuccess = ApiOkResponse<{ data: SessionStatusData }>;

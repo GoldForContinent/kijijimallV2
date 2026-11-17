@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db/index";
-import { zones, counties } from "@/db/schema";
+import { counties } from "@/db/schema";
+import { zones } from "@/db/schema/zones";
 import { eq, ilike } from "drizzle-orm";
 
 export async function GET(request: Request) {

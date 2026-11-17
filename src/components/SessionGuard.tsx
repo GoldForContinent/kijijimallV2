@@ -33,6 +33,18 @@ export function SessionGuard({ inactivityMs }: { inactivityMs: number }) {
           const next = encodeURIComponent(pathname || "/");
           router.push(`/login?next=${next}`);
           router.refresh();
+          return;
+        }
+        if (res.ok) {
+          const data = (await res.json().catch(() => null)) as
+            | { ok?: boolean; data?: { mustChangePassword?: boolean } }
+            | null;
+          const onSecurityPage =
+            pathname === "/account" && window.location.search.includes("tab=security");
+          if (data?.ok && data.data?.mustChangePassword && !onSecurityPage) {
+            router.push("/account?tab=security");
+            router.refresh();
+          }
         }
       } catch {
         /* network hiccup - don't sign out locally */
