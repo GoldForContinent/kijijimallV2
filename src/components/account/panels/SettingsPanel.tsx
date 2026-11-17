@@ -41,7 +41,7 @@ export function SettingsPanel({ user }: { user: ProfileUser }) {
 
   const adult = user.dateOfBirth !== "" && isAdultDob(user.dateOfBirth);
   const emailOk = user.email === "" || isValidEmail(user.email);
-  const phoneOk = user.phone.replace(/\\D/g, "").length >= 10;
+  const phoneOk = user.phone.replace(/\D/g, "").length >= 10;
 
   const save = async () => {
     setBusy(true);
@@ -99,7 +99,7 @@ export function SettingsPanel({ user }: { user: ProfileUser }) {
           {saved && (
             <Notice icon={<ShieldCheck className="h-4 w-4" />}>Saved</Notice>
           )}
-          <div className="mt-6 space-y-5 border-t border-edge pt-6">
+          <form onSubmit={save} className="mt-6 space-y-5 border-t border-edge pt-6">
             {/* theme */}
             <div className="mb-3">
               <Field label="Theme">
@@ -124,14 +124,12 @@ export function SettingsPanel({ user }: { user: ProfileUser }) {
                     </Field.Control>
                   </Field.Item>
                 </Field>
-                  </Field.Item>
-                </div>
               </div>
               {/* save/cancel */}
               <div className="flex justify-end">
                 <Button type="submit" disabled={busy}>Save changes</Button>{" "}<Button onClick={reset} size="link">Reset</Button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       </div>
