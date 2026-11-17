@@ -32,6 +32,9 @@
     "react-dom": "19.2.6",
     "react-leaflet": "^5.0.0"
   },
+  "overrides": {
+    "esbuild": "^0.28.2"
+  },
   "devDependencies": {
     "@tailwindcss/postcss": "4.1.17",
     "@types/better-sqlite3": "^9.6.0",
