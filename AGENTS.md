@@ -195,9 +195,9 @@ ssl: {
 ```
 Git Branches:
   main -> 458ba6e (merged from dev @ 3122cf9)
-  dev -> 3122cf9 (active development)
+  dev -> debd2f5 (active development)
 
-Current: main at 458ba6e with all C1.1-C2.3 changes merged
+Current: main at 458ba6e; dev at debd2f5 with county/zone linking and Supabase Auth cutover
 ```
 
 ---
