@@ -9,6 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "audit:dev": "npm audit --audit-level=high",
     "check": "npm run typecheck && npm run lint && npm run test",
     "db:push": "drizzle-kit push",
     "db:migrate:pg": "node scripts/migrate-data.mjs",

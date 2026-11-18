@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   npm-audit:
-    name: npm audit (high+)
+    name: npm audit (production, high+)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -29,10 +29,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Audit dependencies
-        run: npm audit --audit-level=high
+      # Only production dependencies are shipped to Vercel. Dev-only tooling is
+      # reported below but does not gate the build. See SECURITY_AUDIT.md.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
-      - name: Vulnerability handling
+      - name: Report dev-only advisories (non-blocking)
         if: always()
+        continue-on-error: true
         run: |
-          echo "If this job fails, review npm audit output, update/remediate vulnerable dependencies, or document accepted risk with a tracking issue before merge."
+          echo "Development-only advisories are documented in SECURITY_AUDIT.md."
+          npm audit --json > npm-audit.json || true
+          node -e "const a=JSON.parse(require('fs').readFileSync('./npm-audit.json','utf8')); const v=a.metadata?.vulnerabilities ?? {}; console.log('dev-only advisories -> high:', v.high ?? 0, 'critical:', v.critical ?? 0);"

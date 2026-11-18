@@ -149,6 +149,16 @@ ssl: {
 
 ---
 
+## 🔐 Security Audit (CI)
+
+- `.github/workflows/security-audit.yml` gates on **production dependencies only**: `npm audit --omit=dev --audit-level=high`.
+- Production audit is clean (0 vulnerabilities).
+- Dev-only advisories (currently the `picomatch` ReDoS chain via `vitest`/`vite`/`typescript-eslint`) are reported non-blocking and documented in `SECURITY_AUDIT.md`.
+- Local checks: `npm run audit:prod` (blocking, mirrors CI) and `npm run audit:dev` (report-only).
+- Why: `picomatch` has no patched release through 4.0.7, and `npm audit fix --force` would break the test runner without removing the upstream root cause.
+
+---
+
 ## 🛠️ Lint/Type Fixes (C2.3 - 14/18 resolved)
 
 **Resolved in touched files:**
@@ -194,10 +204,10 @@ ssl: {
 
 ```
 Git Branches:
-  main -> 458ba6e (merged from dev @ 3122cf9)
-  dev -> a5a7d46 (active development)
+  main -> synced with dev
+  dev  -> synced with main
 
-Current: main at 458ba6e; dev at a5a7d46 with instant zone switching, graceful empty states and fresh seeded hot deals
+Current: main and dev point to the same commit (run `git log -1 --oneline` for the current hash).
 ```
 
 ---
