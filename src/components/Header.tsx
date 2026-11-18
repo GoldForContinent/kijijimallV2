@@ -78,6 +78,9 @@ function useZone(zones: ZoneOpt[]) {
     setZone({ name: z.name, slug: z.slug });
     try {
       localStorage.setItem("km_zone", JSON.stringify(z));
+      /* Mirror the choice into a cookie so Server Components can filter their
+         queries by the same zone. 1 year, same-site, no JS access needed. */
+      document.cookie = `km_zone_slug=${encodeURIComponent(z.slug)}; path=/; max-age=31536000; samesite=lax`;
     } catch {
       /* ignore */
     }

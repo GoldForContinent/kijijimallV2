@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db/index";
 import { counties } from "@/db/schema";
-import { zones } from "@/db/schema/zones";
+import { zones } from "@/db/schema";
 import { eq, ilike } from "drizzle-orm";
 
 export async function GET(request: Request) {
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     const zone = await db
       .select({ zone: zones, county: counties })
       .from(zones)
-      .leftJoin(counties, eq(zones.county_id, counties.id))
+      .leftJoin(counties, eq(zones.countyId, counties.id))
       .where(ilike(zones.slug, slug))
       .limit(1);
 

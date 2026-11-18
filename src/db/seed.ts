@@ -59,6 +59,7 @@ async function main() {
     .insert(zones)
     .values({
       name: "Rafiki",
+      countyId: 32, // Nakuru
       slug: "rafiki",
       description: "Launch zone â€” 14 blocks around Rafiki roundabout.",
     })

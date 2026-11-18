@@ -1,14 +1,20 @@
 import { pgTable, serial, integer, text, boolean, jsonb, timestamp, numeric, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { createdAt, FLOW_TYPES, BUSINESS_GROUPS, type OrderItem, type ProductOption } from "./shared";
+import { counties } from "./counties";
 
 export const zones = pgTable("zones", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
+  /* A zone belongs to exactly one county. Stores, listings, housing, riders
+     and orders all point at the zone; county is derived through this link. */
+  countyId: integer("county_id").references(() => counties.id).notNull(),
   slug: text("slug").notNull().unique(),
   description: text("description"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: createdAt(),
 });
+
+export type Zone = typeof zones.$inferSelect;
 
 /* The six order flows. This is the contract: a business type picks a flow,
    and the flow picks the dashboard and the storefront layout. A restaurant

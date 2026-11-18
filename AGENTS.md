@@ -21,7 +21,7 @@ kijiji1/
 │   │   │   ├── marketplace_housing.ts  # Listings, housing, services
 │   │   │   ├── content_admin.ts  # Admin content, moderation
 │   │   │   ├── counties.ts     # 47 Kenyan counties (NEW)
-│   │   │   └── zones.ts        # Zones with optional county_id (NEW)
+│   │   │   └── zones.ts        # Re-export shim (canonical zones table is in core.ts)
 │   │   └── schema.pg.ts        # Re-export entrypoint
 │   │
 │   ├── lib/                    # Utilities, APIs, validations
@@ -60,8 +60,8 @@ The database schema was split from a monolithic `schema.pg.ts` into **5 domain m
 | `commerce.ts` | Orders, vendor payments, platform fees | orders, vendor_fee_ledger, vendor_fee_payments, payouts, cod_settlements |
 | `marketplace_housing.ts` | Listings, housing services | listings, housing, housing_photos, service_photos |
 | `content_admin.ts` | Admin content, moderation | agreements, audit_log, settings, etc. |
-| `counties.ts` *(NEW)* | 45 Kenyan counties | counties |
-| `zones.ts` *(NEW)* | Zones with optional county linkage | zones |
+| `counties.ts` *(NEW)* | 47 official Kenyan counties | counties |
+| `zones.ts` *(NEW)* | Re-export shim; county-linked zones table lives in core.ts | zones |
 
 **Entrypoint:** `src/db/schema.pg.ts` re-exports all modules for backward compatibility.
 
@@ -185,8 +185,8 @@ ssl: {
 | PostCSS v8.5.33 | ✅ Bumped |
 | `SUPABASE_POOLER_CA` added | ✅ Bundled |
 | Rider `use client"` fix | ✅ Fixed |
-| Counties migration applied | ✅ 45 counties in DB |
-| Zone linking in models | ✅ listings, housing, stores, orders, riders |
+| Counties migration applied | ✅ 47 official counties in DB |
+| Zone linking in models | ✅ counties → zones → listings, housing, stores, orders, riders |
 
 ---
 
@@ -240,7 +240,7 @@ npx drizzle-kit push      # Push to Supabase (requires Docker or use supabase CL
 | Blank white screen on Vercel | Check latest build log; ensure all C1-C2.3 items done |
 | `npx tsc --noEmit` errors | Fix in touched files only (pre-existing JSX errors are cosmetic) |
 | DB connection failed | Verify `SUPABASE_POOLER_CA` in `src/db/supabaseCa.ts` |
-| Zone/page not found | Ensure `supabase db push` applied counties migration |
+| Zone/page not found | Ensure `0019_zone_county_link.sql` is applied (CLI history was out of sync; apply directly if needed) |
 | RiderClient build error | Check `use client";` → `"use client";` syntax |
 
 ---

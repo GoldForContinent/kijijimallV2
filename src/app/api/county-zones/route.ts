@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db/index";
-import { zones } from "@/db/schema/zones";
+import { zones } from "@/db/schema";
 import { asc, eq } from "drizzle-orm";
 
 /** Zones linked to a county, used by the public county page. */
@@ -21,10 +21,10 @@ export async function GET(request: Request) {
         id: zones.id,
         name: zones.name,
         slug: zones.slug,
-        countyId: zones.county_id,
+        countyId: zones.countyId,
       })
       .from(zones)
-      .where(eq(zones.county_id, id))
+      .where(eq(zones.countyId, id))
       .orderBy(asc(zones.id));
 
     return NextResponse.json({ zones: rows });

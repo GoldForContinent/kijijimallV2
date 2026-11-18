@@ -5,6 +5,7 @@ import {
   adminAuditLog,
   banners,
   businessTypes,
+  counties,
   codSettlements,
   consultations,
   deals,
@@ -43,6 +44,7 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
     sectionRows,
     typeRows,
     zoneRows,
+    countyRows,
     dealRows,
     productRows,
     settingRows,
@@ -64,6 +66,7 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
     db.select().from(homepageSections).orderBy(asc(homepageSections.sortOrder)).$dynamic(),
     db.select().from(businessTypes).$dynamic(),
     db.select().from(zones).$dynamic(),
+    db.select().from(counties).orderBy(asc(counties.name)).$dynamic(),
     db
       .select()
       .from(deals)
@@ -525,9 +528,12 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
         id: z.id,
         name: z.name,
         slug: z.slug,
+        countyId: z.countyId,
+        countyName: countyRows.find((c) => c.id === z.countyId)?.name ?? "Unknown",
         isActive: z.isActive,
         storeCount: storeRows.filter((x) => x.zoneId === z.id).length,
       })),
+      counties: countyRows.map((c) => ({ id: c.id, name: c.name, code: c.code })),
     },
   });
 }

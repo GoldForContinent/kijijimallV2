@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db/index";
 import { listings } from "@/db/schema/marketplace_housing";
-import { zones } from "@/db/schema/zones";
+import { zones } from "@/db/schema";
 import { and, desc, eq, inArray } from "drizzle-orm";
 
 export async function GET(request: Request) {
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     const zoneIds = await db
       .select({ id: zones.id })
       .from(zones)
-      .where(eq(zones.county_id, countyIdNum));
+      .where(eq(zones.countyId, countyIdNum));
 
     const conditions = [eq(listings.isActive, true)];
     const zoneIdList = zoneIds.map((z) => z.id);

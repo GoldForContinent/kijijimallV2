@@ -153,7 +153,16 @@ export interface AData {
   riders: ARider[];
   finance: AFinance;
   types: { id: number; name: string; slug: string; flowType: string; isActive: boolean; count: number; starters: string[] }[];
-  zones: { id: number; name: string; slug: string; isActive: boolean; storeCount: number }[];
+  zones: {
+    id: number;
+    name: string;
+    slug: string;
+    countyId: number;
+    countyName: string;
+    isActive: boolean;
+    storeCount: number;
+  }[];
+  counties: { id: number; name: string | null; code: string | null }[];
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
   auditLogs: Array<{ at: string; actor: string; action: string; target: string; targetId: number | null; meta: Record<string, unknown> }>;
 }

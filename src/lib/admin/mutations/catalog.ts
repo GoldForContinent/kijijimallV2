@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { businessTypes, deals, housing, stores, viewingRequests, zones } from "@/db/schema";
+import { businessTypes, counties, deals, housing, stores, viewingRequests, zones } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { slugify } from "@/lib/utils";
 import { adminOk, auditAdminAction, type AdminUser } from "@/lib/adminApi";
@@ -109,14 +109,18 @@ export async function handleTypeToggle(admin: AdminUser, body: Record<string, un
 
 export async function handleZoneAdd(admin: AdminUser, body: Record<string, unknown>) {
   const input = { name: getTrimmedString(body, "name") };
+  const countyId = getInt(body, "countyId");
   if (input.name.length < 2) return NextResponse.json({ ok: false, error: "Zone name too short" }, { status: 400 });
+  if (!countyId) return NextResponse.json({ ok: false, error: "Choose a county" }, { status: 400 });
+  const [county] = await db.select().from(counties).where(eq(counties.id, countyId));
+  if (!county) return NextResponse.json({ ok: false, error: "County not found" }, { status: 404 });
   const slug = slugify(input.name);
   const existing = await db.select().from(zones).where(eq(zones.slug, slug));
   if (existing[0]) return NextResponse.json({ ok: false, error: "Zone already exists" }, { status: 400 });
   const [zone] = await db
     .insert(zones)
-    .values({ name: input.name, slug, description: "New zone — onboarding soon." })
+    .values({ name: input.name, countyId, slug, description: "New zone — onboarding soon." })
     .returning();
-  await auditAdminAction(admin, "zoneAdd", "zone", zone.id, { name: input.name, slug });
+  await auditAdminAction(admin, "zoneAdd", "zone", zone.id, { name: input.name, slug, countyId });
   return ok();
 }

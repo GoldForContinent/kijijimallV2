@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useMemo } from "react";
 import { LayoutDashboard, ClipboardList, Bike, Receipt, BadgeCheck, Stethoscope, Layers, Flame, Boxes, Palette, Home, Search, Check, X, AlertTriangle, Clock, Phone, MessageCircle, Eye, RefreshCw, ShieldCheck, TrendingUp, MapPin, Plus, Trash2, Star, ChevronRight, ChevronDown, DollarSign, Inbox, Store as StoreIcon, CheckCircle2, XCircle, AlertCircle, CreditCard, Building, ChefHat, RotateCcw, CalendarCheck, Timer, Download, FileText, Users, HandCoins } from "lucide-react";
@@ -10,6 +10,14 @@ import { Tile, PanelHead, Input, ColorInput, IconBtn } from "./adminShared";
 
 export function CatalogTab({ data, act }: { data: AData; act: (a: string, p?: Record<string, unknown>) => Promise<boolean> }) {
   const [zoneName, setZoneName] = useState("");
+  const [zoneCountyId, setZoneCountyId] = useState("");
+
+  useEffect(() => {
+    if (!zoneCountyId && data.counties.length > 0) {
+      setZoneCountyId(String(data.counties[0].id));
+    }
+  }, [data.counties, zoneCountyId]);
+
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Card className="p-5">
@@ -67,7 +75,7 @@ export function CatalogTab({ data, act }: { data: AData; act: (a: string, p?: Re
                 <div>
                   <p className="text-sm font-extrabold">{z.name}</p>
                   <p className="text-[11px] text-quiet">
-                    {z.storeCount} stores Â· /{z.slug}
+                    {z.countyName} · {z.storeCount} stores · /{z.slug}
                   </p>
                 </div>
               </div>
@@ -81,12 +89,27 @@ export function CatalogTab({ data, act }: { data: AData; act: (a: string, p?: Re
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (zoneName.trim().length < 2) return;
-            const ok = await act("zoneAdd", { name: zoneName.trim() });
+            if (zoneName.trim().length < 2 || !zoneCountyId) return;
+            const ok = await act("zoneAdd", {
+              name: zoneName.trim(),
+              countyId: Number(zoneCountyId),
+            });
             if (ok) setZoneName("");
           }}
           className="mt-4 flex gap-2"
         >
+          <select
+            value={zoneCountyId}
+            onChange={(e) => setZoneCountyId(e.target.value)}
+            className="admin-in"
+            aria-label="County for the new zone"
+            required
+          >
+            <option value="">County…</option>
+            {data.counties.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
           <input
             value={zoneName}
             onChange={(e) => setZoneName(e.target.value)}

@@ -19,6 +19,7 @@ import { asc, desc, eq, gt, and, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getSettings } from "@/lib/settings";
 import { getSessionUser } from "@/lib/session";
+import { getActiveZone } from "@/lib/zone";
 import { BannerCarousel } from "@/components/BannerCarousel";
 import { BusinessTypes } from "@/components/BusinessTypes";
 import { ServiceGrid, type ServiceCard } from "@/components/ServiceGrid";
@@ -35,10 +36,12 @@ import { GROUPS } from "@/lib/catalogue";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
+  const zone = await getActiveZone();
+  const zoneId = zone?.id ?? 0;
+
   const [
     settings,
     user,
-    zone,
     sections,
     bannerRows,
     typeRows,
@@ -52,7 +55,6 @@ export default async function HomePage() {
   ] = await Promise.all([
       getSettings(),
       getSessionUser(),
-      db.select().from(zones).where(eq(zones.isActive, true)).limit(1),
       db.select().from(homepageSections).orderBy(asc(homepageSections.sortOrder)).$dynamic(),
       db.select().from(banners).$dynamic(),
       db.select().from(businessTypes).where(eq(businessTypes.isActive, true)).orderBy(asc(businessTypes.sortOrder)).$dynamic(),
@@ -78,7 +80,7 @@ export default async function HomePage() {
         .from(stores)
         .innerJoin(businessTypes, eq(stores.businessTypeId, businessTypes.id))
         .innerJoin(zones, eq(stores.zoneId, zones.id))
-        .where(eq(stores.isVerified, true))
+        .where(and(eq(stores.isVerified, true), eq(stores.zoneId, zoneId)))
         .$dynamic(),
       db
         .select({
@@ -99,7 +101,7 @@ export default async function HomePage() {
         .from(deals)
         .innerJoin(products, eq(deals.productId, products.id))
         .innerJoin(stores, eq(deals.storeId, stores.id))
-        .where(and(eq(deals.isApproved, true), gt(deals.endsAt, new Date())))
+        .where(and(eq(deals.isApproved, true), gt(deals.endsAt, new Date()), eq(stores.zoneId, zoneId)))
         .$dynamic(),
       db
         .select()
@@ -108,7 +110,8 @@ export default async function HomePage() {
           and(
             eq(listings.isActive, true),
             eq(listings.isSold, false),
-            eq(listings.kind, "item")
+            eq(listings.kind, "item"),
+            eq(listings.zoneId, zoneId)
           )
         )
         .orderBy(desc(listings.createdAt))
@@ -121,7 +124,8 @@ export default async function HomePage() {
           and(
             eq(listings.isActive, true),
             eq(listings.isSold, false),
-            eq(listings.kind, "service")
+            eq(listings.kind, "service"),
+            eq(listings.zoneId, zoneId)
           )
         )
         .orderBy(desc(listings.createdAt))
@@ -134,7 +138,7 @@ export default async function HomePage() {
       db
         .select()
         .from(housing)
-        .where(eq(housing.status, "verified"))
+        .where(and(eq(housing.status, "verified"), eq(housing.zoneId, zoneId)))
         .orderBy(desc(housing.createdAt))
         .limit(3)
         .$dynamic(),
@@ -144,11 +148,17 @@ export default async function HomePage() {
         .groupBy(housingPhotos.housingId),
     ]);
 
-  const zoneName = zone[0]?.name ?? "Rafiki";
+  const zoneName = zone?.name ?? "Rafiki";
 
   const now = new Date();
   const bannerList = bannerRows
-    .filter((b) => b.isActive && (!b.endsAt || b.endsAt > now) && (!b.startsAt || b.startsAt <= now))
+    .filter(
+      (b) =>
+        b.isActive &&
+        (!b.zoneId || b.zoneId === zoneId) &&
+        (!b.endsAt || b.endsAt > now) &&
+        (!b.startsAt || b.startsAt <= now)
+    )
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((b) => ({
       id: b.id,
