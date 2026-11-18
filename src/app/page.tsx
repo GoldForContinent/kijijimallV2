@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Flame, Bike, BadgeCheck, Plus, ArrowRight, Sparkles, Home, MessageCircle } from "lucide-react";
+import { Flame, Bike, BadgeCheck, Plus, ArrowRight, Sparkles, Home, MessageCircle, Wrench } from "lucide-react";
 import { db } from "@/db";
 import {
   zones,
@@ -20,6 +20,7 @@ import { redirect } from "next/navigation";
 import { getSettings } from "@/lib/settings";
 import { getSessionUser } from "@/lib/session";
 import { getActiveZone } from "@/lib/zone";
+import { ZoneEmptyState } from "@/components/zone/ZoneEmptyState";
 import { BannerCarousel } from "@/components/BannerCarousel";
 import { BusinessTypes } from "@/components/BusinessTypes";
 import { ServiceGrid, type ServiceCard } from "@/components/ServiceGrid";
@@ -354,6 +355,14 @@ export default async function HomePage() {
         {has("deals") && (
           <section id="deals" className="scroll-mt-28" aria-label="Hot deals">
             <HotDeals deals={dealsForClient} zoneName={zoneName} />
+            {dealsForClient.length === 0 && (
+              <ZoneEmptyState
+                zoneName={zoneName}
+                icon={<Flame className="h-6 w-6" />}
+                title="No hot deals here yet"
+                sub={`Traders in ${zoneName} haven't posted a limited-time deal. New offers appear here as soon as they're approved.`}
+              />
+            )}
           </section>
         )}
 
@@ -365,12 +374,16 @@ export default async function HomePage() {
               sub="Verified, rated and ready to deliver to your gate."
             />
             <div className="mt-5">
-              <StoreGrid stores={shopStoreRows} zoneName={zoneName} />
+              <StoreGrid
+                stores={shopStoreRows}
+                zoneName={zoneName}
+                zoneSlug={zone?.slug ?? "rafiki"}
+              />
             </div>
           </section>
         )}
 
-        {has("services") && servicesForClient.length > 0 && (
+        {has("services") && (
           <section id="services" className="scroll-mt-28" aria-label="Services near you">
             <SectionHead
               eyebrow="Book a pro"
@@ -383,12 +396,26 @@ export default async function HomePage() {
               }
             />
             <div className="mt-5">
-              <ServiceGrid services={servicesForClient} />
+              {servicesForClient.length > 0 ? (
+                <ServiceGrid services={servicesForClient} />
+              ) : (
+                <ZoneEmptyState
+                  zoneName={zoneName}
+                  icon={<Wrench className="h-6 w-6" />}
+                  title="No service providers here yet"
+                  sub={`Fundis, salons, tutors and movers in ${zoneName} will show up here once they join KijijiMall.`}
+                  action={
+                    <Button href="/marketplace" variant="outline" size="sm">
+                      <Plus className="h-3.5 w-3.5" /> Offer a service
+                    </Button>
+                  }
+                />
+              )}
             </div>
           </section>
         )}
 
-        {has("housing") && housesForClient.length > 0 && (
+        {has("housing") && (
           <section id="housing" className="scroll-mt-28" aria-label="Vacant houses and apartments">
             <SectionHead
               eyebrow="Moving soon?"
@@ -400,15 +427,31 @@ export default async function HomePage() {
                 </Button>
               }
             />
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {housesForClient.map((h) => (
-                <HouseCard key={h.id} h={h} />
-              ))}
+            <div className="mt-5">
+              {housesForClient.length > 0 ? (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {housesForClient.map((h) => (
+                    <HouseCard key={h.id} h={h} />
+                  ))}
+                </div>
+              ) : (
+                <ZoneEmptyState
+                  zoneName={zoneName}
+                  icon={<Home className="h-6 w-6" />}
+                  title="No vacant homes listed here yet"
+                  sub={`Verified rentals in ${zoneName} will appear here as landlords add them. You can still browse other zones in the meantime.`}
+                  action={
+                    <Button href="/housing" variant="outline" size="sm">
+                      <Home className="h-3.5 w-3.5" /> Browse housing
+                    </Button>
+                  }
+                />
+              )}
             </div>
           </section>
         )}
 
-        {has("community") && listingRows.length > 0 && (
+        {has("community") && (
           <section id="community" className="scroll-mt-28" aria-label="Community board">
             <SectionHead
               eyebrow="Neighbours"
@@ -421,8 +464,22 @@ export default async function HomePage() {
               }
             />
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {listingRows.map((l) => (
+            {listingRows.length === 0 ? (
+              <ZoneEmptyState
+                zoneName={zoneName}
+                icon={<MessageCircle className="h-6 w-6" />}
+                title="The board is quiet here"
+                sub={`Neighbours in ${zoneName} haven't posted items yet. Be the first to sell, give away or find something nearby.`}
+                action={
+                  <Button href="/marketplace" variant="outline" size="sm">
+                    <Plus className="h-3.5 w-3.5" /> Post yours free
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {listingRows.map((l) => (
                 <div key={l.id} className="relative h-full">
                   <div className="absolute right-2 top-2 z-10">
                     <SaveButton
@@ -480,14 +537,16 @@ export default async function HomePage() {
                   </Link>
                 </div>
               ))}
-            </div>
+                </div>
 
-            <Link
-              href="/marketplace"
-              className="tap mt-4 flex items-center justify-center gap-2 rounded-(--radius-lg) border border-dashed border-line2 p-5 text-sm font-bold text-quiet transition hover:border-(--km-primary)/50 hover:text-body"
-            >
-              See everything on the board <ArrowRight className="h-4 w-4" />
-            </Link>
+                <Link
+                  href="/marketplace"
+                  className="tap mt-4 flex items-center justify-center gap-2 rounded-(--radius-lg) border border-dashed border-line2 p-5 text-sm font-bold text-quiet transition hover:border-(--km-primary)/50 hover:text-body"
+                >
+                  See everything on the board <ArrowRight className="h-4 w-4" />
+                </Link>
+              </>
+            )}
           </section>
         )}
       </div>

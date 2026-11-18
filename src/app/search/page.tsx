@@ -7,6 +7,7 @@ import { StoreGrid, type StoreCard } from "@/components/StoreGrid";
 import { Img } from "@/components/Img";
 import { Button, EmptyState, PageHead } from "@/components/ui";
 import { ksh, stars, timeAgo } from "@/lib/utils";
+import { getActiveZone } from "@/lib/zone";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +18,9 @@ export default async function SearchPage({
 }) {
   const { q, type } = await searchParams;
   const term = (q ?? "").trim();
-  const zone = (await db.select().from(zones).where(eq(zones.isActive, true)).limit(1))[0];
+  const zone = await getActiveZone();
   const zoneName = zone?.name ?? "Rafiki";
+  const zoneId = zone?.id ?? 0;
 
   /* ---------- store browsing by type ---------- */
   if (type) {
@@ -43,7 +45,7 @@ export default async function SearchPage({
       .from(stores)
       .innerJoin(businessTypes, eq(stores.businessTypeId, businessTypes.id))
       .innerJoin(zones, eq(stores.zoneId, zones.id))
-      .where(and(eq(stores.zoneId, zone.id), eq(businessTypes.slug, type)))
+      .where(and(eq(stores.zoneId, zoneId), eq(businessTypes.slug, type)))
       .$dynamic();
 
     const typeName =
@@ -60,7 +62,7 @@ export default async function SearchPage({
           sub={`${rows.length} ${rows.length === 1 ? "store" : "stores"} · all KijijiMall-partnered`}
         />
         <div className="mt-6">
-          <StoreGrid stores={rows as StoreCard[]} zoneName={zoneName} />
+          <StoreGrid stores={rows as StoreCard[]} zoneName={zoneName} zoneSlug={zone?.slug ?? "rafiki"} />
         </div>
       </div>
     );
@@ -107,7 +109,7 @@ export default async function SearchPage({
       .from(stores)
       .innerJoin(businessTypes, eq(stores.businessTypeId, businessTypes.id))
       .innerJoin(zones, eq(stores.zoneId, zones.id))
-      .where(like(stores.name, pattern))
+      .where(and(like(stores.name, pattern), eq(stores.zoneId, zoneId)))
       .limit(8)
       .$dynamic(),
     db
@@ -120,20 +122,20 @@ export default async function SearchPage({
       })
       .from(products)
       .innerJoin(stores, eq(products.storeId, stores.id))
-      .where(and(eq(products.isActive, true), like(products.name, pattern)))
+      .where(and(eq(products.isActive, true), like(products.name, pattern), eq(stores.zoneId, zoneId)))
       .limit(8)
       .$dynamic(),
     db
       .select()
       .from(listings)
-      .where(and(eq(listings.isActive, true), eq(listings.isSold, false), like(listings.title, pattern)))
+      .where(and(eq(listings.isActive, true), eq(listings.isSold, false), like(listings.title, pattern), eq(listings.zoneId, zoneId)))
       .orderBy(desc(listings.createdAt))
       .limit(6)
       .$dynamic(),
     db
       .select()
       .from(housing)
-      .where(and(eq(housing.status, "verified"), like(housing.title, pattern)))
+      .where(and(eq(housing.status, "verified"), like(housing.title, pattern), eq(housing.zoneId, zoneId)))
       .limit(4)
       .$dynamic(),
   ]);

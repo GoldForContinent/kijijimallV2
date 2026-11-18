@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -33,6 +33,8 @@ import { ThemeToggle } from "./ThemeToggle";
 import { cn } from "@/lib/utils";
 import { MenuItem } from "./header/MenuItem";
 import { ViewSwitcher } from "./header/ViewSwitcher";
+import { ZoneSwitchOverlay } from "./zone/ZoneSwitchOverlay";
+import { ZONE_CHANGE_EVENT, type ZoneChangeDetail } from "@/lib/zone-client";
 import type { NavItem } from "@/lib/settings";
 
 interface ZoneOpt {
@@ -50,7 +52,7 @@ interface HeaderProps {
   adminView?: "admin" | "customer" | "rider";
 }
 
-function useZone(zones: ZoneOpt[]) {
+function useZone(zones: ZoneOpt[], onPick: (z: ZoneOpt) => void) {
   const [zone, setZone] = useState<{ name: string; slug: string }>(() => {
     try {
       const raw = localStorage.getItem("km_zone");
@@ -75,15 +77,22 @@ function useZone(zones: ZoneOpt[]) {
   }, []);
 
   const pick = (z: ZoneOpt) => {
+    if (z.slug === zone.slug) {
+      setOpen(false);
+      return;
+    }
     setZone({ name: z.name, slug: z.slug });
     try {
       localStorage.setItem("km_zone", JSON.stringify(z));
       /* Mirror the choice into a cookie so Server Components can filter their
          queries by the same zone. 1 year, same-site, no JS access needed. */
       document.cookie = `km_zone_slug=${encodeURIComponent(z.slug)}; path=/; max-age=31536000; samesite=lax`;
+      const detail: ZoneChangeDetail = { slug: z.slug, name: z.name };
+      window.dispatchEvent(new CustomEvent(ZONE_CHANGE_EVENT, { detail }));
     } catch {
       /* ignore */
     }
+    onPick(z);
     setOpen(false);
   };
 
@@ -98,10 +107,29 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
   useEffect(() => { setMounted(true); }, []); // prevents wishlist badge hydration mismatch
   const router = useRouter();
   const pathname = usePathname();
+  const [zonePending, startZoneTransition] = useTransition();
+  const [zoneLoading, setZoneLoading] = useState(false);
+  const zoneSwitchAt = useRef(0);
   const [q, setQ] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const { zone, open: zoneOpen, setOpen: setZoneOpen, pick, ref: zoneRef } = useZone(zones);
+  const onZonePicked = () => {
+    zoneSwitchAt.current = Date.now();
+    setZoneLoading(true);
+    startZoneTransition(() => {
+      router.refresh();
+    });
+  };
+  const { zone, open: zoneOpen, setOpen: setZoneOpen, pick, ref: zoneRef } = useZone(zones, onZonePicked);
+
+  /* Keep the veil up for at least ~550ms so a fast refresh still reads as a
+     deliberate "loading your area" moment rather than a flicker. */
+  useEffect(() => {
+    if (zonePending || !zoneLoading) return;
+    const wait = Math.max(0, 550 - (Date.now() - zoneSwitchAt.current));
+    const t = window.setTimeout(() => setZoneLoading(false), wait);
+    return () => window.clearTimeout(t);
+  }, [zonePending, zoneLoading]);
 
   const isAdminUser = user?.role === "admin";
   /* An admin can switch between admin, customer and rider experiences. Everyone
@@ -189,6 +217,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
 
   return (
     <>
+      <ZoneSwitchOverlay show={zoneLoading} zoneName={zone.name} />
       {(loggingOut || loggedOut) && (
         <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-ink/55 backdrop-blur-sm">
           <div className="anim-pop flex flex-col items-center rounded-(--radius-xl) bg-surface px-8 py-8 shadow-2xl">

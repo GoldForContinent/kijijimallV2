@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Bike, Clock, Star, Store } from "lucide-react";
 import { cn, ksh, stars } from "@/lib/utils";
+import { ZONE_CHANGE_EVENT, type ZoneChangeDetail } from "@/lib/zone-client";
 import { Img } from "./Img";
 import { Chip, EmptyState, OverlayBadge } from "./ui";
 
@@ -25,20 +26,28 @@ export interface StoreCard {
   zoneSlug: string;
 }
 
-export function StoreGrid({ stores, zoneName }: { stores: StoreCard[]; zoneName: string }) {
+export function StoreGrid({
+  stores,
+  zoneName,
+  zoneSlug: initialZoneSlug,
+}: {
+  stores: StoreCard[];
+  zoneName: string;
+  zoneSlug: string;
+}) {
   const [filter, setFilter] = useState<string>("all");
-  const [zoneSlug, setZoneSlug] = useState<string>(() => {
-    try {
-      const raw = localStorage.getItem("km_zone");
-      if (raw) {
-        const z = JSON.parse(raw);
-        if (z?.slug) return z.slug;
-      }
-    } catch {
-      /* ignore */
-    }
-    return "rafiki";
-  });
+  const [zoneSlug, setZoneSlug] = useState<string>(initialZoneSlug);
+
+  useEffect(() => {
+    const onZoneChange = (event: Event) => {
+      const detail = (event as CustomEvent<ZoneChangeDetail>).detail;
+      if (!detail?.slug) return;
+      setZoneSlug(detail.slug);
+      setFilter("all");
+    };
+    window.addEventListener(ZONE_CHANGE_EVENT, onZoneChange);
+    return () => window.removeEventListener(ZONE_CHANGE_EVENT, onZoneChange);
+  }, []);
 
   const inZone = useMemo(() => stores.filter((s) => s.zoneSlug === zoneSlug), [stores, zoneSlug]);
 
@@ -77,8 +86,12 @@ export function StoreGrid({ stores, zoneName }: { stores: StoreCard[]; zoneName:
       {visible.length === 0 ? (
         <EmptyState
           icon={<Store className="h-6 w-6" />}
-          title={`No stores match this filter`}
-          sub={`Nothing in ${zoneName} fits that combination yet — try another filter.`}
+          title={inZone.length === 0 ? `No stores in ${zoneName} yet` : "No stores match this filter"}
+          sub={
+            inZone.length === 0
+              ? `We're onboarding partners in ${zoneName}. Check back soon — or switch zones to browse nearby shops.`
+              : `Nothing in ${zoneName} fits that combination yet — try another filter.`
+          }
         />
       ) : (
         <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-4">
