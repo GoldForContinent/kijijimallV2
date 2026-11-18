@@ -149,6 +149,17 @@ ssl: {
 
 ---
 
+## 🧭 Discovery Pages & Navigation (C4.1)
+
+- `/stores` — dedicated zone-aware store directory; `Stores` nav no longer anchors the homepage.
+- `/deals` — full hot-deals page with sort/store filters; homepage now shows one deal from the top 3 stores plus **View all deals**.
+- `/services` — now resolves the selected zone instead of the first active zone.
+- Shared deal card lives in `src/components/deals/DealCard.tsx`; server deal query in `src/lib/deals.ts`.
+- `settings.nav` updated via `supabase/migrations/0021_update_nav.sql`; defaults, seed and Footer links aligned.
+- Mobile bottom bar: Home, Services, Marketplace, Orders, Account. Cart stays top-right; Deals is a top header shortcut.
+
+---
+
 ## 🔐 Security Audit (CI)
 
 - `.github/workflows/security-audit.yml` gates on **production dependencies only**: `npm audit --omit=dev --audit-level=high`.

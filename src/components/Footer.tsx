@@ -31,8 +31,9 @@ export function Footer({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const essentialLinks = [
-    { href: "/#stores", label: "Stores near you" },
-    { href: "/#deals", label: "Hot deals" },
+    { href: "/stores", label: "Stores near you" },
+    { href: "/deals", label: "Hot deals" },
+    { href: "/services", label: "Services" },
     { href: "/marketplace", label: "Buy & sell" },
     { href: "/housing", label: "Verified houses" },
     { href: "/login", label: "Open your store" },
@@ -112,8 +113,9 @@ export function Footer({
             <div>
               <p className="font-display text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/40">Shop</p>
               <ul className="mt-4 space-y-2.5 text-sm">
-                <li><FooterLink href="/#stores">Stores near you</FooterLink></li>
-                <li><FooterLink href="/#deals">Hot deals</FooterLink></li>
+                <li><FooterLink href="/stores">Stores near you</FooterLink></li>
+                <li><FooterLink href="/deals">Hot deals</FooterLink></li>
+                <li><FooterLink href="/services">Services near you</FooterLink></li>
                 <li><FooterLink href="/store/rafiki-water">Book water</FooterLink></li>
                 <li><FooterLink href="/search?type=minimart">Minimarts</FooterLink></li>
                 <li><FooterLink href="/search?type=restaurant">Restaurants</FooterLink></li>

@@ -1,0 +1,63 @@
+import { and, desc, eq } from "drizzle-orm";
+import { ArrowRight, Store as StoreIcon } from "lucide-react";
+import { db } from "@/db";
+import { businessTypes, stores, zones } from "@/db/schema";
+import { Button, PageHead } from "@/components/ui";
+import { StoreGrid, type StoreCard } from "@/components/StoreGrid";
+import { getActiveZone } from "@/lib/zone";
+
+export const dynamic = "force-dynamic";
+
+export default async function StoresPage() {
+  const zone = await getActiveZone();
+  const zoneId = zone?.id ?? 0;
+  const zoneName = zone?.name ?? "Rafiki";
+
+  const rows = await db
+    .select({
+      id: stores.id,
+      slug: stores.slug,
+      name: stores.name,
+      tagline: stores.tagline,
+      cover: stores.cover,
+      rating: stores.rating,
+      reviewCount: stores.reviewCount,
+      deliveryFee: stores.deliveryFee,
+      prepMinutes: stores.prepMinutes,
+      isOpen: stores.isOpen,
+      isVerified: stores.isVerified,
+      badge: stores.badge,
+      typeSlug: businessTypes.slug,
+      typeName: businessTypes.name,
+      typeGroup: businessTypes.group,
+      zoneSlug: zones.slug,
+    })
+    .from(stores)
+    .innerJoin(businessTypes, eq(stores.businessTypeId, businessTypes.id))
+    .innerJoin(zones, eq(stores.zoneId, zones.id))
+    .where(and(eq(stores.isVerified, true), eq(stores.zoneId, zoneId)))
+    .orderBy(desc(stores.rating), desc(stores.reviewCount));
+
+  const cards: StoreCard[] = rows
+    .filter((s) => s.typeGroup !== "services")
+    .map(({ typeGroup: _typeGroup, ...s }) => s);
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 md:pb-16 md:pt-8">
+      <PageHead
+        eyebrow="Shop local"
+        title={`Stores in ${zoneName}`}
+        sub="Verified shops, kitchens and service partners serving your mtaani. Pick one to browse its menu and offers."
+        action={
+          <Button href="/deals" variant="outline" size="sm">
+            <StoreIcon className="h-3.5 w-3.5" /> See hot deals
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Button>
+        }
+      />
+      <div className="mt-6">
+        <StoreGrid stores={cards} zoneName={zoneName} zoneSlug={zone?.slug ?? "rafiki"} />
+      </div>
+    </main>
+  );
+}

@@ -37,8 +37,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   footerNote:
     "KijijiMall is not a party to marketplace transactions. Always meet in a public place and inspect before you pay.",
   nav: [
-    { label: "Stores", href: "#stores" },
-    { label: "Hot deals", href: "#deals" },
+    { label: "Home", href: "/" },
+    { label: "Stores", href: "/stores" },
+    { label: "Services", href: "/services" },
+    { label: "Deals", href: "/deals" },
     { label: "Marketplace", href: "/marketplace" },
     { label: "Houses", href: "/housing" },
     { label: "Orders", href: "/orders" },

@@ -1,12 +1,13 @@
 import { db } from "@/db";
-import { listings, zones } from "@/db/schema";
+import { listings } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { MarketplaceClient } from "@/components/community/Community";
+import { getActiveZone } from "@/lib/zone";
 
 export const dynamic = "force-dynamic";
 
 export default async function ServicesPage() {
-  const zone = (await db.select().from(zones).where(eq(zones.isActive, true)).limit(1))[0];
+  const zone = await getActiveZone();
   const rows = await db
     .select()
     .from(listings)

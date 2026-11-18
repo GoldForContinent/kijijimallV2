@@ -621,8 +621,10 @@ async function main() {
     { key: "mpesa_till", value: "848484" },
     { key: "footer_note", value: "KijijiMall is not a party to marketplace transactions. Always meet in a public place and inspect before you pay." },
     { key: "nav", value: JSON.stringify([
-      { label: "Stores", href: "#stores" },
-      { label: "Hot deals", href: "#deals" },
+      { label: "Home", href: "/" },
+      { label: "Stores", href: "/stores" },
+      { label: "Services", href: "/services" },
+      { label: "Deals", href: "/deals" },
       { label: "Marketplace", href: "/marketplace" },
       { label: "Houses", href: "/housing" },
       { label: "Orders", href: "/orders" },

@@ -94,6 +94,7 @@ export default async function HomePage() {
           stockLimit: deals.stockLimit,
           sold: deals.sold,
           endsAt: deals.endsAt,
+          featured: deals.isFeatured,
           storeId: stores.id,
           storeSlug: stores.slug,
           storeName: stores.name,

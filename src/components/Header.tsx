@@ -321,6 +321,20 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
 
             {!isStaffChrome && (
               <>
+                {/* mobile deals shortcut — desktop has it in the top nav */}
+                <Link
+                  href="/deals"
+                  aria-label="Hot deals"
+                  className={cn(
+                    "tap relative flex h-9 w-9 items-center justify-center rounded-full border bg-surface transition md:hidden",
+                    pathname.startsWith("/deals")
+                      ? "border-(--km-accent)/50 text-body"
+                      : "border-edge text-body/70 hover:border-(--km-accent)/50 hover:text-(--km-accent)"
+                  )}
+                >
+                  <Flame className="h-[18px] w-[18px]" />
+                </Link>
+
                 {/* wishlist */}
                 <Link
                   href="/wishlist"
@@ -576,7 +590,11 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
         {/* desktop nav */}
         <nav className="no-scrollbar -mb-px hidden items-center gap-0.5 overflow-x-auto md:flex">
           {nav.map((n) => {
-            const active = n.href.startsWith("/") && pathname === n.href;
+            const active =
+              n.href === "/"
+                ? pathname === "/"
+                : n.href.startsWith("/") &&
+                  (pathname === n.href || pathname.startsWith(`${n.href}/`));
             return (
               <Link
                 key={n.label}
