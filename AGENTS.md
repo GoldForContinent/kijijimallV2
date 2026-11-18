@@ -195,9 +195,9 @@ ssl: {
 ```
 Git Branches:
   main -> 458ba6e (merged from dev @ 3122cf9)
-  dev -> 66ccded (active development)
+  dev -> a5a7d46 (active development)
 
-Current: main at 458ba6e; dev at 66ccded with instant zone switching and graceful empty states
+Current: main at 458ba6e; dev at a5a7d46 with instant zone switching, graceful empty states and fresh seeded hot deals
 ```
 
 ---
