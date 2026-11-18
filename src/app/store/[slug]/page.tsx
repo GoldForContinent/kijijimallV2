@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, BadgeCheck, Bike, Clock, Phone, MessageCircle, Star, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Bike, Clock, Flame, Phone, MessageCircle, Star, ShieldCheck } from "lucide-react";
 import { db } from "@/db";
 import {
   stores,
@@ -27,6 +27,8 @@ import { StoreAnnouncements } from "@/components/store/StoreAnnouncements";
 import { PopularItems } from "@/components/store/PopularItems";
 import { OperatingHours } from "@/components/store/OperatingHours";
 import { SimilarStores } from "@/components/store/SimilarStores";
+import { DealCard, type DealItem } from "@/components/deals/DealCard";
+import { dealQuality } from "@/lib/deal-rotation";
 import type { ProductOption } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
@@ -91,12 +93,30 @@ export default async function StorePage({
   ]);
 
   const dealByProduct = new Map<number, DealInfo>();
+  const storeDeals: DealItem[] = [];
   for (const d of dealRows) {
     const p = productRows.find((x) => x.id === d.productId);
-    if (p && d.stockLimit - d.sold > 0) {
-      dealByProduct.set(d.productId, { id: d.id, price: d.price, stockLimit: d.stockLimit, sold: d.sold });
-    }
+    if (!p || d.stockLimit - d.sold <= 0) continue;
+    dealByProduct.set(d.productId, { id: d.id, price: d.price, stockLimit: d.stockLimit, sold: d.sold });
+    storeDeals.push({
+      id: d.id,
+      productId: p.id,
+      price: d.price,
+      originalPrice: p.price,
+      name: p.name,
+      image: p.image ?? undefined,
+      stockLimit: d.stockLimit,
+      sold: d.sold,
+      endsAt: d.endsAt.toISOString(),
+      featured: d.isFeatured,
+      weight: Math.min(1, Math.max(0, (store.dealWeight ?? 100) / 100)),
+      storeId: store.id,
+      storeSlug: store.slug,
+      storeName: store.name,
+      minOrder: store.minOrder ?? 1,
+    });
   }
+  storeDeals.sort((a, b) => dealQuality(b) - dealQuality(a));
 
   let lastOrder: { orderNo: string; total: number; items: Array<{ productId: number; name: string; image?: string; price: number; qty: number }> } | null = null;
   if (bt[0]?.flowType === "reorder" && user) {
@@ -307,6 +327,43 @@ export default async function StorePage({
 
       {store.description && (
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-quiet">{store.description}</p>
+      )}
+
+      {/* This store's own hot deals — the full list, not the 4-card teaser */}
+      {storeDeals.length > 0 && (
+        <section id="hot-deals" className="mt-7 scroll-mt-28">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-edge pb-3">
+            <div className="flex items-center gap-3">
+              <span
+                className="flex h-10 w-10 items-center justify-center rounded-full text-ink"
+                style={{ background: "var(--km-accent)" }}
+              >
+                <Flame className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="eyebrow">Limited time</p>
+                <h2 className="font-display text-xl font-extrabold tracking-tight md:text-2xl">
+                  Hot deals at {store.name}
+                </h2>
+                <p className="mt-0.5 text-xs text-quiet">
+                  {storeDeals.length} live offer{storeDeals.length === 1 ? "" : "s"} — all stock, no filtering.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/deals"
+              className="tap flex items-center gap-1.5 rounded-full border border-edge bg-surface px-4 py-2 text-xs font-bold transition hover:border-(--km-primary)/40"
+            >
+              All deals in {zone[0]?.name ?? "zone"}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-4">
+            {storeDeals.map((deal) => (
+              <DealCard key={deal.id} deal={deal} />
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Store announcements */}

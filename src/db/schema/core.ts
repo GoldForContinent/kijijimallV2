@@ -156,6 +156,10 @@ export const stores = pgTable("stores", {
   prepMinutes: integer("prep_minutes").notNull().default(15),
   rating: integer("rating").notNull().default(45), // 45 = 4.5
   reviewCount: integer("review_count").notNull().default(0),
+  /* Admin-controlled share of hot-deal homepage rotation traffic (0-100).
+     100 = normal, 50 = slowed, 0 = effectively paused. Store directory and
+     search are unaffected — this only biases the fair-deal shuffle. */
+  dealWeight: integer("deal_weight").notNull().default(100),
   /* weekly operating hours as JSON: [{"day":"Monday","open":"8:00 AM","close":"8:00 PM","isClosed":false},...] */
   operatingHours: jsonb("operating_hours") .$type<{ day: string; open: string; close: string; isClosed: boolean }[]>()
     .notNull()

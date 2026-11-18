@@ -19,6 +19,8 @@ export interface DealItem {
   sold: number;
   endsAt: string;
   featured: boolean;
+  /** 0–1 admin traffic weight for the fair homepage rotation. */
+  weight: number;
   storeId: number;
   storeSlug: string;
   storeName: string;

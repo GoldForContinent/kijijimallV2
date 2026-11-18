@@ -9,11 +9,46 @@ import { Tile, PanelHead, Input, ColorInput, IconBtn } from "./adminShared";
 
 
 export function DealsTabAdmin({ data, act }: { data: AData; act: (a: string, p?: Record<string, unknown>) => Promise<boolean> }) {
+  const dealStores = data.stores.filter((s) => data.deals.some((d) => d.storeName === s.name));
+
   return (
+    <>
+    <Card className="p-5">
+      <PanelHead
+        title="Fair Deal Rotation"
+        sub="Control how often a store appears in the homepage hot-deal shuffle. This does not affect the store directory or search."
+      />
+      <div className="mt-4 grid gap-2 md:grid-cols-2">
+        {dealStores.map((s) => (
+          <div key={s.id} className="flex items-center justify-between gap-3 rounded-(--radius-md) border border-edge p-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold">{s.name}</p>
+              <p className="text-[11px] text-quiet">Deal traffic {s.dealWeight}%</p>
+            </div>
+            <div className="flex shrink-0 gap-1">
+              {[100, 40, 0].map((weight) => (
+                <button
+                  key={weight}
+                  onClick={() => act("storeDealWeight", { id: s.id, weight })}
+                  className={cn(
+                    "tap rounded-full px-2.5 py-1 text-[10px] font-extrabold transition",
+                    s.dealWeight === weight ? "bg-ink text-white" : "bg-mist text-quiet hover:text-body"
+                  )}
+                >
+                  {weight === 0 ? "Pause" : `${weight}%`}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {dealStores.length === 0 && <p className="text-sm text-quiet">No live deals to balance yet.</p>}
+      </div>
+    </Card>
+
     <Card className="p-5">
       <PanelHead
         title="Live Deals Curation"
-        sub="Vendors submit flash discounts. Feature the best offers on the homepage banner carousel."
+        sub="Vendors submit flash discounts. Feature the best offers across the deals page and homepage rotation."
       />
       <ul className="mt-4 space-y-2">
         {data.deals.map((d) => (
@@ -47,6 +82,7 @@ export function DealsTabAdmin({ data, act }: { data: AData; act: (a: string, p?:
         {data.deals.length === 0 && <li className="text-sm text-quiet">No live deals right now.</li>}
       </ul>
     </Card>
+    </>
   );
 }
 

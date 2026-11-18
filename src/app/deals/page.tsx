@@ -1,7 +1,7 @@
 import { Flame, Timer } from "lucide-react";
 import { getActiveDeals } from "@/lib/deals";
 import { Countdown } from "@/components/deals/DealCard";
-import { DealsClient } from "@/components/deals/DealsClient";
+import { DealsByStore } from "@/components/deals/DealsByStore";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +50,7 @@ export default async function DealsPage() {
       </section>
 
       <div className="mt-7">
-        <DealsClient deals={deals} zoneName={zoneName} />
+        <DealsByStore deals={deals} zoneName={zoneName} />
       </div>
     </main>
   );

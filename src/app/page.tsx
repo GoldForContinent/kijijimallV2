@@ -17,9 +17,11 @@ import {
 } from "@/db/schema";
 import { asc, desc, eq, gt, and, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { getSettings } from "@/lib/settings";
 import { getSessionUser } from "@/lib/session";
 import { getActiveZone } from "@/lib/zone";
+import { rotateHomepageDeals } from "@/lib/deal-rotation";
 import { ZoneEmptyState } from "@/components/zone/ZoneEmptyState";
 import { BannerCarousel } from "@/components/BannerCarousel";
 import { BusinessTypes } from "@/components/BusinessTypes";
@@ -95,6 +97,7 @@ export default async function HomePage() {
           sold: deals.sold,
           endsAt: deals.endsAt,
           featured: deals.isFeatured,
+          weight: stores.dealWeight,
           storeId: stores.id,
           storeSlug: stores.slug,
           storeName: stores.name,
@@ -201,11 +204,16 @@ export default async function HomePage() {
     createdAt: s.createdAt,
   }));
 
-  const dealsForClient = dealRows.map((d) => ({
+  const visitorId = (await cookies()).get("km_visitor")?.value ?? "anon";
+  const allDealsForClient = dealRows.map((d) => ({
     ...d,
     endsAt: d.endsAt.toISOString(),
     image: d.image ?? undefined,
+    weight: Math.min(1, Math.max(0, (d.weight ?? 100) / 100)),
   }));
+  /* Fair 10-minute rotation: one standout deal from three different stores,
+     varied per visitor so every shop gets a turn without a fixed pecking order. */
+  const dealsForClient = rotateHomepageDeals(allDealsForClient, visitorId);
 
   const housesForClient: House[] = houseRows.map((h) => ({
     id: h.id,

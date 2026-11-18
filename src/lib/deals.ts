@@ -21,6 +21,7 @@ export async function getActiveDeals() {
       sold: deals.sold,
       endsAt: deals.endsAt,
       featured: deals.isFeatured,
+      weight: stores.dealWeight,
       storeId: stores.id,
       storeSlug: stores.slug,
       storeName: stores.name,
@@ -40,6 +41,7 @@ export async function getActiveDeals() {
         ...r,
         endsAt: r.endsAt.toISOString(),
         image: r.image ?? undefined,
+        weight: Math.min(1, Math.max(0, (r.weight ?? 100) / 100)),
         minOrder: r.minOrder ?? 1,
       })
     ),

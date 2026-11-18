@@ -47,6 +47,7 @@ export interface AdminStore {
   prepMinutes: number;
   rating: number;
   reviewCount: number;
+  dealWeight: number;
   isOpen: boolean;
   ownerName: string;
   ownerPhone: string;

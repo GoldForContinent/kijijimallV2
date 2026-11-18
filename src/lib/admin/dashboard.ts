@@ -278,6 +278,7 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
         prepMinutes: x.prepMinutes,
         rating: x.rating,
         reviewCount: x.reviewCount,
+        dealWeight: x.dealWeight ?? 100,
         isOpen: x.isOpen,
         ownerName: x.ownerId ? (userNameMap.get(x.ownerId) ?? "") : "",
         ownerPhone: x.ownerId ? (userPhoneMap.get(x.ownerId) ?? "") : "",

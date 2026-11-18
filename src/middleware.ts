@@ -10,6 +10,24 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
 
+  /* Stable anonymous id for fair hot-deal rotation. Server Components can read
+     it but not set it, so the middleware owns creation — including making the
+     freshly generated id visible to the very first server render. */
+  const visitorOptions = {
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax" as const,
+    httpOnly: true,
+  };
+  let visitorCookie: { name: string; value: string } | null = null;
+  if (!request.cookies.get("km_visitor")?.value) {
+    const value = crypto.randomUUID();
+    request.cookies.set("km_visitor", value);
+    visitorCookie = { name: "km_visitor", value };
+    response = NextResponse.next({ request });
+    response.cookies.set(visitorCookie.name, visitorCookie.value, visitorOptions);
+  }
+
   const hasSupabaseCookie = request.cookies
     .getAll()
     .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"));
@@ -27,6 +45,9 @@ export async function middleware(request: NextRequest) {
       setAll(cookiesToSet) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
         response = NextResponse.next({ request });
+        if (visitorCookie) {
+          response.cookies.set(visitorCookie.name, visitorCookie.value, visitorOptions);
+        }
         for (const { name, value, options } of cookiesToSet) {
           response.cookies.set(name, value, options);
         }

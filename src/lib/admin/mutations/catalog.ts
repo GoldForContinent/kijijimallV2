@@ -89,6 +89,16 @@ export async function handleStorePrepMinutes(admin: AdminUser, body: Record<stri
   return ok();
 }
 
+export async function handleStoreDealWeight(admin: AdminUser, body: Record<string, unknown>) {
+  const input = { id: getInt(body, "id"), weight: getNumber(body, "weight") };
+  if (isNaN(input.weight) || input.weight < 0 || input.weight > 100) {
+    return NextResponse.json({ ok: false, error: "Invalid deal weight" }, { status: 400 });
+  }
+  await db.update(stores).set({ dealWeight: Math.round(input.weight) }).where(eq(stores.id, input.id));
+  await auditAdminAction(admin, "storeDealWeight", "store", input.id, { weight: Math.round(input.weight) });
+  return ok();
+}
+
 export async function handleDealFeature(admin: AdminUser, body: Record<string, unknown>) {
   const input: IdInput = { id: getInt(body, "id") };
   const [d] = await db.select().from(deals).where(eq(deals.id, input.id));
