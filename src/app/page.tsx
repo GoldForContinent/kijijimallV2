@@ -282,8 +282,8 @@ export default async function HomePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4">
-      {/* ---------- hero (deliberately short — the banner below is the star) ---------- */}
-      <section className="relative mt-4 overflow-hidden rounded-(--radius-xl) bg-ink px-5 py-4.5 text-white md:px-9 md:py-5">
+      {/* ---------- hero (compact on phones; the advert banner is the star) ---------- */}
+      <section className="relative mt-4 overflow-hidden rounded-(--radius-xl) bg-ink px-4 py-3.5 text-white md:px-9 md:py-5">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"
@@ -292,34 +292,38 @@ export default async function HomePage() {
               "radial-gradient(80% 140% at 0% 0%, color-mix(in srgb, var(--km-accent) 30%, transparent), transparent 58%), radial-gradient(70% 120% at 100% 100%, color-mix(in srgb, var(--km-primary) 22%, transparent), transparent 55%)",
           }}
         />
-        <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-8">
+        <div className="relative flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-8">
           <div className="max-w-xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/80 ring-1 ring-inset ring-white/15 backdrop-blur-sm">
+            <span className="hidden items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/80 ring-1 ring-inset ring-white/15 backdrop-blur-sm md:inline-flex">
               <Sparkles className="h-3 w-3" style={{ color: "var(--km-accent)" }} />
               Karibu {zoneName}
             </span>
-            <h1 className="font-display mt-2.5 text-xl font-extrabold leading-[1.12] tracking-tight md:text-[1.65rem]">
+            <h1 className="font-display mt-0 text-lg font-extrabold leading-[1.12] tracking-tight md:mt-2.5 md:text-[1.65rem]">
               {settings.tagline}
             </h1>
-            <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-white/60 md:text-sm">
+            <p className="mt-1.5 hidden max-w-md text-[13px] leading-relaxed text-white/60 md:block md:text-sm">
               Verified shops, hot food and water, and neighbours selling nearby, all delivered across {zoneName}.
             </p>
-            <div className="mt-3.5 flex flex-wrap gap-2">
-              <Button href="#stores" variant="accent">
+            <div className="mt-3 grid grid-cols-2 gap-2 md:mt-3.5 md:flex md:flex-wrap">
+              <Button
+                href="#stores"
+                variant="accent"
+                className="w-full gap-1.5 px-3 py-2 text-xs md:w-auto md:gap-2 md:px-4.5 md:py-2.5 md:text-sm"
+              >
                 Browse stores <ArrowRight className="h-4 w-4" />
               </Button>
               <Button
                 href="#deals"
-                className="border border-white/20 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20"
+                className="w-full gap-1.5 border border-white/20 bg-white/10 px-3 py-2 text-xs text-white backdrop-blur-sm hover:bg-white/20 md:w-auto md:gap-2 md:px-4.5 md:py-2.5 md:text-sm"
                 variant="outline"
               >
-                <Flame className="h-4 w-4" /> Today&apos;s deals
+                <Flame className="h-4 w-4" /> Hot deals
               </Button>
             </div>
           </div>
 
-          {/* stat rail — reads as data, not decoration */}
-          <dl className="grid shrink-0 grid-cols-3 gap-px overflow-hidden rounded-(--radius-md) bg-white/10 ring-1 ring-inset ring-white/15 md:w-auto">
+          {/* stat rail — reads as data, not decoration; hidden on phones */}
+          <dl className="hidden shrink-0 grid-cols-3 gap-px overflow-hidden rounded-(--radius-md) bg-white/10 ring-1 ring-inset ring-white/15 md:grid md:w-auto">
             <Stat icon={<BadgeCheck className="h-4 w-4" />} value={verifiedCount} label="verified" />
             <Stat icon={<Flame className="h-4 w-4" />} value={dealRows.length} label="deals live" />
             <Stat icon={<Bike className="h-4 w-4" />} value="~30" label="min delivery" />

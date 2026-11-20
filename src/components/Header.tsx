@@ -10,7 +10,6 @@ import {
   ShoppingCart,
   User2,
   Home,
-  Flame,
   ClipboardList,
   LogOut,
   Loader2,
@@ -321,27 +320,13 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
 
             {!isStaffChrome && (
               <>
-                {/* mobile deals shortcut — desktop has it in the top nav */}
-                <Link
-                  href="/deals"
-                  aria-label="Hot deals"
-                  className={cn(
-                    "tap relative flex h-9 w-9 items-center justify-center rounded-full border bg-surface transition md:hidden",
-                    pathname.startsWith("/deals")
-                      ? "border-(--km-accent)/50 text-body"
-                      : "border-edge text-body/70 hover:border-(--km-accent)/50 hover:text-(--km-accent)"
-                  )}
-                >
-                  <Flame className="h-[18px] w-[18px]" />
-                </Link>
-
                 {/* wishlist */}
                 <Link
                   href="/wishlist"
                   aria-label={`Wishlist, ${mounted ? wishCount : 0} saved`}
                   className="tap relative flex h-9 w-9 items-center justify-center rounded-full border border-edge bg-surface text-body/70 transition hover:border-(--km-accent)/50 hover:text-(--km-accent) md:h-11 md:w-11"
                 >
-                  <Heart className="h-[18px] w-[18px]" />
+                  <Heart className="h-4 w-4 md:h-[18px] md:w-[18px]" />
                   {mounted && wishCount > 0 && (
                     <span
                       key={wishCount}
@@ -360,7 +345,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
                   style={{ background: "var(--km-primary)" }}
                   aria-label={`Open cart, ${mounted ? count : 0} items`}
                 >
-                  <ShoppingCart className="h-[18px] w-[18px]" />
+                  <ShoppingCart className="h-4 w-4 md:h-[18px] md:w-[18px]" />
                   {mounted && count > 0 && (
                     <span
                       key={count}

@@ -44,13 +44,17 @@ export function ThemeToggle({ className }: { className?: string }) {
     <button
       onClick={toggle}
       className={cn(
-        "tap flex h-11 w-11 items-center justify-center rounded-full border border-edge bg-surface text-body/70 transition hover:text-body",
+        "tap flex h-9 w-9 items-center justify-center rounded-full border border-edge bg-surface text-body/70 transition hover:text-body md:h-11 md:w-11",
         className
       )}
       aria-label={`Switch to ${mode === "dark" ? "light" : "dark"} mode`}
       title={`Switch to ${mode === "dark" ? "light" : "dark"} mode`}
     >
-      {mode === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+      {mode === "dark" ? (
+        <Sun className="h-4 w-4 md:h-[18px] md:w-[18px]" />
+      ) : (
+        <Moon className="h-4 w-4 md:h-[18px] md:w-[18px]" />
+      )}
     </button>
   );
 }
