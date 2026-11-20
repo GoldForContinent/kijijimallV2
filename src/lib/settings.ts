@@ -20,6 +20,7 @@ export interface SiteSettings {
   radius: string;
   commission: number;
   mpesaTill: string;
+  payOnDeliveryEnabled: boolean;
   footerNote: string;
   nav: NavItem[];
   deliveryBands: DeliveryBand[];
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   radius: "1.25rem",
   commission: 10,
   mpesaTill: "848484",
+  payOnDeliveryEnabled: false,
   footerNote:
     "PataKaribu is not a party to marketplace transactions. Always meet in a public place and inspect before you pay.",
   nav: [
@@ -86,6 +88,8 @@ export async function getSettings(): Promise<SiteSettings> {
   s.radius = map.radius ?? s.radius;
   s.commission = map.commission ? Number(map.commission) : s.commission;
   s.mpesaTill = map.mpesa_till ?? s.mpesaTill;
+  s.payOnDeliveryEnabled =
+    map.pay_on_delivery_enabled === "true" ? true : map.pay_on_delivery_enabled === "false" ? false : s.payOnDeliveryEnabled;
   s.footerNote = map.footer_note ?? s.footerNote;
   cache = { at: Date.now(), value: s };
   return s;

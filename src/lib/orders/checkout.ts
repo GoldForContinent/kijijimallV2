@@ -7,6 +7,7 @@ import { normalisePhone, generateDeliveryCode } from "@/lib/auth";
 import { feePerUnit } from "@/lib/pricing";
 import type { CheckoutRequest, CheckoutResponse } from "@/lib/apiContracts";
 import { clientIp } from "@/lib/clientIp";
+import { storePaymentDetails } from "@/lib/storePayment";
 
 const ORDER_WINDOW_MS = 60 * 60 * 1000;
 const MAX_ORDERS_PER_IP = 20;
@@ -54,14 +55,29 @@ export async function placeCheckoutOrder(params: {
   body: OrderBody;
   ip: string | null;
   customerUserId: number | null;
+  payOnDeliveryEnabled: boolean;
 }): Promise<CheckoutFailure | CheckoutSuccess> {
-  const { body, ip, customerUserId } = params;
+  const { body, ip, customerUserId, payOnDeliveryEnabled } = params;
   const items = Array.isArray(body.items) ? body.items : [];
   if (items.length === 0) return { ok: false, status: 400, error: "Your basket is empty." };
   if (!body.customerName || body.customerName.trim().length < 2)
     return { ok: false, status: 400, error: "Please enter your name." };
   if (!/^\d{9,12}$/.test(body.customerPhone.replace(/\D/g, "")))
     return { ok: false, status: 400, error: "Please enter a valid phone number." };
+
+  const wantsDelivery = body.payOnDelivery === true;
+  if (wantsDelivery && !payOnDeliveryEnabled) {
+    return { ok: false, status: 400, error: "Pay on delivery is not available right now." };
+  }
+
+  const paymentReference = String(body.paymentReference ?? "").trim().toUpperCase();
+  if (!wantsDelivery && (paymentReference.length < 4 || paymentReference.length > 40)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Enter the M-Pesa code or bank reference from your payment message.",
+    };
+  }
 
   const normalizedPhone = normalisePhone(body.customerPhone);
   if (await tooManyOrders(normalizedPhone, ip)) {
@@ -76,6 +92,11 @@ export async function placeCheckoutOrder(params: {
   if (!store) return { ok: false, status: 400, error: "Store not found." };
   if (!store.isOpen)
     return { ok: false, status: 400, error: `${store.name} is closed right now. Try again when they're open.` };
+
+  const paymentDetails = storePaymentDetails(store);
+  if (!wantsDelivery && !paymentDetails.ready) {
+    return { ok: false, status: 400, error: `${store.name} has not added payment details yet.` };
+  }
 
   const [zone] = await db.select().from(zones).where(eq(zones.id, store.zoneId));
 
@@ -212,8 +233,9 @@ export async function placeCheckoutOrder(params: {
           subtotal,
           deliveryFee,
           total,
-          paymentMethod: "mpesa",
+          paymentMethod: wantsDelivery ? "cod" : paymentDetails.method,
           paymentStatus: "pending",
+          paymentReference: paymentReference || null,
           platformFee,
           status: "placed",
           deliveryOtp: otp,
@@ -222,17 +244,20 @@ export async function placeCheckoutOrder(params: {
         })
         .returning();
 
-      /* Open the payment record now. It stays `pending` until the vendor
-         confirms the M-Pesa/cash receipt; a Daraja STK callback will update
-         this same row. */
+      /* Open the payment record now. The code is the customer's evidence of
+         payment; the row stays pending until the vendor confirms the receipt. */
       await tx.insert(orderPayments).values({
         orderId: created.id,
-        provider: "mpesa",
-        method: "stk",
+        provider: wantsDelivery ? "cash" : paymentDetails.method,
+        method: wantsDelivery ? "cash" : "manual",
         amount: created.total,
         status: "pending",
-        /* where the customer is told to send the money */
-        payTo: store.mpesaTill ?? store.phone ?? null,
+        payTo: wantsDelivery ? null : paymentDetails.payTo,
+        till: wantsDelivery ? null : paymentDetails.accountNumber || null,
+        providerRef: paymentReference || null,
+        claimedAt: paymentReference ? new Date() : null,
+        verification: paymentReference ? "claimed" : "unconfirmed",
+        note: wantsDelivery ? "Pay on delivery" : paymentDetails.instructions || null,
       });
 
       return created;

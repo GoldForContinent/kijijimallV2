@@ -8,6 +8,7 @@ import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp, placeCheckoutOrder, type OrderBody } from "@/lib/orders/checkout";
 import { toOrderHistoryItems } from "@/lib/orders/mappers";
+import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -57,12 +58,16 @@ export async function POST(req: Request) {
 
   /* Link the order to the signed-in customer when there is one. Guest
      checkout stays open and simply leaves user_id null. */
-  const customerUser = await getSessionUser().catch(() => null);
+  const [customerUser, settings] = await Promise.all([
+    getSessionUser().catch(() => null),
+    getSettings(),
+  ]);
 
   const result = await placeCheckoutOrder({
     body,
     ip: clientIp(req),
     customerUserId: customerUser?.id ?? null,
+    payOnDeliveryEnabled: settings.payOnDeliveryEnabled,
   });
 
   if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: result.status });

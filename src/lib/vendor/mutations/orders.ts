@@ -20,10 +20,18 @@ export async function handleVendorOrderAction(
   const orderActions = async (
     to: StatusVal,
     orderId: number,
-    extra?: (o: typeof orders.$inferSelect, log: { status: string; at: string; note?: string }[]) => Partial<typeof orders.$inferSelect>
+    extra?: (o: typeof orders.$inferSelect, log: { status: string; at: string; note?: string }[]) => Partial<typeof orders.$inferSelect>,
+    opts?: { from?: StatusVal[]; guard?: (o: typeof orders.$inferSelect) => string | null }
   ) => {
     const [o] = await db.select().from(orders).where(eq(orders.id, orderId));
     if (!o || o.storeId !== store.id) return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+    if (opts?.from && !opts.from.includes(o.status)) {
+      return NextResponse.json({ ok: false, error: "This order can no longer be changed." }, { status: 409 });
+    }
+    if (opts?.guard) {
+      const guardError = opts.guard(o);
+      if (guardError) return NextResponse.json({ ok: false, error: guardError }, { status: 400 });
+    }
     const log = [...o.statusLog, { status: to, at: new Date().toISOString() }];
     await db
       .update(orders)
@@ -53,10 +61,16 @@ export async function handleVendorOrderAction(
       const isMenu =
         (await db.select().from(businessTypes).where(eq(businessTypes.id, store.businessTypeId)))[0]?.flowType ===
         "menu";
-      return orderActions(isMenu ? "preparing" : "accepted", orderIdInput);
+      return orderActions(isMenu ? "preparing" : "accepted", orderIdInput, undefined, {
+        from: ["placed"],
+        guard: (o) =>
+          o.paymentMethod === "cod" || o.paymentStatus === "paid"
+            ? null
+            : "Confirm payment before accepting this order.",
+      });
     }
     case "preparing":
-      return orderActions("preparing", orderIdInput);
+      return orderActions("preparing", orderIdInput, undefined, { from: ["accepted", "preparing"] });
     case "ready": {
       const riderProvided = body.riderId !== undefined && body.riderId !== null;
       const riderId = riderProvided ? getInt(body, "riderId") : null;
@@ -67,12 +81,15 @@ export async function handleVendorOrderAction(
         const [rider] = await db.select().from(riders).where(eq(riders.id, riderId));
         if (!rider) return NextResponse.json({ ok: false, error: "Rider not found" }, { status: 404 });
       }
-      return orderActions("ready", orderIdInput, () => (riderId ? { riderId } : {}));
+      return orderActions("ready", orderIdInput, () => (riderId ? { riderId } : {}), {
+        from: ["accepted", "preparing"],
+      });
     }
     case "pickup":
-      return orderActions("on_the_way", orderIdInput);
+      return orderActions("on_the_way", orderIdInput, undefined, { from: ["ready"] });
     case "deliver": {
-      await orderActions("delivered", orderIdInput);
+      const result = await orderActions("delivered", orderIdInput, undefined, { from: ["on_the_way"] });
+      if (result.status >= 400) return result;
       await settleIfDone(orderIdInput);
       return ok();
     }
@@ -81,6 +98,9 @@ export async function handleVendorOrderAction(
       const [o] = await db.select().from(orders).where(eq(orders.id, orderIdInput));
       if (!o || o.storeId !== store.id) {
         return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
+      }
+      if (["cancelled", "rejected", "delivered"].includes(o.status)) {
+        return NextResponse.json({ ok: false, error: "This order can no longer be changed." }, { status: 409 });
       }
       if (o.paymentStatus !== "paid") {
         await db
@@ -123,7 +143,7 @@ export async function handleVendorOrderAction(
       return ok();
     }
     case "reject":
-      return orderActions("rejected", orderIdInput);
+      return orderActions("rejected", orderIdInput, undefined, { from: ["placed"] });
     default:
       return null;
   }

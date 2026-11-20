@@ -322,7 +322,9 @@ export interface CheckoutRequest {
   notes?: string;
   dropOffLat?: string | null;
   dropOffLng?: string | null;
-  paymentMethod: "mpesa";
+  paymentMethod: "mpesa" | "bank" | "cod";
+  paymentReference?: string;
+  payOnDelivery?: boolean;
 }
 
 export interface CheckoutResponse {

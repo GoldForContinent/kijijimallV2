@@ -9,6 +9,7 @@ import { OrderTracker } from "@/components/OrderTracker";
 import { Notice } from "@/components/ui";
 import { ksh, STATUS_META } from "@/lib/utils";
 import { canSeeOrder } from "@/lib/orderAccess";
+import { storePaymentDetails } from "@/lib/storePayment";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export default async function OrderPage({
   const authorized = await canSeeOrder(order, token);
 
   const [store] = await db.select().from(stores).where(eq(stores.id, order.storeId));
+  const paymentDetails = store ? storePaymentDetails(store) : null;
   const meta = STATUS_META[order.status] ?? STATUS_META.placed;
 
   if (!authorized) {
@@ -130,9 +132,10 @@ export default async function OrderPage({
           <span className="price text-lg">{ksh(order.total)}</span>
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-quiet">
-          {order.paymentMethod === "mpesa"
-            ? `M-Pesa ${order.paymentStatus === "paid" ? "paid" : "pending"} · till 848484`
-            : "Pay on delivery"}
+          {order.paymentMethod === "cod"
+            ? "Pay on delivery"
+            : `${paymentDetails?.label ?? "Payment"} ${order.paymentStatus === "paid" ? "paid" : "pending"} · ${paymentDetails?.payTo ?? "Payment details not set"}`}
+          {order.paymentReference ? ` · Code ${order.paymentReference}` : ""}
           {" · "}Deliver to: {order.address}
         </p>
       </div>

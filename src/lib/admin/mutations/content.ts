@@ -11,6 +11,7 @@ type SaveSettingsInput = {
   tagline?: string;
   whatsapp?: string;
   mpesaTill?: string;
+  payOnDeliveryEnabled?: boolean;
   footerNote?: string;
   commission?: number;
   primary?: string;
@@ -30,6 +31,8 @@ function parseSaveSettings(body: Record<string, unknown>): SaveSettingsInput {
     tagline: typeof body.tagline === "string" ? body.tagline : undefined,
     whatsapp: typeof body.whatsapp === "string" ? body.whatsapp : undefined,
     mpesaTill: typeof body.mpesaTill === "string" ? body.mpesaTill : undefined,
+    payOnDeliveryEnabled:
+      typeof body.payOnDeliveryEnabled === "boolean" ? body.payOnDeliveryEnabled : undefined,
     footerNote: typeof body.footerNote === "string" ? body.footerNote : undefined,
     commission: typeof body.commission === "number" ? body.commission : undefined,
     primary: typeof body.primary === "string" ? body.primary : undefined,
@@ -44,6 +47,8 @@ export async function handleSaveSettings(admin: AdminUser, body: Record<string, 
   if (input.tagline !== undefined) await upsertSetting("tagline", input.tagline);
   if (input.whatsapp !== undefined) await upsertSetting("whatsapp", input.whatsapp);
   if (input.mpesaTill !== undefined) await upsertSetting("mpesa_till", input.mpesaTill);
+  if (input.payOnDeliveryEnabled !== undefined)
+    await upsertSetting("pay_on_delivery_enabled", String(input.payOnDeliveryEnabled));
   if (input.footerNote !== undefined) await upsertSetting("footer_note", input.footerNote);
   if (input.commission !== undefined) await upsertSetting("commission", String(input.commission));
   if (/^#[0-9a-fA-F]{6}$/.test(String(input.primary ?? ""))) await upsertSetting("primary", String(input.primary));

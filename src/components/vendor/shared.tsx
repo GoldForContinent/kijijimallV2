@@ -31,6 +31,7 @@ export interface VOrder {
   total: number;
   paymentMethod: string;
   paymentStatus: string;
+  paymentReference: string;
   deliveryOtp: string;
   riderId: number | null;
   platformFee?: number;
@@ -66,6 +67,12 @@ export interface VStore {
   tagline: string;
   /* where customers send the money */
   mpesaTill: string;
+  paymentProvider: string;
+  paybillNumber: string;
+  paymentAccountNumber: string;
+  paymentBankName: string;
+  paymentAccountName: string;
+  paymentInstructions: string;
   /* who the vendor is, for the agreement */
   legalName: string;
   registrationNumber: string;

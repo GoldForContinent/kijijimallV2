@@ -63,7 +63,7 @@ describe("C1.1 characterization: vendor dashboard mappers", () => {
     expect(mapVendorOrders(orders as any)).toEqual([{
       id: 9, orderNo: "KM-9", status: "placed", flowType: "shop", customerName: "A", customerPhone: "07",
       address: "", notes: "", items: [{ name: "X", price: 100, qty: 2, options: "hot" }],
-      total: 200, paymentMethod: "mpesa", paymentStatus: "pending", deliveryOtp: "123456", riderId: null,
+      total: 200, paymentMethod: "mpesa", paymentStatus: "pending", paymentReference: "", deliveryOtp: "123456", riderId: null,
       createdAt: "2026-02-03T04:05:06.000Z", statusLog: [],
     }]);
   });

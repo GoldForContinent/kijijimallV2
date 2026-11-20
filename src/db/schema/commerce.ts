@@ -26,6 +26,8 @@ export const orders = pgTable("orders", {
   total: integer("total").notNull(),
   paymentMethod: text("payment_method").notNull().default("cod"),
   paymentStatus: text("payment_status").notNull().default("pending"),
+  /* the M-Pesa code or bank reference the customer entered at checkout */
+  paymentReference: text("payment_reference"),
   status: text("status", {
     enum: [
       "placed",

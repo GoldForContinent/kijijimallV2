@@ -234,6 +234,7 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
         radius: s.radius,
         commission: s.commission,
         mpesaTill: s.mpesaTill,
+        payOnDeliveryEnabled: s.payOnDeliveryEnabled,
         footerNote: s.footerNote,
       },
       auditLogs: auditRows.map((a) => ({

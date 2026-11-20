@@ -60,6 +60,7 @@ function PackCard({
   const [otp, setOtp] = useState("");
   const [otpErr, setOtpErr] = useState(false);
   const [busy, setBusy] = useState(false);
+  const canAccept = o.paymentMethod === "cod" || o.paymentStatus === "paid";
 
   const run = async (a: string, p: Record<string, unknown> = {}) => {
     setBusy(true);
@@ -94,6 +95,22 @@ function PackCard({
         <span className="price font-display font-extrabold">{ksh(o.total)}</span>
       </div>
 
+      {o.paymentMethod !== "cod" && (
+        <div className="mt-2 rounded-(--radius-sm) border border-edge bg-surface2 p-2.5 text-xs">
+          {o.paymentReference ? (
+            <p className="flex items-center justify-between gap-2">
+              <span className="text-quiet">Payment code</span>
+              <span className="price font-extrabold">{o.paymentReference}</span>
+            </p>
+          ) : (
+            <p className="text-quiet">Waiting for the customer&apos;s payment code.</p>
+          )}
+          {o.paymentStatus === "paid" && (
+            <p className="mt-1 font-bold text-emerald-700 dark:text-emerald-300">Payment confirmed by you.</p>
+          )}
+        </div>
+      )}
+
       {o.paymentStatus !== "paid" && o.status !== "cancelled" && o.status !== "rejected" && (
         <Button
           onClick={() => run("markPaid", { orderId: o.id })}
@@ -102,20 +119,27 @@ function PackCard({
           full
           className="mt-2.5"
         >
-          <Check className="h-4 w-4" /> Mark paid, M-Pesa or cash received
+          <Check className="h-4 w-4" /> Confirm payment received
         </Button>
       )}
 
       <div className="mt-3.5 space-y-2">
         {o.status === "placed" && (
-          <div className="grid grid-cols-2 gap-2.5">
-            <Button onClick={() => run("reject", { orderId: o.id })} disabled={busy} variant="outline" full>
-              Reject
-            </Button>
-            <Button onClick={() => run("accept", { orderId: o.id })} disabled={busy} full>
-              Accept order
-            </Button>
-          </div>
+          <>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button onClick={() => run("reject", { orderId: o.id })} disabled={busy} variant="outline" full>
+                Reject
+              </Button>
+              <Button onClick={() => run("accept", { orderId: o.id })} disabled={busy || !canAccept} full>
+                Accept order
+              </Button>
+            </div>
+            {!canAccept && (
+              <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                Check the payment in your statement, then confirm it before accepting.
+              </p>
+            )}
+          </>
         )}
 
         {o.status === "accepted" && (

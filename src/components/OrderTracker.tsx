@@ -48,11 +48,16 @@ type TrackData = {
     deliveryOtp: string;
     customerPhone: string;
     paymentStatus: string;
+    paymentMethod: string;
+    paymentReference: string | null;
   };
   payment: {
     amountDue: number;
     storeName: string;
-    till: string;
+    payTo: string;
+    accountName: string;
+    instructions: string;
+    method: string;
     status: string;
     verification: string;
     code: string | null;
@@ -97,7 +102,7 @@ export function OrderTracker({ orderId, token }: { orderId: number; token?: stri
           setErr(json.error ?? "Could not load tracking");
           return;
         }
-        setData(json.data);
+        setData(json);
         setErr(null);
       } catch {
         setErr("Network problem. Retrying…");
@@ -325,7 +330,9 @@ export function OrderTracker({ orderId, token }: { orderId: number; token?: stri
               token={token}
               amountDue={data.payment.amountDue}
               storeName={data.payment.storeName}
-              till={data.payment.till}
+              payTo={data.payment.payTo}
+              instructions={data.payment.instructions}
+              method={data.payment.method}
               status={data.payment.status}
               verification={data.payment.verification}
               code={data.payment.code}

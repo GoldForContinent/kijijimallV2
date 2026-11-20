@@ -61,14 +61,17 @@ export function NewOrderAlert({
   onAccept,
   onReject,
   onLater,
+  onMarkPaid,
   acceptLabel = "Accept order",
 }: {
   order: VOrder;
   onAccept: () => void;
   onReject: () => void;
   onLater: () => void;
+  onMarkPaid: () => void;
   acceptLabel?: string;
 }) {
+  const canAccept = order.paymentMethod === "cod" || order.paymentStatus === "paid";
   return (
     <Card className="anim-pop mb-4 border-(--km-primary)/40 bg-(--km-primary)/5 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -83,17 +86,38 @@ export function NewOrderAlert({
         <span className="price font-display text-lg font-extrabold">{ksh(order.total)}</span>
       </div>
       <OrderItems order={order} />
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      {order.paymentMethod !== "cod" && (
+        <div className="mt-3 rounded-(--radius-sm) border border-edge bg-surface2 p-2.5 text-xs">
+          <p className="flex items-center justify-between gap-2">
+            <span className="text-quiet">Payment code</span>
+            <span className="price font-extrabold">{order.paymentReference || "Not provided"}</span>
+          </p>
+          <p className="mt-0.5 text-[11px] text-quiet">
+            Check this code in your M-Pesa or bank statement before accepting.
+          </p>
+        </div>
+      )}
+      <div className="mt-3 grid grid-cols-2 gap-2">
         <Button onClick={onReject} variant="outline" size="sm">
           Reject
         </Button>
         <Button onClick={onLater} variant="outline" size="sm">
           Later
         </Button>
-        <Button onClick={onAccept} size="sm">
+        {order.paymentMethod !== "cod" && order.paymentStatus !== "paid" && (
+          <Button onClick={onMarkPaid} variant="outline" size="sm">
+            Confirm paid
+          </Button>
+        )}
+        <Button onClick={onAccept} size="sm" disabled={!canAccept}>
           {acceptLabel}
         </Button>
       </div>
+      {!canAccept && (
+        <p className="mt-2 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+          Confirm the payment before accepting this order.
+        </p>
+      )}
     </Card>
   );
 }

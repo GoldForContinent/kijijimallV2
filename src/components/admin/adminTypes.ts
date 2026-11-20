@@ -127,6 +127,7 @@ export interface AData {
     radius: string;
     commission: number;
     mpesaTill: string;
+    payOnDeliveryEnabled: boolean;
     footerNote: string;
   };
   banners: {

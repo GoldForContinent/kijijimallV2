@@ -66,6 +66,9 @@ export function ReorderDashboard({ vendor }: { vendor: Vendor }) {
             onReject={async () => {
               await act("reject", { orderId: placed.id });
             }}
+            onMarkPaid={async () => {
+              await act("markPaid", { orderId: placed.id });
+            }}
             onLater={ack}
           />
         ) : undefined

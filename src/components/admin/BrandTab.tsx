@@ -33,6 +33,22 @@ export function BrandTab({ data, act }: { data: AData; act: (a: string, p?: Reco
         <Input label="Tagline" value={f.tagline} onChange={(v) => setF({ ...f, tagline: v })} />
         <Input label="Support WhatsApp (254…)" value={f.whatsapp} onChange={(v) => setF({ ...f, whatsapp: v })} />
         <Input label="M-Pesa Till / Paybill #" value={f.mpesaTill} onChange={(v) => setF({ ...f, mpesaTill: v })} />
+        <div className="rounded-(--radius-md) border border-edge bg-surface2 p-3">
+          <label className="flex items-start gap-2.5 text-sm font-bold">
+            <input
+              type="checkbox"
+              checked={f.payOnDeliveryEnabled}
+              onChange={(e) => setF({ ...f, payOnDeliveryEnabled: e.target.checked })}
+              className="mt-0.5 h-4 w-4"
+            />
+            <span>
+              Allow pay on delivery
+              <span className="mt-0.5 block text-[11px] font-normal text-quiet">
+                Off by default. Customers must pay the vendor and enter a payment code before the store accepts an order.
+              </span>
+            </span>
+          </label>
+        </div>
         <Input label="Footer Note" value={f.footerNote} onChange={(v) => setF({ ...f, footerNote: v })} multiline />
       </Card>
 

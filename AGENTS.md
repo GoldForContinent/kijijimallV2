@@ -36,6 +36,7 @@ patakaribu/
 │   │   │   ├── entries.ts
 │   │   │   └── derived.ts
 │   │   ├── deal-rotation.ts    # Fair 10-minute homepage deal shuffle
+│   │   ├── storePayment.ts     # Shared vendor-direct payment detail formatter
 │   │   ├── apiContracts.ts     # Admin types (AdminOrder, etc.)
 │   │   ├── payments/           # Payment processing
 │   │   │   ├── fees.ts         # Unified FeeTerms re-export
@@ -98,6 +99,14 @@ Payment flow remains: **customer pays vendor directly**; platform fee accrual/re
 - Ledger: `vendor_fee_ledger` tracks platform fees per order
 
 **Note:** Guest checkout with `public_token`; OTP/pay-on-delivery flows maintained.
+
+### Vendor-direct checkout (0024)
+
+- `src/lib/storePayment.ts` formats each store's till, paybill, or bank details for checkout, tracking, and vendor settings.
+- Checkout collects the customer's full name, phone, address, and payment confirmation code, then shows a review modal before the order is sent.
+- `orders.payment_reference` and `orderPayments.provider_ref` carry the code to the vendor; `accept` is blocked until the vendor confirms payment unless the order is genuinely pay on delivery.
+- Pay on delivery is controlled by `settings.pay_on_delivery_enabled` and stays off by default.
+- Vendor payment details live on `stores` (`payment_provider`, `paybill_number`, `payment_account_number`, `payment_bank_name`, `payment_account_name`, `payment_instructions`); migration `0024_vendor_direct_payment.sql` adds them and the order reference column.
 
 ---
 

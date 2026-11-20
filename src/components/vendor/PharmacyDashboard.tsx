@@ -76,6 +76,9 @@ export function PharmacyDashboard({ vendor }: { vendor: Vendor }) {
             onReject={async () => {
               await act("reject", { orderId: placed.id });
             }}
+            onMarkPaid={async () => {
+              await act("markPaid", { orderId: placed.id });
+            }}
             onLater={ack}
           />
         ) : undefined
@@ -84,7 +87,7 @@ export function PharmacyDashboard({ vendor }: { vendor: Vendor }) {
       {tab === "consults" && <ConsultsTab data={d} act={act} />}
       {tab === "shelf" && <ShelfTab data={d} act={act} />}
       {tab === "orders" && <DispenseTab data={d} act={act} />}
-      {tab === "settings" && <StoreSettings storeId={d.store.id} storeSlug={d.store.slug} />}
+      {tab === "settings" && <StoreSettings store={d.store} storeSlug={d.store.slug} act={act} />}
     </VendorShell>
   );
 }

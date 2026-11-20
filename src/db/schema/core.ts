@@ -111,6 +111,16 @@ export const stores = pgTable("stores", {
      STK push is sent to this till, so the customer pays the vendor directly
      and PataKaribu never holds customer money. */
   mpesaTill: text("mpesa_till"),
+  /* vendor-directed checkout payment details. Customers send money straight
+     to one of these destinations, so PataKaribu never holds order funds. */
+  paymentProvider: text("payment_provider", { enum: ["till", "paybill", "bank"] })
+    .notNull()
+    .default("till"),
+  paybillNumber: text("paybill_number"),
+  paymentAccountNumber: text("payment_account_number"),
+  paymentBankName: text("payment_bank_name"),
+  paymentAccountName: text("payment_account_name"),
+  paymentInstructions: text("payment_instructions"),
   /* the markup percentage this vendor agreed to at onboarding (e.g. 10 = 10%).
      online_price = base_price * (1 + markup% / 100).
      platform_fee = online_price - base_price. */

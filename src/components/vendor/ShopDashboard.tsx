@@ -92,6 +92,9 @@ export function ShopDashboard({ vendor }: { vendor: Vendor }) {
             onReject={async () => {
               await act("reject", { orderId: placed.id });
             }}
+            onMarkPaid={async () => {
+              await act("markPaid", { orderId: placed.id });
+            }}
             onLater={ack}
           />
         ) : undefined
@@ -105,7 +108,7 @@ export function ShopDashboard({ vendor }: { vendor: Vendor }) {
       {tab === "shelves" && <SectionsTab data={d} act={act} />}
       {tab === "deals" && <DealsTab data={d} act={act} />}
       {tab === "settlements" && <SettlementsTab data={d} />}
-      {tab === "settings" && <StoreSettings storeId={d.store.id} storeSlug={d.store.slug} />}
+      {tab === "settings" && <StoreSettings store={d.store} storeSlug={d.store.slug} act={act} />}
     </VendorShell>
   );
 }

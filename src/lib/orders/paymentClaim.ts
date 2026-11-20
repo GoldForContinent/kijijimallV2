@@ -3,6 +3,7 @@ import { clientIp } from "@/lib/clientIp";
 import { db } from "@/db";
 import { authEvents, orderPayments, orders, stores } from "@/db/schema";
 import { canSeeOrder } from "@/lib/orderAccess";
+import { storePaymentDetails } from "@/lib/storePayment";
 import { getSessionUser } from "@/lib/session";
 
 const CLAIM_WINDOW_MS = 60 * 60 * 1000;
@@ -70,6 +71,7 @@ export async function claimOrderPayment(input: PaymentClaimInput, ip: string | n
   }
 
   const [store] = await db.select().from(stores).where(eq(stores.id, order.storeId));
+  const paymentDetails = store ? storePaymentDetails(store) : null;
 
   const [payment] = await db
     .select()
@@ -86,11 +88,15 @@ export async function claimOrderPayment(input: PaymentClaimInput, ip: string | n
       method: "stk",
       amount: order.total,
       status: "pending",
-      payTo: store?.mpesaTill ?? store?.phone ?? null,
+      payTo: paymentDetails?.payTo ?? store?.mpesaTill ?? store?.phone ?? null,
       providerRef: code,
       claimedAt: new Date(),
       verification: "claimed",
     });
+    await db
+      .update(orders)
+      .set({ paymentReference: code, updatedAt: new Date() })
+      .where(eq(orders.id, order.id));
     const claimUser = await getSessionUser().catch(() => null);
     await recordPaymentClaim(order.id, ip, claimUser?.id ?? null);
     return { ok: true, data: { claimed: true } };
@@ -102,9 +108,14 @@ export async function claimOrderPayment(input: PaymentClaimInput, ip: string | n
       providerRef: code,
       claimedAt: new Date(),
       verification: payment.verification === "vendor_confirmed" ? "vendor_confirmed" : "claimed",
-      payTo: payment.payTo ?? store?.mpesaTill ?? store?.phone ?? null,
+      payTo: payment.payTo ?? paymentDetails?.payTo ?? store?.mpesaTill ?? store?.phone ?? null,
     })
     .where(eq(orderPayments.id, payment.id));
+
+  await db
+    .update(orders)
+    .set({ paymentReference: code, updatedAt: new Date() })
+    .where(eq(orders.id, order.id));
 
   const claimUser = await getSessionUser().catch(() => null);
   await recordPaymentClaim(order.id, ip, claimUser?.id ?? null);

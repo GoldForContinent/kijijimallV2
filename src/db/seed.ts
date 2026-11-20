@@ -108,6 +108,7 @@ async function main() {
       tagline: "Your corner shop, delivered",
       description: "The busiest minimart in Rafiki. Groceries, drinks, and household essentials at kiosk prices, delivered to your gate in under 30 minutes.",
       cover: img(36749151, 1200, 700), phone: "254711200301", isVerified: true, badge: "verified",
+      paymentProvider: "till", mpesaTill: "254711200301", paymentAccountName: "Baraka Shop",
       isOpen: true, deliveryFee: 80, minOrder: 200, prepMinutes: 15, rating: 47, reviewCount: 128,
     })
     .returning();
@@ -119,6 +120,7 @@ async function main() {
       tagline: "Hot grill, cold drinks",
       description: "Charcoal-grilled favourites from Rafiki's best open flame. Order once, taste why the queue is always there.",
       cover: img(7462841, 1200, 700), phone: "254711200302", isVerified: true, badge: "verified",
+      paymentProvider: "till", mpesaTill: "254711200302", paymentAccountName: "Winsville Grill",
       isOpen: true, deliveryFee: 100, minOrder: 300, prepMinutes: 25, rating: 46, reviewCount: 89,
     })
     .returning();
@@ -130,6 +132,7 @@ async function main() {
       tagline: "Baked fresh at 5am",
       description: "Bread, croissants and cakes baked before sunrise. The school-run favourite since 2019.",
       cover: img(7405059, 1200, 700), phone: "254711200303", isVerified: true, badge: "verified",
+      paymentProvider: "till", mpesaTill: "254711200303", paymentAccountName: "Rafiki Bakers",
       isOpen: true, deliveryFee: 60, minOrder: 100, prepMinutes: 10, rating: 48, reviewCount: 64,
     })
     .returning();
@@ -141,6 +144,7 @@ async function main() {
       tagline: "Clean water, on your schedule",
       description: "Boiled, chlorinated and food-grade 20L jerrycans. One tap and your usual is on the way.",
       cover: img(30441492, 1200, 700), phone: "254711200304", isVerified: true, badge: "licensed",
+      paymentProvider: "till", mpesaTill: "254711200304", paymentAccountName: "Rafiki Water",
       isOpen: true, deliveryFee: 50, minOrder: 0, prepMinutes: 10, rating: 45, reviewCount: 210,
     })
     .returning();
@@ -152,6 +156,7 @@ async function main() {
       tagline: "Licensed chemist · consult first",
       description: "A licensed chemist running the three-lane model: a small over-the-counter shelf, prescription upload for review, and a pharmacist you can talk to before you buy anything.",
       cover: img(14797855, 1200, 700), phone: "254711200305", isVerified: false,
+      paymentProvider: "till", mpesaTill: "254711200305", paymentAccountName: "Baraka Pharmacy",
       isOpen: true, deliveryFee: 80, minOrder: 0, prepMinutes: 15, rating: 44, reviewCount: 31,
     })
     .returning();
@@ -163,6 +168,7 @@ async function main() {
       tagline: "Swahili flavours, home quantities",
       description: "Pilau, githeri and nyama mahamri cooked the way home does. Pending PataKaribu verification.",
       cover: img(8166269, 1200, 700), phone: "254711200306", isVerified: false,
+      paymentProvider: "till", mpesaTill: "254711200306", paymentAccountName: "Mama Njeri Kitchen",
       isOpen: true, deliveryFee: 80, minOrder: 200, prepMinutes: 20, rating: 46, reviewCount: 45,
     })
     .returning();
@@ -176,6 +182,7 @@ async function main() {
       tagline: "Leaks, blocked drains, and tank installation. Same-day callouts",
       description: "Fundi wa maji serving Rafiki blocks. Leaks, blocked drains, tank installation and general repairs.",
       cover: img(15645054, 1200, 700), phone: "254744111222", isVerified: true, badge: "verified",
+      paymentProvider: "till", mpesaTill: "254744111222", paymentAccountName: "J. Mjamaa Plumbing & Repairs",
       isOpen: true, deliveryFee: 100, minOrder: 500, prepMinutes: 30, rating: 47, reviewCount: 23,
     })
     .returning();
@@ -619,6 +626,7 @@ async function main() {
     { key: "radius", value: "1.25rem" },
     { key: "commission", value: "10" },
     { key: "mpesa_till", value: "848484" },
+    { key: "pay_on_delivery_enabled", value: "false" },
     { key: "footer_note", value: "PataKaribu is not a party to marketplace transactions. Always meet in a public place and inspect before you pay." },
     { key: "nav", value: JSON.stringify([
       { label: "Home", href: "/" },

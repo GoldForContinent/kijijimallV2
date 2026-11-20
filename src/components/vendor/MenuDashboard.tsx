@@ -89,6 +89,9 @@ export function MenuDashboard({ vendor }: { vendor: Vendor }) {
             onReject={async () => {
               await act("reject", { orderId: placed.id });
             }}
+            onMarkPaid={async () => {
+              await act("markPaid", { orderId: placed.id });
+            }}
             onLater={ack}
           />
         ) : undefined
@@ -98,7 +101,7 @@ export function MenuDashboard({ vendor }: { vendor: Vendor }) {
       {tab === "menu" && <MenuTab data={d} act={act} />}
       {tab === "sections" && <SectionsTab data={d} act={act} />}
       {tab === "deals" && <SpecialsTab data={d} act={act} />}
-      {tab === "settings" && <StoreSettings storeId={d.store.id} storeSlug={d.store.slug} />}
+      {tab === "settings" && <StoreSettings store={d.store} storeSlug={d.store.slug} act={act} />}
     </VendorShell>
   );
 }

@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { orderPayments, orders, riders, stores } from "@/db/schema";
 import { canSeeOrder } from "@/lib/orderAccess";
+import { storePaymentDetails } from "@/lib/storePayment";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,7 @@ export async function GET(
   /* Where the customer sends the money: straight to the vendor's till, and
      how far that payment has got (claimed -> vendor confirmed). */
   const [store] = await db.select().from(stores).where(eq(stores.id, order.storeId));
+  const storePayment = store ? storePaymentDetails(store) : null;
   const [payment] = await db
     .select({
       status: orderPayments.status,
@@ -71,12 +73,17 @@ export async function GET(
       deliveryOtp: order.deliveryOtp,
       customerPhone: order.customerPhone,
       paymentStatus: order.paymentStatus,
+      paymentMethod: order.paymentMethod,
+      paymentReference: order.paymentReference ?? null,
     },
     payment: {
       /* the goods go straight to the vendor; the delivery fee is the rider's */
       amountDue: order.subtotal,
       storeName: store?.name ?? "",
-      till: store?.mpesaTill ?? store?.phone ?? "",
+      payTo: payment?.payTo ?? storePayment?.payTo ?? "",
+      accountName: storePayment?.accountName ?? "",
+      instructions: storePayment?.instructions ?? "",
+      method: order.paymentMethod === "cod" ? "cash" : order.paymentMethod,
       status: payment?.status ?? "pending",
       verification: payment?.verification ?? "unconfirmed",
       code: payment?.providerRef ?? null,

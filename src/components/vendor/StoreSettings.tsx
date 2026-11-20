@@ -1,17 +1,19 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Image as ImageIcon, Megaphone, Clock, Plus, X, Loader2, Save, Upload } from "lucide-react";
+import { Image as ImageIcon, Megaphone, Clock, CreditCard, Plus, X, Loader2, Save, Upload } from "lucide-react";
 import { Card, Button, Field, inputCls } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import type { Act, VStore } from "./shared";
 
 interface StoreSettingsProps {
-  storeId: number;
+  store: VStore;
   storeSlug: string;
+  act: Act;
 }
 
-export function StoreSettings({ storeId, storeSlug }: StoreSettingsProps) {
-  const [tab, setTab] = useState<"photos" | "announcements" | "hours">("photos");
+export function StoreSettings({ store, storeSlug, act }: StoreSettingsProps) {
+  const [tab, setTab] = useState<"payment" | "photos" | "announcements" | "hours">("payment");
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -29,9 +31,16 @@ export function StoreSettings({ storeId, storeSlug }: StoreSettingsProps) {
   // Hours state
   const [hours, setHours] = useState<Array<{ day: string; open: string; close: string; isClosed: boolean }>>([]);
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  // Payment details shown to customers at checkout
+  const [payment, setPayment] = useState({
+    paymentProvider: store.paymentProvider || "till",
+    mpesaTill: store.mpesaTill || "",
+    paybillNumber: store.paybillNumber || "",
+    paymentAccountNumber: store.paymentAccountNumber || "",
+    paymentBankName: store.paymentBankName || "",
+    paymentAccountName: store.paymentAccountName || "",
+    paymentInstructions: store.paymentInstructions || "",
+  });
 
   const loadData = async () => {
     setLoading(true);
@@ -55,6 +64,10 @@ export function StoreSettings({ storeId, storeSlug }: StoreSettingsProps) {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    loadData();
+  }, []);
 
   const addPhoto = async () => {
     if (!newPhotoUrl) return;
@@ -164,9 +177,36 @@ export function StoreSettings({ storeId, storeSlug }: StoreSettingsProps) {
     }
   };
 
+  const savePayment = async () => {
+    setLoading(true);
+    try {
+      const ok = await act("storeUpdate", {
+        tagline: store.tagline,
+        deliveryFee: store.deliveryFee,
+        minOrder: store.minOrder,
+        prepMinutes: store.prepMinutes,
+        ...payment,
+      });
+      setToast(ok ? "Payment details saved" : "Could not save payment details");
+    } catch {
+      setToast("Network error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
+        <button
+          onClick={() => setTab("payment")}
+          className={cn(
+            "tap flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition",
+            tab === "payment" ? "bg-ink text-white" : "border border-edge text-body/70 hover:bg-mist/60"
+          )}
+        >
+          <CreditCard className="h-3.5 w-3.5" /> Payment
+        </button>
         <button
           onClick={() => setTab("photos")}
           className={cn(
@@ -200,6 +240,106 @@ export function StoreSettings({ storeId, storeSlug }: StoreSettingsProps) {
         <div className="flex items-center justify-center py-8">
           <Loader2 className="anim-spin h-6 w-6" />
         </div>
+      )}
+
+      {tab === "payment" && (
+        <Card className="p-5">
+          <h3 className="font-display text-base font-extrabold">Payment details</h3>
+          <p className="mt-1 text-xs text-quiet">
+            Customers see these details at checkout and pay you directly. Check every payment in your own statement before
+            accepting an order.
+          </p>
+
+          <div className="mt-4 space-y-3">
+            <Field label="Payment method">
+              <select
+                value={payment.paymentProvider}
+                onChange={(e) => setPayment({ ...payment, paymentProvider: e.target.value })}
+                className={inputCls}
+              >
+                <option value="till">M-Pesa till</option>
+                <option value="paybill">M-Pesa paybill</option>
+                <option value="bank">Bank transfer</option>
+              </select>
+            </Field>
+
+            {payment.paymentProvider === "till" && (
+              <Field label="Till number">
+                <input
+                  value={payment.mpesaTill}
+                  onChange={(e) => setPayment({ ...payment, mpesaTill: e.target.value })}
+                  placeholder="e.g. 5123456"
+                  className={inputCls}
+                />
+              </Field>
+            )}
+
+            {payment.paymentProvider === "paybill" && (
+              <>
+                <Field label="Paybill number">
+                  <input
+                    value={payment.paybillNumber}
+                    onChange={(e) => setPayment({ ...payment, paybillNumber: e.target.value })}
+                    placeholder="e.g. 247247"
+                    className={inputCls}
+                  />
+                </Field>
+                <Field label="Account number customers should use">
+                  <input
+                    value={payment.paymentAccountNumber}
+                    onChange={(e) => setPayment({ ...payment, paymentAccountNumber: e.target.value })}
+                    placeholder="e.g. your order or phone number"
+                    className={inputCls}
+                  />
+                </Field>
+              </>
+            )}
+
+            {payment.paymentProvider === "bank" && (
+              <>
+                <Field label="Bank name">
+                  <input
+                    value={payment.paymentBankName}
+                    onChange={(e) => setPayment({ ...payment, paymentBankName: e.target.value })}
+                    placeholder="e.g. Equity"
+                    className={inputCls}
+                  />
+                </Field>
+                <Field label="Account number">
+                  <input
+                    value={payment.paymentAccountNumber}
+                    onChange={(e) => setPayment({ ...payment, paymentAccountNumber: e.target.value })}
+                    placeholder="Account number"
+                    className={inputCls}
+                  />
+                </Field>
+              </>
+            )}
+
+            <Field label="Account name">
+              <input
+                value={payment.paymentAccountName}
+                onChange={(e) => setPayment({ ...payment, paymentAccountName: e.target.value })}
+                placeholder="Name shown on the payment message"
+                className={inputCls}
+              />
+            </Field>
+
+            <Field label="Extra payment instructions (optional)">
+              <textarea
+                value={payment.paymentInstructions}
+                onChange={(e) => setPayment({ ...payment, paymentInstructions: e.target.value })}
+                placeholder="Anything customers should know before they pay"
+                rows={2}
+                className={inputCls}
+              />
+            </Field>
+
+            <Button onClick={savePayment} size="sm" disabled={loading}>
+              <Save className="h-3.5 w-3.5" /> Save payment details
+            </Button>
+          </div>
+        </Card>
       )}
 
       {tab === "photos" && (

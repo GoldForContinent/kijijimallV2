@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { settings, stores } from "@/db/schema";
-import { getNumber, getTrimmedString } from "./validate";
+import { getNumber, getTrimmedString, optionalString } from "./validate";
 
 const ok = () => NextResponse.json({ ok: true });
 type Store = typeof stores.$inferSelect;
@@ -12,6 +12,12 @@ type StoreUpdateInput = {
   minOrder: number;
   prepMinutes: number;
   mpesaTill: string | null | undefined;
+  paymentProvider: "till" | "paybill" | "bank" | undefined;
+  paybillNumber: string | null | undefined;
+  paymentAccountNumber: string | null | undefined;
+  paymentBankName: string | null | undefined;
+  paymentAccountName: string | null | undefined;
+  paymentInstructions: string | null | undefined;
   legalName: string | null | undefined;
   registrationNumber: string | null | undefined;
   feePhone: string | null | undefined;
@@ -23,6 +29,8 @@ export async function handleVendorSettingsAction(action: string, store: Store, b
       await db.update(stores).set({ isOpen: !store.isOpen }).where(eq(stores.id, store.id));
       return ok();
     case "storeUpdate": {
+      const optional = (key: string, maxLen: number) =>
+        Object.prototype.hasOwnProperty.call(body, key) ? optionalString(body, key, { maxLen }) : undefined;
       const input: StoreUpdateInput = {
         tagline: typeof body.tagline === "string" ? body.tagline : undefined,
         deliveryFee: Math.max(0, getNumber(body, "deliveryFee", 0) || 0),
@@ -32,6 +40,17 @@ export async function handleVendorSettingsAction(action: string, store: Store, b
           typeof body.mpesaTill === "string"
             ? (getTrimmedString(body, "mpesaTill").slice(0, 40) || null)
             : undefined,
+        paymentProvider:
+          body.paymentProvider === "paybill" || body.paymentProvider === "bank"
+            ? body.paymentProvider
+            : body.paymentProvider === "till"
+              ? "till"
+              : undefined,
+        paybillNumber: optional("paybillNumber", 40),
+        paymentAccountNumber: optional("paymentAccountNumber", 80),
+        paymentBankName: optional("paymentBankName", 80),
+        paymentAccountName: optional("paymentAccountName", 120),
+        paymentInstructions: optional("paymentInstructions", 240),
         legalName:
           typeof body.legalName === "string"
             ? (getTrimmedString(body, "legalName").slice(0, 120) || null)
@@ -55,6 +74,12 @@ export async function handleVendorSettingsAction(action: string, store: Store, b
           /* Where customers send the money. The till number is what the
              checkout shows them, so it has to be right. */
           mpesaTill: input.mpesaTill,
+          paymentProvider: input.paymentProvider,
+          paybillNumber: input.paybillNumber,
+          paymentAccountNumber: input.paymentAccountNumber,
+          paymentBankName: input.paymentBankName,
+          paymentAccountName: input.paymentAccountName,
+          paymentInstructions: input.paymentInstructions,
           /* Who the vendor is — the agreement is signed by a named business. */
           legalName: input.legalName,
           registrationNumber: input.registrationNumber,
