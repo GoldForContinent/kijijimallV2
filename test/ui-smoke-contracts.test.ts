@@ -74,6 +74,21 @@ describe("T1.3 UI smoke/contract checks (high-risk flows)", () => {
       expect(src).toContain("/order/");
     });
 
+    it("checkout is account-only and returns shoppers after login or signup", () => {
+      const page = read("src/app/checkout/page.tsx");
+      expect(page).toContain("redirect(`/login?next=");
+      expect(page).toContain("if (!user)");
+
+      const route = read("src/app/api/orders/route.ts");
+      expect(route).toContain("Sign in to place an order.");
+      expect(route).toContain("customerUserId: customerUser.id");
+
+      const login = read("src/components/community/LoginClient.tsx");
+      expect(login).toContain("/signup?next=");
+      const signup = read("src/components/community/SignupClient.tsx");
+      expect(signup).toContain("getNext() ?? json.data.redirect");
+    });
+
     it("order tracker fetches tracking data and integrates payment claim", () => {
       const tracker = read("src/components/OrderTracker.tsx");
       expect(tracker).toContain("export function OrderTracker");

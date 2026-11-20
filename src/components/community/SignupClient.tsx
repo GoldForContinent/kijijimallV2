@@ -45,6 +45,16 @@ const STEPS = ["Account", "Business", "Details"] as const;
 export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOpt[] }) {
   const router = useRouter();
 
+  const getNext = () => {
+    try {
+      const raw = new URLSearchParams(window.location.search).get("next");
+      if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
+    } catch {
+      /* ignore */
+    }
+    return null;
+  };
+
   const [step, setStep] = useState(0);
   const [accountType, setAccountType] = useState<"customer" | "business">("customer");
   const [bizSlug, setBizSlug] = useState<string>("");
@@ -125,7 +135,7 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
         setBusy(false);
         return;
       }
-      router.push(json.data.redirect ?? "/account");
+      router.push(getNext() ?? json.data.redirect ?? "/account");
       router.refresh();
     } catch {
       setError("Network problem. Check your connection and try again.");

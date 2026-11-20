@@ -249,7 +249,19 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
 
             <p className="mt-5 text-center text-xs text-quiet">
               No account?{" "}
-              <Link href="/signup" className="font-bold" style={{ color: "var(--km-accent)" }}>Create one</Link>
+              <Link
+                href="/signup"
+                onClick={(e) => {
+                  const target = getNext();
+                  if (!target) return;
+                  e.preventDefault();
+                  router.push(`/signup?next=${encodeURIComponent(target)}`);
+                }}
+                className="font-bold"
+                style={{ color: "var(--km-accent)" }}
+              >
+                Create one
+              </Link>
             </p>
 
             {/* demo users — only rendered when DEMO_LOGIN=true on the server */}

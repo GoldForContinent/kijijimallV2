@@ -56,17 +56,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Bad request" }, { status: 400 });
   }
 
-  /* Link the order to the signed-in customer when there is one. Guest
-     checkout stays open and simply leaves user_id null. */
-  const [customerUser, settings] = await Promise.all([
-    getSessionUser().catch(() => null),
-    getSettings(),
-  ]);
+  /* Checkout is account-only: an order must belong to a real customer so
+     support, disputes, and order history have a verifiable identity. */
+  const customerUser = await getSessionUser().catch(() => null);
+  if (!customerUser) {
+    return NextResponse.json({ ok: false, error: "Sign in to place an order." }, { status: 401 });
+  }
+  const settings = await getSettings();
 
   const result = await placeCheckoutOrder({
     body,
     ip: clientIp(req),
-    customerUserId: customerUser?.id ?? null,
+    customerUserId: customerUser.id,
     payOnDeliveryEnabled: settings.payOnDeliveryEnabled,
   });
 

@@ -98,11 +98,12 @@ Payment flow remains: **customer pays vendor directly**; platform fee accrual/re
 - Agreement model: vendor agreements tracked in `vendor_agreements` table
 - Ledger: `vendor_fee_ledger` tracks platform fees per order
 
-**Note:** Guest checkout with `public_token`; OTP/pay-on-delivery flows maintained.
+**Note:** Account-only checkout with private `public_token` order links; password sign-in after email-verified signup; OTP is not used for login and pay on delivery stays opt-in.
 
 ### Vendor-direct checkout (0024)
 
 - `src/lib/storePayment.ts` formats each store's till, paybill, or bank details for checkout, tracking, and vendor settings.
+- Checkout is account-only: unauthenticated shoppers are sent to login with a return path, and `POST /api/orders` rejects orders without a session user.
 - Checkout collects the customer's full name, phone, address, and payment confirmation code, then shows a review modal before the order is sent.
 - `orders.payment_reference` and `orderPayments.provider_ref` carry the code to the vendor; `accept` is blocked until the vendor confirms payment unless the order is genuinely pay on delivery.
 - Pay on delivery is controlled by `settings.pay_on_delivery_enabled` and stays off by default.
