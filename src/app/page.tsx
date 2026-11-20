@@ -412,7 +412,7 @@ export default async function HomePage() {
                   zoneName={zoneName}
                   icon={<Wrench className="h-6 w-6" />}
                   title="No service providers here yet"
-                  sub={`Fundis, salons, tutors and movers in ${zoneName} will show up here once they join KijijiMall.`}
+                  sub={`Fundis, salons, tutors and movers in ${zoneName} will show up here once they join PataKaribu.`}
                   action={
                     <Button href="/marketplace" variant="outline" size="sm">
                       <Plus className="h-3.5 w-3.5" /> Offer a service
@@ -429,7 +429,7 @@ export default async function HomePage() {
             <SectionHead
               eyebrow="Moving soon?"
               title="Vacant houses near you"
-              sub="Every home is physically checked by KijijiMall before it goes live — no agent fees."
+              sub="Every home is physically checked by PataKaribu before it goes live — no agent fees."
               action={
                 <Button href="/housing" variant="outline" size="sm">
                   <Home className="h-3.5 w-3.5" /> See all houses
@@ -465,7 +465,7 @@ export default async function HomePage() {
             <SectionHead
               eyebrow="Neighbours"
               title="Community board"
-              sub="Deal directly, no middleman — KijijiMall stays out of it."
+              sub="Deal directly, no middleman — PataKaribu stays out of it."
               action={
                 <Button href="/marketplace" variant="outline" size="sm">
                   <Plus className="h-3.5 w-3.5" /> Post yours free

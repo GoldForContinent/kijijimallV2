@@ -82,7 +82,7 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
             className="flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-xs font-extrabold shadow-sm ring-1 ring-inset ring-edge"
             style={{ color: "var(--km-primary)" }}
           >
-            <BadgeCheck className="h-4 w-4" /> Verified by KijijiMall
+            <BadgeCheck className="h-4 w-4" /> Verified by PataKaribu
           </span>
         ) : (
           <Badge tone="warn" className="px-3 py-1.5 text-xs">
@@ -145,7 +145,7 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
             <Phone className="h-4 w-4" /> Call
           </a>
           <a
-            href={`https://wa.me/${phone.replace(/^0/, "254")}?text=${encodeURIComponent(`Hi, I'd like to view the ${h.title} on KijijiMall.`)}`}
+            href={`https://wa.me/${phone.replace(/^0/, "254")}?text=${encodeURIComponent(`Hi, I'd like to view the ${h.title} on PataKaribu.`)}`}
             target="_blank"
             rel="noreferrer"
             className="tap flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110"

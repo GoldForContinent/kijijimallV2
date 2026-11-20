@@ -20,16 +20,16 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const numId = Number(id);
-  if (!Number.isInteger(numId) || numId <= 0) return { title: "Marketplace — KijijiMall" };
+  if (!Number.isInteger(numId) || numId <= 0) return { title: "Marketplace — PataKaribu" };
   const [l] = await db
     .select({ title: listings.title, price: listings.price })
     .from(listings)
     .where(eq(listings.id, numId))
     .limit(1);
-  if (!l) return { title: "Marketplace — KijijiMall" };
+  if (!l) return { title: "Marketplace — PataKaribu" };
   return {
-    title: `${l.title} — KSh ${l.price} — KijijiMall`,
-    description: `${l.title} for KSh ${l.price} on KijijiMall marketplace.`,
+    title: `${l.title} — KSh ${l.price} — PataKaribu`,
+    description: `${l.title} for KSh ${l.price} on PataKaribu marketplace.`,
   };
 }
 
@@ -87,7 +87,7 @@ export default async function ListingDetailPage({
 
       <Notice icon={<ShieldCheck className="h-4 w-4" />} className="mt-4">
         <strong>Deal safely:</strong> meet in a public place, inspect before paying, and never pay in advance.
-        KijijiMall is not a party to these transactions.
+        PataKaribu is not a party to these transactions.
       </Notice>
 
       <div className="mt-5 grid gap-6 lg:grid-cols-2">
@@ -189,7 +189,7 @@ export default async function ListingDetailPage({
             )}
             {!listing.isSold && (
               <p className="mt-3 text-[11px] text-quiet">
-                Tip: these are private deals — KijijiMall doesn&apos;t handle the money, so meet in person.
+                Tip: these are private deals — PataKaribu doesn&apos;t handle the money, so meet in person.
               </p>
             )}
           </Card>

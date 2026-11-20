@@ -1,4 +1,4 @@
-# KijijiMall — Build Progress
+# PataKaribu — Build Progress
 
 ## Phase A — Auth pages (premium)
 - [x] Login page: two-column layout, demo users at bottom (customer → /account)
@@ -32,7 +32,7 @@
 - [x] Vendor API: computes basePrice/platformFee on product add/update/bulk-edit; GET returns settlements
 - [x] Vendor API: creates vendor_settlements row when order delivered (rider OTP confirmed)
 - [x] Vendor dashboard: Settlements tab (pending/paid totals, per-order breakdown)
-- [x] Migration applied to kijiji.db
+- [x] Migration applied to patakaribu.db
 
 ## Phase H — Production build
 - [ ] npm run build && npm run start

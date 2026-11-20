@@ -58,7 +58,7 @@ export function ShareClient({ items }: { items: WishItem[] }) {
         className="mt-8"
         eyebrow="Shared with you"
         title="Someone saved this for you"
-        sub="A friend shared one item they saved on KijijiMall. Save it to your own wishlist, or add it straight to your cart."
+        sub="A friend shared one item they saved on PataKaribu. Save it to your own wishlist, or add it straight to your cart."
         action={
           <div className="flex flex-wrap gap-2">
             <Button onClick={save} size="sm" variant="outline">

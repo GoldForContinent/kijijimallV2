@@ -40,7 +40,7 @@ export function useKeyboardShortcuts({
         e.preventDefault();
         // Help hint via console (keep dependency-free)
         console.info(
-          "KijijiMall shortcuts: r = sync/refresh · 1-6 = jump tab · Esc = close modal · ? = this help"
+          "PataKaribu shortcuts: r = sync/refresh · 1-6 = jump tab · Esc = close modal · ? = this help"
         );
         return;
       }

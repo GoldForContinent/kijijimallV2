@@ -59,7 +59,7 @@ export default async function SearchPage({
           className="mt-8"
           eyebrow={zoneName}
           title={`${typeName}`}
-          sub={`${rows.length} ${rows.length === 1 ? "store" : "stores"} · all KijijiMall-partnered`}
+          sub={`${rows.length} ${rows.length === 1 ? "store" : "stores"} · all PataKaribu-partnered`}
         />
         <div className="mt-6">
           <StoreGrid stores={rows as StoreCard[]} zoneName={zoneName} zoneSlug={zone?.slug ?? "rafiki"} />
@@ -275,7 +275,7 @@ export default async function SearchPage({
 
         <p className="flex items-start gap-1.5 text-xs text-quiet">
           <Tag className="mt-0.5 h-3 w-3 shrink-0" />
-          Marketplace deals happen directly between neighbours — KijijiMall stays out of the transaction.
+          Marketplace deals happen directly between neighbours — PataKaribu stays out of the transaction.
         </p>
       </div>
     </div>

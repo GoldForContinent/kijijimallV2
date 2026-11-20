@@ -51,7 +51,7 @@ Same economics for the vendor (they end up with `price − fee`), completely dif
 
 **Keep the markup model if you want it — but charge it to the vendor.** The vendor sets a customer price that includes the platform fee (that is the "premium price" model), and then remits the difference to you under the agreement. Two things make that work:
 
-- **Disclose the fee at checkout.** "KSh 500 (includes KSh 50 KijijiMall service fee)". This is worth doing regardless of model: the Consumer Protection Act 2019 is about price transparency, and a disclosed fee is also far easier to enforce against a vendor than a hidden one, because the agreement can point at a number the customer was shown.
+- **Disclose the fee at checkout.** "KSh 500 (includes KSh 50 PataKaribu service fee)". This is worth doing regardless of model: the Consumer Protection Act 2019 is about price transparency, and a disclosed fee is also far easier to enforce against a vendor than a hidden one, because the agreement can point at a number the customer was shown.
 - **Freeze the fee onto the order.** The fee is already computed and frozen per order (`orders.platform_fee`) and the plan already lives on the store (`stores.monetization_plan`). The ledger is 80% built — what is missing is the *collection rail* and the *agreement*.
 
 ### The fee schedules you already have
@@ -95,7 +95,7 @@ Conditions for Option A to hold up:
 Aggregators push STK to a destination till/paybill and webhook you the result, and explicitly do not hold funds. Two things to price in before you commit:
 
 - **Cost is per transaction and it is not small for small baskets:** roughly KSh 1–25 per successful payment. On a KSh 400 basket that is up to 3% — which can be the entire platform fee. Any per-transaction cost has to sit *below* your margin on small orders, or the model is loss-making for cheap goods (which is most of your catalogue right now).
-- **The STK prompt shows the aggregator's name, not "KijijiMall".** Customers will ask why they are paying a company they have never heard of, and vendors will get confused about where the money lands.
+- **The STK prompt shows the aggregator's name, not "PataKaribu".** Customers will ask why they are paying a company they have never heard of, and vendors will get confused about where the money lands.
 
 ### Option C — platform custody — is worth a proper look
 

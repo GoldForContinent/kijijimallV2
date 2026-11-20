@@ -10,7 +10,7 @@ import { type FlowType } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "All business types · KijijiMall" };
+export const metadata = { title: "All business types · PataKaribu" };
 
 const PALETTE = ["var(--km-ink)", "var(--km-accent)", "var(--km-primary)"];
 
@@ -138,7 +138,7 @@ export default async function CataloguePage() {
               Run one of these?
             </p>
             <h2 className="font-display mt-1.5 text-2xl font-extrabold tracking-tight md:text-3xl">
-              Join KijijiMall and get the dashboard built for your trade
+              Join PataKaribu and get the dashboard built for your trade
             </h2>
             <p className="mt-2 text-sm text-white/65">
               A minimart gets a catalogue with stock toggles. A kitchen gets menu sections and prep time.

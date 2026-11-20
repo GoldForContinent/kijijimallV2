@@ -27,7 +27,7 @@ export interface OrderItem {
   image?: string;
   price: number; // resolved unit price in KES
   basePrice?: number; // what the vendor earns (online price - platform fee)
-  platformFee?: number; // what KijijiMall earns on this unit
+  platformFee?: number; // what PataKaribu earns on this unit
   qty: number;
   options?: string;
   storeId: number;

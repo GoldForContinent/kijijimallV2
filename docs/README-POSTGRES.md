@@ -1,4 +1,4 @@
-# KijijiMall — Postgres / Supabase / Vercel
+# PataKaribu — Postgres / Supabase / Vercel
 
 ## Architecture
 
@@ -57,7 +57,7 @@ git add .
 git commit -m "Postgres migration + Supabase pooler wiring"
 
 # create repo on GitHub, then:
-git remote add origin https://github.com/YOUR_NAME/kijijimall.git
+git remote add origin https://github.com/YOUR_NAME/patakaribu.git
 git branch -M main
 git push -u origin main
 ```

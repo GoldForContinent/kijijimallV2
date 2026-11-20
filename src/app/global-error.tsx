@@ -25,7 +25,7 @@ export default function GlobalError({
       >
         <div style={{ textAlign: "center", padding: 24 }}>
           <h1 style={{ fontSize: 20, fontWeight: 800, margin: "0 0 8px" }}>
-            KijijiMall hit a snag
+            PataKaribu hit a snag
           </h1>
           <p style={{ fontSize: 14, color: "#6A736C", margin: "0 0 20px" }}>
             The page couldn&apos;t load. A quick reload usually fixes it.

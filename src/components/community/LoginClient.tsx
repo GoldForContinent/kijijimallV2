@@ -139,7 +139,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
         <div className="hidden flex-col justify-between bg-ink p-10 text-white md:flex">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/80 ring-1 ring-inset ring-white/15">
-              <Sparkles className="h-3 w-3" style={{ color: "var(--km-accent)" }} /> Karibu KijijiMall
+              <Sparkles className="h-3 w-3" style={{ color: "var(--km-accent)" }} /> Karibu PataKaribu
             </span>
             <h1 className="font-display mt-6 text-4xl font-extrabold leading-tight tracking-tight">
               Your village market,<br />
@@ -185,7 +185,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
                 <Store className="h-6 w-6" />
               </div>
               <h2 className="font-display mt-4 text-2xl font-extrabold tracking-tight">Welcome back</h2>
-              <p className="mt-1 text-sm text-quiet">Sign in to your KijijiMall account</p>
+              <p className="mt-1 text-sm text-quiet">Sign in to your PataKaribu account</p>
             </div>
 
             <form className="space-y-4" onSubmit={submit}>

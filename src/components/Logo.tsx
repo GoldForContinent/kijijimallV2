@@ -1,27 +1,35 @@
 import { cn } from "@/lib/utils";
 
-export function LogoMark({ className = "h-9 w-9" }: { className?: string }) {
+export function LogoMark({
+  className = "h-9 w-9",
+  light = false,
+}: {
+  className?: string;
+  light?: boolean;
+}) {
   return (
-    <svg viewBox="0 0 512 512" className={cn("shrink-0", className)} aria-hidden>
-      <rect width="512" height="512" rx="128" fill="#0E1512" />
-      <path
-        d="M166 128v256h52V268l98 116h68l-110-128 106-128h-66l-96 112V128z"
-        fill="var(--km-primary)"
-      />
-      <circle cx="386" cy="150" r="26" fill="var(--km-accent)" />
-    </svg>
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[0.28em]",
+        light ? "bg-white" : "bg-transparent",
+        className,
+      )}
+    >
+      <img src="/icons/patakaribufavicon.png" alt="" className="h-full w-full object-contain" />
+    </span>
   );
 }
 
 export function Logo({ className, light = false }: { className?: string; light?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <LogoMark className="h-9 w-9" />
+      <LogoMark className="h-9 w-9" light={light} />
       <span
         className={cn("font-display text-lg tracking-tight", light ? "text-white" : "text-body")}
         style={{ fontWeight: 800 }}
       >
-        Kijiji<span style={{ color: "var(--km-primary)" }}>Mall</span>
+        Pata
+        <span style={{ color: light ? "rgba(255,255,255,0.78)" : "var(--km-primary)" }}>Karibu</span>
       </span>
     </span>
   );

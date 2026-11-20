@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: `${s.siteName} — ${s.tagline}`, template: `%s — ${s.siteName}` },
     description:
       "Shop minimarts, order food, book water, sell near you and find verified houses in your zone. Delivered by trusted boda riders with OTP-secured handoff.",
-    icons: { icon: "/icon.svg" },
+    icons: { icon: "/icons/patakaribufavicon.png" },
     manifest: "/manifest.json",
     openGraph: {
       title: `${s.siteName} — ${s.tagline}`,

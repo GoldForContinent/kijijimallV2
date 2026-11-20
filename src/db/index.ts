@@ -18,7 +18,7 @@ import { SUPABASE_POOLER_CA } from "./supabaseCa";
    ========================================================================== */
 
 type GlobalWithPool = typeof globalThis & {
-  __kijijiPgPool?: Pool;
+  __patakaribuPgPool?: Pool;
 };
 
 const globalForPool = globalThis as GlobalWithPool;
@@ -112,10 +112,10 @@ function createPool(): Pool {
   return pool;
 }
 
-export const pgPool = globalForPool.__kijijiPgPool ?? createPool();
+export const pgPool = globalForPool.__patakaribuPgPool ?? createPool();
 
 if (process.env.NODE_ENV !== "production") {
-  globalForPool.__kijijiPgPool = pgPool;
+  globalForPool.__patakaribuPgPool = pgPool;
 }
 
 export const db = drizzle(pgPool);

@@ -100,7 +100,7 @@ import { GET as riderGET, POST as riderPOST } from "@/app/api/rider/route";
 import { GET as sessionGET } from "@/app/api/session/route";
 import { getAdminViewMode } from "@/lib/adminView";
 
-function req(url = "https://kijijimall.example/api/test", init: RequestInit = {}) {
+function req(url = "https://patakaribu.example/api/test", init: RequestInit = {}) {
   return new Request(url, { method: init.method ?? "GET", headers: init.headers, body: init.body });
 }
 
@@ -112,21 +112,21 @@ describe("T1.2 authz: admin routes", () => {
   });
 
   it("GET /api/admin rejects unauthenticated and non-admin users", async () => {
-    let res = await adminGET(req("https://kijijimall.example/api/admin"));
+    let res = await adminGET(req("https://patakaribu.example/api/admin"));
     expect(res.status).toBe(403);
     await expect(res.json()).resolves.toMatchObject({ ok: false, error: "Admins only" });
 
     sessionState.user = { id: 2, role: "customer", sessionVersion: 0 };
-    res = await adminGET(req("https://kijijimall.example/api/admin"));
+    res = await adminGET(req("https://patakaribu.example/api/admin"));
     expect(res.status).toBe(403);
   });
 
   it("POST /api/admin rejects non-admin users", async () => {
     sessionState.user = { id: 3, role: "vendor", sessionVersion: 0 };
     const res = await adminPOST(
-      new Request("https://kijijimall.example/api/admin", {
+      new Request("https://patakaribu.example/api/admin", {
         method: "POST",
-        headers: { "content-type": "application/json", origin: "https://kijijimall.example" },
+        headers: { "content-type": "application/json", origin: "https://patakaribu.example" },
         body: JSON.stringify({ action: "nope" }),
       })
     );
@@ -167,9 +167,9 @@ describe("T1.2 authz: vendor route guards", () => {
   it("POST /api/vendor rejects unauthorized users before action handling", async () => {
     sessionState.user = null;
     const res = await vendorPOST(
-      new Request("https://kijijimall.example/api/vendor", {
+      new Request("https://patakaribu.example/api/vendor", {
         method: "POST",
-        headers: { "content-type": "application/json", origin: "https://kijijimall.example", "x-forwarded-for": "1.2.3.4" },
+        headers: { "content-type": "application/json", origin: "https://patakaribu.example", "x-forwarded-for": "1.2.3.4" },
         body: JSON.stringify({ action: "addProduct" }),
       })
     );
@@ -209,9 +209,9 @@ describe("T1.2 authz: rider route guards", () => {
     sessionState.user = { id: 1, role: "admin", sessionVersion: 0 };
     vi.mocked(getAdminViewMode).mockResolvedValueOnce("admin");
     const res = await riderPOST(
-      new Request("https://kijijimall.example/api/rider", {
+      new Request("https://patakaribu.example/api/rider", {
         method: "POST",
-        headers: { "content-type": "application/json", origin: "https://kijijimall.example", "x-forwarded-for": "1.2.3.4" },
+        headers: { "content-type": "application/json", origin: "https://patakaribu.example", "x-forwarded-for": "1.2.3.4" },
         body: JSON.stringify({ action: "updateStatus" }),
       })
     );
@@ -230,7 +230,7 @@ describe("T1.2 session route behavior", () => {
 
   it("returns 401 and clears cookie when no active session", async () => {
     dbState.selectResults = [[{ n: 0 }]]; // touch throttle count
-    const res = await sessionGET(new Request("https://kijijimall.example/api/session", { headers: { "x-forwarded-for": "1.2.3.4" } }));
+    const res = await sessionGET(new Request("https://patakaribu.example/api/session", { headers: { "x-forwarded-for": "1.2.3.4" } }));
     expect(res.status).toBe(401);
     await expect(res.json()).resolves.toMatchObject({ ok: false, error: "Signed out" });
     expect(res.cookies.get("km_user")?.value).toBe("");
@@ -238,7 +238,7 @@ describe("T1.2 session route behavior", () => {
 
   it("returns 429 when session touch is throttled", async () => {
     dbState.selectResults = [[{ n: 999 }]];
-    const res = await sessionGET(new Request("https://kijijimall.example/api/session", { headers: { "x-forwarded-for": "1.2.3.4" } }));
+    const res = await sessionGET(new Request("https://patakaribu.example/api/session", { headers: { "x-forwarded-for": "1.2.3.4" } }));
     expect(res.status).toBe(429);
   });
 
@@ -248,7 +248,7 @@ describe("T1.2 session route behavior", () => {
       user: { id: 7, role: "customer", sessionVersion: 2 },
       session: { id: 7, remember: true, v: 2, at: Date.now() - 1000 },
     };
-    const res = await sessionGET(new Request("https://kijijimall.example/api/session", { headers: { "x-forwarded-for": "1.2.3.4" } }));
+    const res = await sessionGET(new Request("https://patakaribu.example/api/session", { headers: { "x-forwarded-for": "1.2.3.4" } }));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toMatchObject({ ok: true, data: { userId: 7, role: "customer", remember: true } });
@@ -264,7 +264,7 @@ describe("T1.2 session route behavior", () => {
       user: { id: 1, role: "admin", sessionVersion: 0 },
       session: { id: 1, remember: false, v: 0, at: Date.now() - 1000 },
     };
-    const res = await sessionGET(new Request("https://kijijimall.example/api/session", { headers: { "x-forwarded-for": "1.2.3.4" } }));
+    const res = await sessionGET(new Request("https://patakaribu.example/api/session", { headers: { "x-forwarded-for": "1.2.3.4" } }));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.role).toBe("admin");

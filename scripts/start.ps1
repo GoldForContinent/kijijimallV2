@@ -1,9 +1,9 @@
-# Starts KijijiMall detached so it survives the calling shell.
+# Starts PataKaribu detached so it survives the calling shell.
 # Usage:  powershell -ExecutionPolicy Bypass -File scripts/start.ps1
 
 $root = Split-Path -Parent $PSScriptRoot
-$log  = Join-Path $env:TEMP "kijiji-server.log"
-$err  = Join-Path $env:TEMP "kijiji-server.err.log"
+$log  = Join-Path $env:TEMP "patakaribu-server.log"
+$err  = Join-Path $env:TEMP "patakaribu-server.err.log"
 
 # stop whatever is on 3000 first
 Get-Process -Name node -ErrorAction SilentlyContinue |

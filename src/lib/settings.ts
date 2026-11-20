@@ -26,7 +26,7 @@ export interface SiteSettings {
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
-  siteName: "KijijiMall",
+  siteName: "PataKaribu",
   tagline: "Your mtaani, one app.",
   whatsapp: "254700000000",
   primary: "#0B7A55",
@@ -35,7 +35,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   commission: 10,
   mpesaTill: "848484",
   footerNote:
-    "KijijiMall is not a party to marketplace transactions. Always meet in a public place and inspect before you pay.",
+    "PataKaribu is not a party to marketplace transactions. Always meet in a public place and inspect before you pay.",
   nav: [
     { label: "Home", href: "/" },
     { label: "Stores", href: "/stores" },

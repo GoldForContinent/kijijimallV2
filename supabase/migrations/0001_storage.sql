@@ -1,4 +1,4 @@
--- KijijiMall Supabase Storage — buckets + read/write policies
+-- PataKaribu Supabase Storage — buckets + read/write policies
 -- Generated from scripts/storage-policies.sql (idempotent: DROP IF EXISTS first)
 
 INSERT INTO storage.buckets (id, name, public)

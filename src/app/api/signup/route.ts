@@ -129,7 +129,7 @@ export async function POST(req: Request) {
   const age = ageFromDob(dateOfBirth);
   if (age === null) return bad("Enter a valid date of birth.");
   if (age < MIN_AGE)
-    return bad(`You must be ${MIN_AGE} or older to create a KijijiMall account.`, 403);
+    return bad(`You must be ${MIN_AGE} or older to create a PataKaribu account.`, 403);
   if (age > 120) return bad("That date of birth doesn't look right.");
   if (!isPasswordStrong(password)) return bad("Password needs at least 8 characters.");
 
@@ -256,7 +256,7 @@ export async function POST(req: Request) {
       email,
       password,
       email_confirm: true,
-      user_metadata: { name, kijiji_user_id: user.id },
+      user_metadata: { name, patakaribu_user_id: user.id },
     });
     if (authError) throw authError;
     if (authData.user) {

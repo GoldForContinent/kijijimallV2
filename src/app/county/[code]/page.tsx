@@ -106,7 +106,7 @@ export default function CountyPage() {
     <div className="p-6">
       <div className="mb-6">
         <h1 className="font-display text-2xl font-extrabold">{county.name} County</h1>
-        <p className="mt-1 text-sm text-quiet">One of Kenya&apos;s 47 counties on KijijiMall.</p>
+        <p className="mt-1 text-sm text-quiet">One of Kenya&apos;s 47 counties on PataKaribu.</p>
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3">

@@ -65,7 +65,7 @@ const NAV: NavGroup[] = [
         key: "overview",
         label: "Overview",
         icon: <LayoutDashboard className="h-4 w-4" />,
-        blurb: "Live pulse of KijijiMall â€” stores, orders, verification queue, and fleet.",
+        blurb: "Live pulse of PataKaribu â€” stores, orders, verification queue, and fleet.",
       },
       {
         key: "orders",

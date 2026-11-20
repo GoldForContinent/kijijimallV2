@@ -38,7 +38,7 @@ export function FinanceTab({ data, act }: { data: AData; act: (a: string, p?: Re
               M-Pesa Digital Receipts
             </p>
             <p className="price mt-1 font-display text-xl font-extrabold">{ksh(f.mpesaTotal)}</p>
-            <p className="mt-1 text-xs text-quiet">Direct to Kijiji Till #{data.settings.mpesaTill}</p>
+            <p className="mt-1 text-xs text-quiet">Direct to PataKaribu Till #{data.settings.mpesaTill}</p>
           </div>
 
           <div className="rounded-(--radius-md) border border-amber-200 bg-amber-50/50 p-4 dark:border-amber-500/20 dark:bg-amber-500/5">

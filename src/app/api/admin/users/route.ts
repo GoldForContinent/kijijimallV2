@@ -140,7 +140,7 @@ export async function GET(req: Request) {
     return new NextResponse(lines.join("\n"), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="kijijimall-users-${new Date().toISOString().slice(0, 10)}.csv"`,
+        "Content-Disposition": `attachment; filename="patakaribu-users-${new Date().toISOString().slice(0, 10)}.csv"`,
       },
     });
   }

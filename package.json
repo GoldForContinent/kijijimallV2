@@ -1,5 +1,5 @@
 {
-  "name": "kijijimall",
+  "name": "patakaribu",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",

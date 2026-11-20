@@ -1,6 +1,6 @@
 {
-  "name": "KijijiMall — Your Mtaani, One App",
-  "short_name": "KijijiMall",
+  "name": "PataKaribu — Your Mtaani, One App",
+  "short_name": "PataKaribu",
   "description": "Shop minimarts, order food, buy water, sell near you and find verified houses in your zone. Delivered by trusted boda riders.",
   "start_url": "/",
   "id": "/",
@@ -10,16 +10,10 @@
   "theme_color": "#0F1613",
   "icons": [
     {
-      "src": "/icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/icons/patakaribufavicon.png",
+      "sizes": "500x500",
+      "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "/icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "maskable"
     }
   ]
 }

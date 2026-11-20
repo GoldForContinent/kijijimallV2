@@ -130,7 +130,7 @@ export function VendorShell({
           <div>
             <p className="text-sm font-extrabold">Your vendor agreement needs signing</p>
             <p className="mt-0.5 text-xs text-quiet">
-              The KijijiMall vendor agreement sets the platform fee and how it is paid. Sign it so your
+              The PataKaribu vendor agreement sets the platform fee and how it is paid. Sign it so your
               store can trade and your fee account is settled on the agreed terms.
             </p>
           </div>

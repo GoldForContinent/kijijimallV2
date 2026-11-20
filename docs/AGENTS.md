@@ -1,4 +1,4 @@
-# KijijiMall — Agent Working Rules
+# PataKaribu — Agent Working Rules
 
 > This file is read by every AI agent and human working on this project.
 > Follow it **every time** — no exceptions, no "I'll just push to main this once".
@@ -9,6 +9,11 @@
 |--------|------------|----------------|
 | `dev`  | **Test branch.** All work happens here first. | Preview URL (`kijijimall-v2-git-dev-…`) |
 | `main` | **Production branch.** Live site. | Production URL (`kijijimall-v2-forcontinent.vercel.app`) |
+
+> The brand is now **PataKaribu**. The Vercel hostnames above still carry the old
+> `kijijimall-v2` slug because that is the live deployment URL; it stays until a
+> custom `patakaribu.*` domain is bought and connected. Do not "fix" those URLs
+> in code or docs.
 
 There are **no** other long-lived branches. Do not recreate `test` or `production` — they were deleted on purpose.
 

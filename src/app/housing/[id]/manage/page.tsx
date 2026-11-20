@@ -44,7 +44,7 @@ export default async function ManageHousingPhotosPage({
           <h1 className="font-display mt-3 text-xl font-extrabold">This manage link isn&apos;t valid</h1>
           <p className="mt-2 text-sm leading-relaxed text-quiet">
             The private link that came with this listing is the only key to its photo tour. Ask the
-            landlord for their link, or contact KijijiMall if you posted it and lost it.
+            landlord for their link, or contact PataKaribu if you posted it and lost it.
           </p>
           <Link
             href={`/housing/${house.id}`}

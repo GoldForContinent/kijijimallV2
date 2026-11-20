@@ -163,7 +163,7 @@ export function MarketplaceClient({
         className="mt-8"
         eyebrow={zoneName}
         title={title ?? "Marketplace"}
-        sub={sub ?? "Neighbours selling near you. You deal directly — KijijiMall stays out of it."}
+        sub={sub ?? "Neighbours selling near you. You deal directly — PataKaribu stays out of it."}
         action={
           <Button onClick={() => setShowForm(!showForm)} size="lg" variant={showForm ? "outline" : "primary"}>
             {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
@@ -174,7 +174,7 @@ export function MarketplaceClient({
 
       <Notice icon={<ShieldCheck className="h-4 w-4" />} className="mt-6">
         <strong>Deal safely:</strong> meet in a public place, inspect before paying, and never pay in advance.
-        KijijiMall is not a party to these transactions.
+        PataKaribu is not a party to these transactions.
       </Notice>
 
       {showForm && (
@@ -485,7 +485,7 @@ export function HouseCard({ h, link = true }: { h: House; link?: boolean }) {
             className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[10px] font-extrabold shadow-sm backdrop-blur-sm"
             style={{ color: "var(--km-primary)" }}
           >
-            <BadgeCheck className="h-3 w-3" /> Verified by KijijiMall
+            <BadgeCheck className="h-3 w-3" /> Verified by PataKaribu
           </span>
         )}
         {h.photoCount > 0 && (
@@ -581,7 +581,7 @@ export function HousingClient({ initial }: { initial: House[] }) {
         className="mt-8"
         eyebrow="Verified rentals"
         title="Houses in your zone"
-        sub="Every listing is physically checked by KijijiMall before it goes live — no agent fees, no surprises."
+        sub="Every listing is physically checked by PataKaribu before it goes live — no agent fees, no surprises."
         action={
           <Button onClick={() => setShowForm(!showForm)} size="lg" variant={showForm ? "outline" : "primary"}>
             {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}

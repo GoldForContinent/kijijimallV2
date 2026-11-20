@@ -24,7 +24,7 @@ describe("delivery handoff code (H1.1)", () => {
 });
 
 describe("origin/CSRF guard (H2.1)", () => {
-  const base = "https://kijijimall.example";
+  const base = "https://patakaribu.example";
 
   function req(method: string, headers: Record<string, string> = {}, url = `${base}/api/test`) {
     return new Request(url, { method, headers });
@@ -44,7 +44,7 @@ describe("origin/CSRF guard (H2.1)", () => {
 
   it("allows same-origin unsafe requests", () => {
     expect(rejectCrossSite(req("POST", { origin: base }))).toBeNull();
-    expect(rejectCrossSite(req("DELETE", { origin: base, host: "kijijimall.example" }))).toBeNull();
+    expect(rejectCrossSite(req("DELETE", { origin: base, host: "patakaribu.example" }))).toBeNull();
   });
 
   it("blocks cross-origin unsafe requests", () => {

@@ -1,4 +1,4 @@
-# KijijiMall — Dashboard Improvements Plan
+# PataKaribu — Dashboard Improvements Plan
 
 ## Background
 

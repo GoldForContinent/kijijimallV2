@@ -22,16 +22,16 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug, id } = await params;
   const productId = Number(id);
-  if (!Number.isInteger(productId) || productId <= 0) return { title: "Product — KijijiMall" };
+  if (!Number.isInteger(productId) || productId <= 0) return { title: "Product — PataKaribu" };
   const [p] = await db
     .select({ name: products.name, price: products.price })
     .from(products)
     .where(eq(products.id, productId))
     .limit(1);
-  if (!p) return { title: "Product — KijijiMall" };
+  if (!p) return { title: "Product — PataKaribu" };
   return {
-    title: `${p.name} — KSh ${p.price} — KijijiMall`,
-    description: `${p.name} for KSh ${p.price} on KijijiMall.`,
+    title: `${p.name} — KSh ${p.price} — PataKaribu`,
+    description: `${p.name} for KSh ${p.price} on PataKaribu.`,
   };
 }
 

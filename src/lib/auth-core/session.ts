@@ -50,7 +50,7 @@ function sessionSecret(): string {
   const fromDb = process.env.DATABASE_PASSWORD?.trim();
   if (fromDb) return fromDb;
   /* Local dev only. */
-  return "kijijimall-local-dev-secret";
+  return "patakaribu-local-dev-secret";
 }
 
 function sign(payload: string): string {

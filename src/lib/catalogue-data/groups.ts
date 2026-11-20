@@ -55,7 +55,7 @@ export const GROUPS: GroupMeta[] = [
     tagline: "Vacant houses and apartments, checked before they go live.",
     vendorPitch: "Property listings with viewing requests and verification.",
     outcome:
-      "You'll get a property dashboard: list units, receive viewing requests, and track which listings KijijiMall has verified.",
+      "You'll get a property dashboard: list units, receive viewing requests, and track which listings PataKaribu has verified.",
   },
 ];
 

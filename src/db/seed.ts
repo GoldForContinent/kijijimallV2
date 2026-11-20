@@ -161,7 +161,7 @@ async function main() {
     .values({
       zoneId: rafiki.id, businessTypeId: restaurant.id, name: "Mama Njeri Kitchen", slug: "mama-njeri-kitchen",
       tagline: "Swahili flavours, home quantities",
-      description: "Pilau, githeri and nyama mahamri cooked the way home does. Pending KijijiMall verification.",
+      description: "Pilau, githeri and nyama mahamri cooked the way home does. Pending PataKaribu verification.",
       cover: img(8166269, 1200, 700), phone: "254711200306", isVerified: false,
       isOpen: true, deliveryFee: 80, minOrder: 200, prepMinutes: 20, rating: 46, reviewCount: 45,
     })
@@ -398,19 +398,19 @@ async function main() {
   const [, peterBaraka, wanjiru, sarahChemist, jamesGrill, graceWater, otisAccount, kariukiAccount, josephAccount] = await db
     .insert(users)
     .values([
-      { name: "Achieng Omondi", username: "achieng", phone: "0722000111", email: "achieng@demo.kijiji", sex: "female", dateOfBirth: "1996-04-12", role: "customer" },
+      { name: "Achieng Omondi", username: "achieng", phone: "0722000111", email: "achieng@demo.patakaribu", sex: "female", dateOfBirth: "1996-04-12", role: "customer" },
       { name: "Peter Baraka", username: "peter", phone: "0733000222", email: "peter@barakashop.ke", sex: "male", dateOfBirth: "1988-11-03", role: "vendor", storeId: barakaShop.id },
-      { name: "Wanjiru K.", username: "wanjiru", phone: "0744000333", email: "admin@kijijimall.app", sex: "female", dateOfBirth: "1990-02-20", role: "admin" },
+      { name: "Wanjiru K.", username: "wanjiru", phone: "0744000333", email: "admin@patakaribu.app", sex: "female", dateOfBirth: "1990-02-20", role: "admin" },
       /* one vendor account per flow so every dashboard can be demoed */
       { name: "Sarah Wanjiru", username: "sarah", phone: "0733000444", email: "sarah@barakapharmacy.ke", sex: "female", dateOfBirth: "1993-07-15", role: "vendor", storeId: pharmacyStore.id },
       { name: "James Otieno", username: "james", phone: "0733000555", email: "james@winsville.co.ke", sex: "male", dateOfBirth: "1985-09-08", role: "vendor", storeId: winsville.id },
       { name: "Grace Naliaka", username: "grace", phone: "0733000666", email: "grace@rafikiwater.co.ke", sex: "female", dateOfBirth: "1991-12-01", role: "vendor", storeId: rafikiWater.id },
       /* the demo rider account that opens the boda dashboard */
-      { name: "Otis Mwangi", username: "otis", phone: "0720111222", email: "otis@demo.kijiji", sex: "male", dateOfBirth: "1997-05-19", role: "rider" },
+      { name: "Otis Mwangi", username: "otis", phone: "0720111222", email: "otis@demo.patakaribu", sex: "male", dateOfBirth: "1997-05-19", role: "rider" },
       /* the demo landlord account that opens "My properties" */
-      { name: "Kariuki Mwangi", username: "kariuki", phone: "0741000111", email: "kariuki@demo.kijiji", sex: "male", dateOfBirth: "1982-03-27", role: "landlord" },
+      { name: "Kariuki Mwangi", username: "kariuki", phone: "0741000111", email: "kariuki@demo.patakaribu", sex: "male", dateOfBirth: "1982-03-27", role: "landlord" },
       /* the demo service provider account that opens the vendor dashboard (listing flow) */
-      { name: "Joseph Mjamaa", username: "joseph", phone: "0744111222", email: "joseph@demo.kijiji", sex: "male", dateOfBirth: "1987-08-14", role: "vendor", storeId: josephStore.id },
+      { name: "Joseph Mjamaa", username: "joseph", phone: "0744111222", email: "joseph@demo.patakaribu", sex: "male", dateOfBirth: "1987-08-14", role: "vendor", storeId: josephStore.id },
     ])
     .returning();
 
@@ -611,7 +611,7 @@ async function main() {
   /* ---------- settings ---------- */
 
   await db.insert(settings).values([
-    { key: "site_name", value: "KijijiMall" },
+    { key: "site_name", value: "PataKaribu" },
     { key: "tagline", value: "Your mtaani, one app." },
     { key: "whatsapp", value: "254700000000" },
     { key: "primary", value: "#0B7A55" },
@@ -619,7 +619,7 @@ async function main() {
     { key: "radius", value: "1.25rem" },
     { key: "commission", value: "10" },
     { key: "mpesa_till", value: "848484" },
-    { key: "footer_note", value: "KijijiMall is not a party to marketplace transactions. Always meet in a public place and inspect before you pay." },
+    { key: "footer_note", value: "PataKaribu is not a party to marketplace transactions. Always meet in a public place and inspect before you pay." },
     { key: "nav", value: JSON.stringify([
       { label: "Home", href: "/" },
       { label: "Stores", href: "/stores" },

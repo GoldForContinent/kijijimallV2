@@ -13,9 +13,9 @@ next-env.d.ts
 .supabase
 
 # local database (SQLite prototype — replaced by Supabase Postgres)
-kijiji.db
-kijiji.db-shm
-kijiji.db-wal
+patakaribu.db
+patakaribu.db-shm
+patakaribu.db-wal
 *.db
 *.sqlite
 

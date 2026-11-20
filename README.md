@@ -1,6 +1,6 @@
-﻿# KijijiMall
+﻿# PataKaribu
 
-KijijiMall is a hyperlocal commerce app for Kenyan neighbourhoods, built with **Next.js 16 (App Router)**, **TypeScript**, **Tailwind CSS v4**, **Drizzle ORM**, and **Supabase Postgres**.
+PataKaribu is a hyperlocal commerce app for Kenyan neighbourhoods, built with **Next.js 16 (App Router)**, **TypeScript**, **Tailwind CSS v4**, **Drizzle ORM**, and **Supabase Postgres**.
 
 The product supports multiple business flows (shop, menu, reorder, pharmacy, housing/listings/services), vendor/rider/admin operations, order tracking, and neighbourhood-focused commerce experiences.
 

@@ -223,7 +223,7 @@ export function OrderTimeline({
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-extrabold">{data.rider.name}</p>
-                <p className="text-xs opacity-70">Your KijijiMall rider</p>
+                <p className="text-xs opacity-70">Your PataKaribu rider</p>
               </div>
               <a
                 href={`tel:${data.rider.phone}`}

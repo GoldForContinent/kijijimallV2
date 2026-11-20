@@ -185,7 +185,7 @@ export function SecurityPanel({ user }: { user: ProfileUser }) {
           <div>
             <h2 className="font-display text-lg font-extrabold">Delete account</h2>
             <p className="mt-0.5 text-xs leading-relaxed text-quiet">
-              This permanently removes your KijijiMall account, wishlist and posts. It cannot be undone,
+              This permanently removes your PataKaribu account, wishlist and posts. It cannot be undone,
               so please be sure. Orders you already placed stay as historical records.
             </p>
           </div>

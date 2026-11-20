@@ -444,7 +444,7 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
                 >
                   {dateOfBirth && !isAdultDob(dateOfBirth)
                     ? "You must be 18 or older to join."
-                    : "KijijiMall is for people aged 18 and over."}
+                    : "PataKaribu is for people aged 18 and over."}
                 </p>
               </label>
 
@@ -551,7 +551,7 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
                 <p className="mt-3 flex items-start gap-2 rounded-(--radius-sm) bg-mist/60 p-3 text-[11px] leading-relaxed text-quiet">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--km-primary)" }} />
                   Your store starts as <span className="font-bold text-body">pending review</span>. You can
-                  set up your menu or catalogue straight away — a KijijiMall admin verifies the store before
+                  set up your menu or catalogue straight away — a PataKaribu admin verifies the store before
                   it appears to customers.
                 </p>
               </div>

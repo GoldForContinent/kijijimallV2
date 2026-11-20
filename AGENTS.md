@@ -1,9 +1,13 @@
-# KijijiMall - Architecture & Module Boundaries
+# PataKaribu - Architecture & Module Boundaries
+
+> **Brand:** PataKaribu (one word). The old KijijiMall name was retired; live
+> Vercel hostnames still use the legacy `kijijimall-v2` slug until a custom
+> domain is connected. See `docs/AGENTS.md`.
 
 ## 📁 Project Structure Overview
 
 ```
-kijiji1/
+patakaribu/
 ├── src/
 │   ├── app/                    # Next.js 13+ app router
 │   ├── components/             # React UI components
@@ -145,7 +149,7 @@ ssl: {
 | Dependency | Action | File |
 |------------|--------|------|
 | `better-sqlite3` devDep | Removed (no `src/` references) | `package.json` |
-| `kijiji.db` references | Confirmed none in `src/` | Verified |
+| `patakaribu.db` references | Confirmed none in `src/` | Verified |
 | SQLite migration scripts | Deleted | `migrate-data.mjs`, `pharmacy-migration.ts`, `storage-policies.sql` |
 
 ---

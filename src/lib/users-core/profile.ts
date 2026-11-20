@@ -45,7 +45,7 @@ export async function updateMyProfile(body: Record<string, unknown>): Promise<Pr
   if (!isSex(sex)) return { ok: false, status: 400, error: "Select your sex." };
   const age = ageFromDob(dateOfBirth);
   if (age === null) return { ok: false, status: 400, error: "Enter a valid date of birth." };
-  if (age < MIN_AGE) return { ok: false, status: 403, error: `You must be ${MIN_AGE} or older to use KijijiMall.` };
+  if (age < MIN_AGE) return { ok: false, status: 403, error: `You must be ${MIN_AGE} or older to use PataKaribu.` };
   if (age > 120) return { ok: false, status: 400, error: "That date of birth doesn't look right." };
 
   const [emailTaken, phoneTaken] = await Promise.all([

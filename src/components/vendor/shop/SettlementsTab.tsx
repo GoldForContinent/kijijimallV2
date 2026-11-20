@@ -19,16 +19,16 @@ export function SettlementsTab({ data }: { data: VData }) {
   return (
     <Card className="p-6">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="font-display text-lg font-extrabold">KijijiMall fees</h2>
+        <h2 className="font-display text-lg font-extrabold">PataKaribu fees</h2>
         <span className="font-bold" style={{ color: "var(--km-accent)" }}>
           KSh {openTotal} outstanding
         </span>
       </div>
       <p className="text-sm text-quiet mb-6">
-        Customer payments go straight to your M-Pesa till. What KijijiMall charges for the sale is the
+        Customer payments go straight to your M-Pesa till. What PataKaribu charges for the sale is the
         difference between your price and the platform fee shown here â€” that difference is what you owe us,
         and it is listed line by line so there is never a surprise. The payment terms are in your
-        KijijiMall vendor agreement.
+        PataKaribu vendor agreement.
       </p>
 
       <div className="grid grid-cols-2 gap-4 mb-6 sm:grid-cols-4">
@@ -60,7 +60,7 @@ export function SettlementsTab({ data }: { data: VData }) {
         <div className="mb-6 rounded-(--radius-md) border border-(--km-accent)/40 bg-(--km-accent)/5 p-4">
           <p className="text-sm font-bold">How to pay</p>
           <p className="mt-1 text-xs text-quiet">
-            Send the outstanding amount to the KijijiMall M-Pesa till shown on your statement, or ask
+            Send the outstanding amount to the PataKaribu M-Pesa till shown on your statement, or ask
             your account manager for the paybill number. Payments are matched to your oldest fees first.
           </p>
         </div>
@@ -119,7 +119,7 @@ export function SettlementsTab({ data }: { data: VData }) {
 
         {waived.length > 0 && (
           <p className="mt-4 text-xs text-quiet">
-            {waived.length} line{waived.length === 1 ? "" : "s"} were written off by KijijiMall and are
+            {waived.length} line{waived.length === 1 ? "" : "s"} were written off by PataKaribu and are
             not payable.
           </p>
         )}

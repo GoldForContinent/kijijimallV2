@@ -78,7 +78,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
   const phone = service.sellerPhone;
   const rate = service.rateNote ?? ksh(service.price);
   const whatsappHref = `https://wa.me/${phone.replace(/^0/, "254")}?text=${encodeURIComponent(
-    `Hi ${service.sellerName}, I saw "${service.title}" on KijijiMall. Are you available for a job?`
+    `Hi ${service.sellerName}, I saw "${service.title}" on PataKaribu. Are you available for a job?`
   )}`;
 
   const photos: GalleryPhoto[] = photoRows.map((p) => ({
@@ -192,7 +192,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             <Step
               n={3}
               title="Pay them directly"
-              text="No booking fee, no commission — KijijiMall stays out of the deal."
+              text="No booking fee, no commission — PataKaribu stays out of the deal."
             />
           </ol>
         </div>
@@ -238,7 +238,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
 
             <p className="mt-4 flex items-start gap-2 text-[11px] leading-relaxed text-quiet">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: "var(--km-primary)" }} />
-              You book {service.sellerName} directly. KijijiMall takes no cut and is not part of the deal.
+              You book {service.sellerName} directly. PataKaribu takes no cut and is not part of the deal.
             </p>
           </div>
         </aside>

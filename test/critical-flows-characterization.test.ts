@@ -67,11 +67,11 @@ import { POST as paymentClaimPOST } from "@/app/api/orders/payment-claim/route";
 import { rejectCrossSite } from "@/lib/csrf";
 
 function jsonReq(body: unknown, headers: Record<string, string> = {}) {
-  return new Request("https://kijijimall.example/api/orders/payment-claim", {
+  return new Request("https://patakaribu.example/api/orders/payment-claim", {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      origin: "https://kijijimall.example",
+      origin: "https://patakaribu.example",
       "x-forwarded-for": "1.2.3.4",
       ...headers,
     },

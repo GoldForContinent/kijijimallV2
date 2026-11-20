@@ -109,7 +109,7 @@ export function MyPosts({ userId, phone, name }: { userId: number; phone: string
         </Button>
       </div>
       <p className="text-sm text-quiet">
-        Post things you are selling â€” neighbours can call or WhatsApp you directly. KijijiMall is not party to the deal.
+        Post things you are selling â€” neighbours can call or WhatsApp you directly. PataKaribu is not party to the deal.
       </p>
 
       {loading ? (

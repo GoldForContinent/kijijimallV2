@@ -242,7 +242,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
       <div className="mx-auto max-w-6xl px-3 sm:px-4">
         {/* top row */}
         <div className="flex h-14 items-center gap-1.5 md:h-16 md:gap-2.5">
-          <Link href={homeHref} aria-label="KijijiMall home" className="tap shrink-0">
+          <Link href={homeHref} aria-label="PataKaribu home" className="tap shrink-0">
             <Logo />
           </Link>
           {isStaffChrome && (

@@ -165,7 +165,7 @@ export function ProfilePanel({ user }: { user: ProfileUser }) {
               )}
             >
               {form.dateOfBirth && !adult
-                ? "You must be 18 or older to use KijijiMall."
+                ? "You must be 18 or older to use PataKaribu."
                 : "Used only to confirm you are 18+."}
             </p>
           </Field>

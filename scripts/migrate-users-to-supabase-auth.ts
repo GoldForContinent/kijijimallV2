@@ -95,7 +95,7 @@ async function main() {
           email: user.email,
           password: tempPassword,
           email_confirm: true, // no email is sent — keeps migration cost at zero
-          user_metadata: { name: user.name, kijiji_user_id: user.id },
+          user_metadata: { name: user.name, patakaribu_user_id: user.id },
         });
         if (error) throw new Error(`auth create failed for ${user.email}: ${error.message}`);
         authUser = data.user;

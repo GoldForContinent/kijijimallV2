@@ -62,14 +62,14 @@ export const orders = pgTable("orders", {
 
 /* ---- vendor settlements ----
 
-   The ledger of what each vendor owes KijijiMall. A row is created the moment
+   The ledger of what each vendor owes PataKaribu. A row is created the moment
    an order reaches "delivered" â€” the rider confirmed delivery, the OTP was
    verified, and the customer received their goods. The vendor cannot edit
    this; it is generated from the order's frozen prices.
 
    The customer paid the vendor directly via M-Pesa (sub-till routing). This
    table tracks the platform fee the vendor owes *us*, not the customer
-   payment. KijijiMall never holds customer money.
+   payment. PataKaribu never holds customer money.
    */
 /* ---------- vendor fee ledger ----------
    The platform's cut, per order. Under the direct-to-vendor model the

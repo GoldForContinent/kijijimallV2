@@ -11,9 +11,9 @@ begin;
 insert into agreement_versions (version, title, body, fee_schedule, is_draft)
 values (
   'v1-draft',
-  'KijijiMall Vendor Participation Agreement (DRAFT — pending legal review)',
+  'PataKaribu Vendor Participation Agreement (DRAFT — pending legal review)',
   $body$
-# KijijiMall Vendor Participation Agreement
+# PataKaribu Vendor Participation Agreement
 
 **Status: DRAFT v1.** This wording has not yet been reviewed by a Kenyan
 advocate. It is published here so the acceptance trail can be built and
@@ -21,7 +21,7 @@ tested. The version that vendors actually sign will replace it.
 
 ## 1. Who you are
 
-The vendor ("you") trades on KijijiMall (the "Platform") at the store listed
+The vendor ("you") trades on PataKaribu (the "Platform") at the store listed
 against your account. Your legal name, registration number and contact
 number are recorded against your store.
 

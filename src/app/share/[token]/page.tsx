@@ -8,8 +8,8 @@ import { ShareClient } from "@/components/wishlist/ShareClient";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Shared item — KijijiMall",
-  description: "A friend shared a saved item with you on KijijiMall.",
+  title: "Shared item — PataKaribu",
+  description: "A friend shared a saved item with you on PataKaribu.",
 };
 
 export default async function SharePage({ params }: { params: Promise<{ token: string }> }) {

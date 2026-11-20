@@ -109,7 +109,7 @@ export const stores = pgTable("stores", {
   /* ---- settlement model (Model B: per-product markup, invisible to buyer) ---- */
   /* the vendor's M-Pesa sub-till under the master paybill (e.g. "848484-1").
      STK push is sent to this till, so the customer pays the vendor directly
-     and KijijiMall never holds customer money. */
+     and PataKaribu never holds customer money. */
   mpesaTill: text("mpesa_till"),
   /* the markup percentage this vendor agreed to at onboarding (e.g. 10 = 10%).
      online_price = base_price * (1 + markup% / 100).
@@ -190,7 +190,7 @@ export const products = pgTable("products", {
   /* base_price: what the vendor actually earns for this item. Derived from
      online_price and the store's markupPercent agreement. */
   basePrice: integer("base_price"),
-  /* platform_fee: what KijijiMall earns on this item. online_price - base_price.
+  /* platform_fee: what PataKaribu earns on this item. online_price - base_price.
      Computed at order time and frozen into the order so a later markup change
      cannot retroactively alter a past sale. */
   platformFee: integer("platform_fee"),

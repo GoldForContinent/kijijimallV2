@@ -1,4 +1,4 @@
--- KijijiMall product detail page: photos + product-level reviews
+-- PataKaribu product detail page: photos + product-level reviews
 -- Idempotent: safe to re-run.
 
 CREATE TABLE IF NOT EXISTS public.product_photos (
