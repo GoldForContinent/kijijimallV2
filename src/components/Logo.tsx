@@ -10,8 +10,8 @@ export function LogoMark({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[0.28em]",
-        light ? "bg-white" : "bg-transparent",
+        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[0.28em] p-1",
+        light ? "bg-white" : "bg-transparent dark:bg-white",
         className,
       )}
     >
@@ -23,7 +23,7 @@ export function LogoMark({
 export function Logo({ className, light = false }: { className?: string; light?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <LogoMark className="h-9 w-9" light={light} />
+      <LogoMark className="h-10 w-10" light={light} />
       <span
         className={cn("font-display text-lg tracking-tight", light ? "text-white" : "text-body")}
         style={{ fontWeight: 800 }}
