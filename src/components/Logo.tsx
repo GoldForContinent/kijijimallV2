@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 export function LogoMark({
-  className = "h-9 w-9",
+  className = "h-12 w-12",
   light = false,
 }: {
   className?: string;
@@ -10,12 +10,26 @@ export function LogoMark({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[0.28em] p-1",
-        light ? "bg-white" : "bg-transparent dark:bg-white",
+        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[0.28em]",
         className,
       )}
     >
-      <img src="/icons/patakaribufavicon.png" alt="" className="h-full w-full object-contain" />
+      {/* Transparent mark for light surfaces; white-backed mark for dark surfaces. */}
+      {!light && (
+        <img
+          src="/icons/patakaribu-mark.png"
+          alt=""
+          className="absolute inset-0 h-full w-full object-contain dark:hidden"
+        />
+      )}
+      <img
+        src="/icons/patakaribu-mark-white.png"
+        alt=""
+        className={cn(
+          "absolute inset-0 h-full w-full object-contain",
+          light ? "block" : "hidden dark:block",
+        )}
+      />
     </span>
   );
 }
@@ -23,9 +37,9 @@ export function LogoMark({
 export function Logo({ className, light = false }: { className?: string; light?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <LogoMark className="h-10 w-10" light={light} />
+      <LogoMark className="h-11 w-11 md:h-12 md:w-12" light={light} />
       <span
-        className={cn("font-display text-lg tracking-tight", light ? "text-white" : "text-body")}
+        className={cn("font-display text-xl tracking-tight", light ? "text-white" : "text-body")}
         style={{ fontWeight: 800 }}
       >
         Pata
