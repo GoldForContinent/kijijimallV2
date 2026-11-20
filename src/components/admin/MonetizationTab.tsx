@@ -12,7 +12,7 @@ const PLAN_LABELS: Record<string, { label: string; hint: string }> = {
   commission: { label: "Commission %", hint: "Customer pays vendor's price, you take % from payout. Good for electronics." },
   subscription: { label: "Subscription + commission", hint: "Flat monthly fee + small commission. Good for clothing boutiques." },
   lead_fee: { label: "Lead / booking fee", hint: "Fee per confirmed booking. Good for services (fundi, salon)." },
-  free: { label: "Free", hint: "No fee — e.g. pharmacy or listing-only sellers." },
+  free: { label: "Free", hint: "No fee for pharmacies and listing-only sellers." },
 };
 
 export function MonetizationTab({ data, act }: { data: AData; act: (a: string, p?: Record<string, unknown>) => Promise<boolean> }) {
@@ -71,7 +71,7 @@ export function MonetizationTab({ data, act }: { data: AData; act: (a: string, p
     <div className="space-y-4">
       <PanelHead
         title="Per-store monetization plan"
-        sub="Negotiate the deal, then flip the toggle here. Switching the plan only affects new orders â€” existing orders keep the fee frozen at checkout."
+        sub="Negotiate the deal, then turn on the plan here. Switching the plan only affects new orders. Existing orders keep the fee set at checkout."
       />
 
       <div className="flex flex-wrap gap-2">
@@ -99,7 +99,7 @@ export function MonetizationTab({ data, act }: { data: AData; act: (a: string, p
           <div>
             <h3 className="font-display text-lg font-extrabold">{active.name}</h3>
             <p className="mt-0.5 text-xs text-quiet">
-              {active.typeName} Â· {active.flowType} Â· Owner: {active.ownerName || "â€”"} {active.ownerPhone ? `Â· ${active.ownerPhone}` : ""}
+              {active.typeName} · {active.flowType} · Owner: {active.ownerName || "—"} {active.ownerPhone ? `· ${active.ownerPhone}` : ""}
             </p>
           </div>
           <span className="rounded-full bg-mist px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-quiet">
@@ -208,11 +208,11 @@ export function MonetizationTab({ data, act }: { data: AData; act: (a: string, p
                     <td className="py-3 text-quiet">
                       {m?.plan === "markup" && `${m.markupPercent}% (floor ${m.markupFloorKes}, cap ${m.markupCapKes})`}
                       {(m?.plan === "commission" || m?.plan === "subscription") && `${m.commissionPercent}%`}
-                      {m?.plan === "subscription" && ` + KSh ${m.subscriptionKes}/mo Â· ${m.subscriptionItemLimit} items`}
+                      {m?.plan === "subscription" && ` + KSh ${m.subscriptionKes}/mo · ${m.subscriptionItemLimit} items`}
                       {m?.plan === "lead_fee" && `KSh ${m.bookingFeeKes} / booking`}
-                      {m?.plan === "free" && "â€”"}
+                      {m?.plan === "free" && "—"}
                     </td>
-                    <td className="py-3 text-quiet">{m?.planActiveUntil ? new Date(m.planActiveUntil).toLocaleDateString() : "â€”"}</td>
+                    <td className="py-3 text-quiet">{m?.planActiveUntil ? new Date(m.planActiveUntil).toLocaleDateString() : "—"}</td>
                   </tr>
                 );
               })}

@@ -89,8 +89,8 @@ export function StoreGrid({
           title={inZone.length === 0 ? `No stores in ${zoneName} yet` : "No stores match this filter"}
           sub={
             inZone.length === 0
-              ? `We're onboarding partners in ${zoneName}. Check back soon — or switch zones to browse nearby shops.`
-              : `Nothing in ${zoneName} fits that combination yet — try another filter.`
+              ? `We're onboarding partners in ${zoneName}. Check back soon, or switch zones to browse nearby shops.`
+              : `Nothing in ${zoneName} fits that combination yet. Try another filter.`
           }
         />
       ) : (

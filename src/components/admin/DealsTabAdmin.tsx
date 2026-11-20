@@ -55,14 +55,14 @@ export function DealsTabAdmin({ data, act }: { data: AData; act: (a: string, p?:
           <li key={d.id} className="flex items-center justify-between gap-3 rounded-(--radius-md) border border-edge p-3.5">
             <div className="min-w-0">
               <p className="truncate text-sm font-extrabold">
-                {d.productName} <span className="font-normal text-quiet">Â· {d.storeName}</span>
+                {d.productName} <span className="font-normal text-quiet">· {d.storeName}</span>
               </p>
               <p className="mt-0.5 text-xs text-quiet">
                 <span className="price font-bold" style={{ color: "var(--km-accent)" }}>
                   {ksh(d.price)}
                 </span>
-                {" Â· "}
-                {d.sold}/{d.stockLimit} claimed Â· ends {timeAgo(d.endsAt).replace("ago", "from now")}
+                {" · "}
+                {d.sold}/{d.stockLimit} claimed · ends {timeAgo(d.endsAt).replace("ago", "from now")}
               </p>
             </div>
             <button

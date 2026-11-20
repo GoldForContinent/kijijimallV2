@@ -14,15 +14,15 @@ export function OverviewTab({ data, go }: { data: AData; go: (k: string) => void
       key: "verify",
       label: "Store & House Queue",
       value: data.stats.pendingStores + data.stats.pendingHouses,
-      hint: `${data.stats.pendingStores} stores Â· ${data.stats.pendingHouses} houses`,
+      hint: `${data.stats.pendingStores} stores · ${data.stats.pendingHouses} houses`,
       icon: <BadgeCheck className="h-4 w-4" />,
       hot: data.stats.pendingStores + data.stats.pendingHouses > 0,
     },
     {
       key: "verticals",
-      label: "Vertical Hubs & SLAs",
+      label: "Kitchens and services",
       value: `${data.stats.delayedKitchenOrders} delayed`,
-      hint: `${data.kitchenOrders.length} tickets Â· ${data.stats.pendingViewings} viewings`,
+      hint: `${data.kitchenOrders.length} orders · ${data.stats.pendingViewings} viewings`,
       icon: <ChefHat className="h-4 w-4" />,
       hot: data.stats.delayedKitchenOrders > 0 || data.stats.pendingViewings > 0,
     },
@@ -38,7 +38,7 @@ export function OverviewTab({ data, go }: { data: AData; go: (k: string) => void
       key: "riders",
       label: "Boda COD Cash",
       value: ksh(data.riders.reduce((s, r) => s + r.codDue, 0)),
-      hint: "Cash in custody on the road",
+      hint: "Cash held by riders",
       icon: <Bike className="h-4 w-4" />,
       hot: data.riders.some((r) => r.codDue > 0),
     },
@@ -54,7 +54,7 @@ export function OverviewTab({ data, go }: { data: AData; go: (k: string) => void
       </div>
 
       <Card className="p-5">
-        <PanelHead title="Operations Pulse" sub="Real-time multi-flow monitor for neighbourhood logistics and regulatory trust." />
+        <PanelHead title="Operations Pulse" sub="See stores, orders, and verification at a glance." />
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {quickActions.map((a) => (

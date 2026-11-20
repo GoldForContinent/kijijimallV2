@@ -483,8 +483,8 @@ function PharmacySettings({ data, act }: { data: VData; act: Act }) {
         </p>
         <p className="mt-1 text-xs leading-relaxed text-quiet">
           Your storefront shows the consult-first screen: a pharmacist conversation and a prescription
-          upload come before any medicine. Keep your licence details current — an admin reviews them before
-          your store goes live.
+          upload come before any medicine. Keep your licence details up to date. We review them before your
+          store goes live.
         </p>
       </Card>
 

@@ -33,8 +33,8 @@ export function DealsTab({ data, act }: { data: VData; act: Act }) {
               <span className="price font-bold" style={{ color: "var(--km-accent)" }}>
                 {ksh(d.price)}
               </span>
-              {" Â· "}
-              {d.sold}/{d.stockLimit} claimed Â· ends in {hoursLeft(d.endsAt)}
+              {" · "}
+              {d.sold}/{d.stockLimit} claimed · ends in {hoursLeft(d.endsAt)}
             </p>
           </div>
           <span className="tint-accent shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold">Live</span>
@@ -66,7 +66,7 @@ export function DealsTab({ data, act }: { data: VData; act: Act }) {
           >
             {data.products.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} â€” {ksh(p.price)}
+                {p.name} ({ksh(p.price)})
               </option>
             ))}
           </select>

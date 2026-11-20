@@ -70,7 +70,7 @@ export async function placeCheckoutOrder(params: {
 
   const slugs = Array.from(new Set(items.map((i) => i.storeSlug)));
   if (slugs.length !== 1)
-    return { ok: false, status: 400, error: "One store per basket — your cart mixed two stores." };
+    return { ok: false, status: 400, error: "One store per basket. Your cart has items from two stores." };
 
   const [store] = await db.select().from(stores).where(eq(stores.slug, slugs[0]));
   if (!store) return { ok: false, status: 400, error: "Store not found." };
@@ -108,7 +108,7 @@ export async function placeCheckoutOrder(params: {
         ? await db.select().from(products).where(eq(products.id, deal.productId))
         : [];
       if (!deal || !dealProd || deal.storeId !== store.id || deal.stockLimit - deal.sold < qty) {
-        return { ok: false, status: 400, error: "A deal in your basket just expired — refresh the store and try again." };
+        return { ok: false, status: 400, error: "A deal in your basket just expired. Refresh the store and try again." };
       }
       unit = deal.price;
       name = dealProd.name;
@@ -180,7 +180,7 @@ export async function placeCheckoutOrder(params: {
             .where(and(eq(products.id, op.id), gte(products.stock, op.qty)))
             .returning({ id: products.id });
           if (updated.length === 0) {
-            throw new CheckoutError(`${op.name} just sold out — refresh your basket and try again.`);
+            throw new CheckoutError(`${op.name} just sold out. Refresh your basket and try again.`);
           }
         } else {
           const updated = await tx
@@ -189,7 +189,7 @@ export async function placeCheckoutOrder(params: {
             .where(and(eq(deals.id, op.id), sql`${deals.sold} + ${op.qty} <= ${deals.stockLimit}`))
             .returning({ id: deals.id });
           if (updated.length === 0) {
-            throw new CheckoutError(`The deal on ${op.name} just ended — refresh the store and try again.`);
+            throw new CheckoutError(`The deal on ${op.name} just ended. Refresh the store and try again.`);
           }
         }
       }

@@ -54,7 +54,7 @@ export function BulkPricesTab({ data, act }: { data: VData; act: Act }) {
           <Tag className="h-4 w-4" /> Adjust everything at once
         </p>
         <p className="mt-1 text-xs text-quiet">
-          A quick percentage nudge for supplier price changes â€” preview it, then save only what you want.
+          A quick percentage adjustment for supplier price changes. Preview it, then save only what you want.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {[-10, -5, 5, 10].map((pct) => (

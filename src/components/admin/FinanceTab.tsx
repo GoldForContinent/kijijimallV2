@@ -138,7 +138,7 @@ const PLAN_LABELS: Record<string, { label: string; hint: string }> = {
   commission: { label: "Commission %", hint: "Customer pays vendor's price, you take % from payout. Good for electronics." },
   subscription: { label: "Subscription + commission", hint: "Flat monthly fee + small commission. Good for clothing boutiques." },
   lead_fee: { label: "Lead / booking fee", hint: "Fee per confirmed booking. Good for services (fundi, salon)." },
-  free: { label: "Free", hint: "No fee â€” e.g. pharmacy or listing-only sellers." },
+  free: { label: "Free", hint: "No fee for pharmacies and listing-only sellers." },
 };
 
 

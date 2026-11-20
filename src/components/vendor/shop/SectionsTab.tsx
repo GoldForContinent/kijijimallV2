@@ -20,14 +20,14 @@ export function SectionsTab({ data, act }: { data: VData; act: Act }) {
         <LayoutGrid className="h-4 w-4" /> Shop sections
       </p>
       <p className="mt-1 text-xs text-quiet">
-        The aisles customers scroll through â€” Groceries, Drinks, Household. Items sit under a section, and
+        The aisles customers scroll through, such as groceries, drinks, and household items. Items sit under a section, and
         the order here is the order on your storefront.
       </p>
 
       <div className="mt-3 space-y-2">
         {data.categories.length === 0 && (
           <p className="rounded-(--radius-md) border border-dashed border-line2 p-3 text-center text-[11px] text-faint">
-            No sections yet â€” add your first aisle.
+            No sections yet. Add your first aisle.
           </p>
         )}
         {data.categories.map((c, i) => {
@@ -118,7 +118,7 @@ export function SectionsTab({ data, act }: { data: VData; act: Act }) {
         </Button>
       </form>
       <p className="mt-2 text-[11px] text-faint">
-        Deleting a section keeps its items â€” they simply move to &ldquo;no section&rdquo; rather than
+        Deleting a section keeps its items. They move to &ldquo;no section&rdquo; rather than
         disappearing.
       </p>
     </Card>

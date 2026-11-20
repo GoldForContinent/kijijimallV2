@@ -109,7 +109,7 @@ export function WishlistPage() {
         className="mt-8"
         eyebrow="Saved for later"
         title="My wishlist"
-        sub="Everything you've hearted — one tap to buy, call, or book a viewing."
+        sub="Everything you've saved, ready to buy, call, or book a viewing."
         action={
           items.length > 0 ? (
             <Button onClick={clear} variant="outline" size="sm">
@@ -124,7 +124,7 @@ export function WishlistPage() {
           className="mt-10"
           icon={<Heart className="h-6 w-6" />}
           title="Nothing saved yet"
-          sub="Tap the heart on any product, deal, listing or house and it lands here — ready when you are."
+          sub="Tap the heart on any product, deal, listing or house and it lands here, ready when you are."
           action={
             <div className="flex flex-wrap justify-center gap-2.5">
               <Button href="/#stores" variant="ink">
@@ -306,7 +306,7 @@ function WishRow({
     error: string | null;
   }>({ url: null, copied: false, busy: false, error: null });
 
-  const shareMessage = `${item.title} — ${ksh(status?.price ?? item.price)}${item.kind === "house" ? "/mo" : ""}${shareState.url ? `\n${shareState.url}` : ""}`;
+  const shareMessage = `${item.title} at ${ksh(status?.price ?? item.price)}${item.kind === "house" ? "/mo" : ""}${shareState.url ? `\n${shareState.url}` : ""}`;
 
   const share = async () => {
     setShareState((s) => ({ ...s, busy: true, error: null }));
@@ -440,7 +440,7 @@ function WishRow({
 
         {unavailable && (
           <p className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
-            <AlertTriangle className="h-3.5 w-3.5" /> {status.reason ?? "Unavailable"} — tap the trash to remove
+            <AlertTriangle className="h-3.5 w-3.5" /> {status.reason ?? "Unavailable"}. Tap the trash to remove
           </p>
         )}
 

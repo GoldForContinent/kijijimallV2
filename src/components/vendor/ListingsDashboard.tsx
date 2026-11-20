@@ -116,7 +116,7 @@ export function ListingsDashboard({ vendor }: { vendor: Vendor }) {
       setTab={setTab}
       sound={sound}
       setSound={setSound}
-      blurb="List & connect: post items, mark them sold, renew them. Buyers contact you directly — no cart, no delivery."
+      blurb="List and connect: post items, mark them sold, and renew them. Buyers contact you directly. No cart or delivery."
       stats={[
         { icon: <Package className="h-3 w-3" />, label: "Live listings", value: String(liveListings.length) },
         { icon: <CheckCircle2 className="h-3 w-3" />, label: "Sold", value: String(soldListings.length) },

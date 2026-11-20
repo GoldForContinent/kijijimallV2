@@ -38,7 +38,7 @@ export function NotificationsPanel() {
         setError(json.error ?? "Could not load your notifications.");
       }
     } catch {
-      setError("Network problem â€” check your connection.");
+      setError("Network problem. Check your connection.");
     } finally {
       setLoading(false);
     }

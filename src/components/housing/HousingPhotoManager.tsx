@@ -71,7 +71,7 @@ export function HousingPhotoManager({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
-        setErr(data?.error ?? "Could not save — try again.");
+        setErr(data?.error ?? "Could not save. Try again.");
         return;
       }
       const cleaned = photos.map((p) => ({
@@ -80,11 +80,11 @@ export function HousingPhotoManager({
       }));
       setPhotos(cleaned);
       setSavedState(JSON.stringify(cleaned));
-      setToast("Photo tour saved — the public listing is updated.");
+      setToast("Photo tour saved. The public listing is updated.");
       setTimeout(() => setToast(null), 3200);
       router.refresh();
     } catch {
-      setErr("Network error — check your connection and try again.");
+      setErr("Network error. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -166,7 +166,7 @@ export function HousingPhotoManager({
                 value={photo.caption ?? ""}
                 onChange={(e) => setCaption(index, e.target.value)}
                 maxLength={80}
-                placeholder="Caption — e.g. Main bedroom"
+                placeholder="Caption, for example Main bedroom"
                 aria-label={`Caption for photo ${index + 1}`}
                 className="mt-2 w-full rounded-(--radius-sm) border border-edge bg-surface px-2.5 py-1.5 text-xs text-body outline-none transition placeholder:text-faint focus:border-(--km-primary)"
               />
@@ -226,7 +226,7 @@ export function HousingPhotoManager({
           {busy ? "Saving…" : "Save photo tour"}
         </Button>
         <span className="text-[11px] font-semibold text-quiet">
-          {dirty ? "Unsaved changes — save to publish." : "Everything is saved."}
+          {dirty ? "Unsaved changes. Save to publish." : "Everything is saved."}
         </span>
       </div>
 

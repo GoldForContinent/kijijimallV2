@@ -46,7 +46,7 @@ export function SecurityPanel({ user }: { user: ProfileUser }) {
       setConfirm("");
       setPwSaved(true);
     } catch {
-      setPwError("Network problem â€” check your connection and try again.");
+      setPwError("Network problem. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -79,7 +79,7 @@ export function SecurityPanel({ user }: { user: ProfileUser }) {
       setDeleted(true);
       window.location.href = "/";
     } catch {
-      setDeleteError("Network problem â€” check your connection and try again.");
+      setDeleteError("Network problem. Check your connection and try again.");
     } finally {
       setDeleteBusy(false);
     }
@@ -110,7 +110,7 @@ export function SecurityPanel({ user }: { user: ProfileUser }) {
                 value={current}
                 onChange={(e) => setCurrent(e.target.value)}
                 className={cn(inputCls, "pl-11")}
-                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                placeholder="••••••••"
                 autoComplete="current-password"
               />
             </div>
@@ -137,7 +137,7 @@ export function SecurityPanel({ user }: { user: ProfileUser }) {
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 className={cn(inputCls, "pr-11")}
-                placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                placeholder="••••••••"
                 autoComplete="new-password"
               />
               <button
@@ -158,7 +158,7 @@ export function SecurityPanel({ user }: { user: ProfileUser }) {
             <Button type="submit" size="lg" disabled={busy || !pwReady}>
               {busy ? (
                 <>
-                  <Loader2 className="anim-spin h-4 w-4" /> Updatingâ€¦
+                  <Loader2 className="anim-spin h-4 w-4" /> Updating…
                 </>
               ) : (
                 <>
@@ -228,7 +228,7 @@ export function SecurityPanel({ user }: { user: ProfileUser }) {
                 >
                   {deleteBusy ? (
                     <>
-                      <Loader2 className="anim-spin h-4 w-4" /> Deletingâ€¦
+                      <Loader2 className="anim-spin h-4 w-4" /> Deleting…
                     </>
                   ) : (
                     <>

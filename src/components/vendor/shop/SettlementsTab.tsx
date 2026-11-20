@@ -26,7 +26,7 @@ export function SettlementsTab({ data }: { data: VData }) {
       </div>
       <p className="text-sm text-quiet mb-6">
         Customer payments go straight to your M-Pesa till. What PataKaribu charges for the sale is the
-        difference between your price and the platform fee shown here â€” that difference is what you owe us,
+        difference between your price and the platform fee shown here. That difference is what you owe us,
         and it is listed line by line so there is never a surprise. The payment terms are in your
         PataKaribu vendor agreement.
       </p>
@@ -69,7 +69,7 @@ export function SettlementsTab({ data }: { data: VData }) {
       <div className="space-y-2">
         {data.fees.length === 0 ? (
           <p className="text-sm text-quiet text-center py-4">
-            No fees yet â€” they appear here after a sale is delivered and paid.
+            No fees yet. They appear here after a sale is delivered and paid.
           </p>
         ) : (
           <ul className="space-y-2">
@@ -86,10 +86,10 @@ export function SettlementsTab({ data }: { data: VData }) {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">
                     {f.kind === "order_fee" ? "Platform fee on a sale" : f.kind}
-                    {f.plan ? <span className="text-quiet font-normal"> Â· {f.plan}</span> : null}
+                    {f.plan ? <span className="text-quiet font-normal"> · {f.plan}</span> : null}
                   </p>
                   <p className="text-xs text-quiet">
-                    {f.accruedOn} Â· order total KSh {f.orderTotal} Â·{" "}
+                    {f.accruedOn} · order total KSh {f.orderTotal} ·{" "}
                     {f.status === "accrued"
                       ? f.dueAt
                         ? `due ${new Date(f.dueAt).toLocaleDateString()}`

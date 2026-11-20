@@ -88,7 +88,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   if (!["placed", "accepted"].includes(order.status)) {
     return NextResponse.json(
-      { ok: false, error: "This order can no longer be cancelled — it's already being prepared or on its way." },
+      { ok: false, error: "This order can no longer be cancelled. It is already being prepared or on its way." },
       { status: 409 }
     );
   }

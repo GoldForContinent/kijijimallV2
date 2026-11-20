@@ -39,7 +39,7 @@ export async function updateMyProfile(body: Record<string, unknown>): Promise<Pr
   const dateOfBirth = String((body.dateOfBirth ?? me.dateOfBirth ?? "") as string).trim();
 
   if (name.length < 2) return { ok: false, status: 400, error: "Tell us your name." };
-  if (!email) return { ok: false, status: 400, error: "Add an email address — you'll use it to sign in." };
+  if (!email) return { ok: false, status: 400, error: "Add an email address. You'll use it to sign in." };
   if (!isValidEmail(email)) return { ok: false, status: 400, error: "That email doesn't look right." };
   if (phone.length < 10) return { ok: false, status: 400, error: "Enter a valid phone number, e.g. 0722 123 456." };
   if (!isSex(sex)) return { ok: false, status: 400, error: "Select your sex." };

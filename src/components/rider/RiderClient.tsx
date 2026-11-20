@@ -96,7 +96,7 @@ export function RiderClient() {
     };
   }, [load, handleLoaded]);
 
-  /* Live rider location sharing â€” posts lat/lng to the server while a delivery is active */
+  /* Live rider location sharing — posts lat/lng to the server while a delivery is active */
   useEffect(() => {
     if (!sharingLocation || !data?.rider.isActive || !navigator.geolocation) return;
 
@@ -226,7 +226,7 @@ export function RiderClient() {
             <div>
               <p className="font-display font-extrabold">Earnings</p>
               <p className="flex items-center gap-1.5 text-xs text-quiet">
-                {ksh(totalEarned)} earned from delivery fees Â· {ksh(data.stats.codDue)} COD outstanding
+                {ksh(totalEarned)} earned from delivery fees · {ksh(data.stats.codDue)} COD outstanding
               </p>
             </div>
           </div>
@@ -248,7 +248,7 @@ export function RiderClient() {
             <div>
               <p className="font-display font-extrabold">{data.rider.name}</p>
               <p className="flex items-center gap-1.5 text-xs text-quiet">
-                <MapPin className="h-3.5 w-3.5" /> {data.rider.zoneName} Â· <a href={`tel:${data.rider.phone}`} className="hover:text-body">{data.rider.phone}</a>
+                <MapPin className="h-3.5 w-3.5" /> {data.rider.zoneName} · <a href={`tel:${data.rider.phone}`} className="hover:text-body">{data.rider.phone}</a>
               </p>
             </div>
           </div>
@@ -342,7 +342,7 @@ export function RiderClient() {
             <EmptyState
               icon={<Clock className="h-6 w-6" />}
               title="No orders ready yet"
-              sub="Check back shortly â€” vendors mark orders ready as they pack."
+              sub="Check back shortly. Vendors mark orders ready as they pack."
             />
           )}
           {pool.map((job) => {
@@ -358,7 +358,7 @@ export function RiderClient() {
                       </span>
                     </div>
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-quiet">
-                      <Store className="h-3.5 w-3.5" /> {store?.name ?? "Store"} Â· {timeAgo(job.createdAt)}
+                      <Store className="h-3.5 w-3.5" /> {store?.name ?? "Store"} · {timeAgo(job.createdAt)}
                     </p>
                   </div>
                   <span className="price font-display text-lg font-extrabold">{ksh(job.total)}</span>
@@ -368,7 +368,7 @@ export function RiderClient() {
                   <div className="rounded-(--radius-sm) bg-surface2 p-2.5">
                     <p className="text-quiet">Drop-off</p>
                     <p className="mt-0.5 font-bold">{job.customerName}</p>
-                    <p className="text-quiet truncate">{job.address || "â€”"}</p>
+                    <p className="text-quiet truncate">{job.address || "—"}</p>
                   </div>
                   <div className="rounded-(--radius-sm) bg-surface2 p-2.5 text-right">
                     <p className="text-quiet">Items</p>
@@ -378,7 +378,7 @@ export function RiderClient() {
                 </div>
 
                 <Button full className="mt-3" onClick={() => act("acceptJob", { orderId: job.id })} disabled={busy === job.id || !data.rider.isActive}>
-                  {busy === job.id ? "Claimingâ€¦" : data.rider.isActive ? "Claim this job" : "Go on duty to claim"}
+                  {busy === job.id ? "Claiming…" : data.rider.isActive ? "Claim this job" : "Go on duty to claim"}
                 </Button>
               </Card>
             );
@@ -414,7 +414,7 @@ export function RiderClient() {
           <div className="w-full max-w-sm rounded-(--radius-lg) border border-edge bg-surface p-5 shadow-2xl">
             <h3 className="font-display text-base font-extrabold">Report Delivery Issue</h3>
             <p className="mt-1 text-xs text-quiet">
-              Reporting an issue for order. This will be logged and reviewed by the admin team.
+              Tell us what went wrong with this delivery.
             </p>
             <div className="mt-3 space-y-2">
               <label className="block text-[10px] font-extrabold uppercase tracking-wider text-quiet">
@@ -425,7 +425,7 @@ export function RiderClient() {
                 onChange={(e) => setReportIssueType(e.target.value)}
                 className="w-full rounded-(--radius-sm) border border-edge bg-surface2 px-4 py-2.5 text-sm"
               >
-                <option value="">Select an issueâ€¦</option>
+                <option value="">Select an issue…</option>
                 <option value="customer_not_home">Customer not home</option>
                 <option value="wrong_address">Wrong or incomplete address</option>
                 <option value="access_denied">Building/gate access denied</option>
@@ -439,7 +439,7 @@ export function RiderClient() {
                 value={reportNote}
                 onChange={(e) => setReportNote(e.target.value)}
                 rows={3}
-                placeholder="Additional details for the admin teamâ€¦"
+                placeholder="What happened?"
                 className="w-full rounded-(--radius-sm) border border-edge bg-surface2 px-4 py-2.5 text-sm"
               />
             </div>
@@ -449,7 +449,7 @@ export function RiderClient() {
                 disabled={busy === reportJobId || !reportIssueType.trim()}
                 onClick={handleReportIssue}
               >
-                {busy === reportJobId ? "Submittingâ€¦" : "Submit report"}
+                {busy === reportJobId ? "Submitting…" : "Submit report"}
               </Button>
               <button
                 onClick={() => setReportJobId(null)}

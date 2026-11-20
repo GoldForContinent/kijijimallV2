@@ -45,7 +45,7 @@ export function AddressesPanel() {
           else setError(json.error ?? "Could not load your addresses.");
         }
       } catch {
-        if (!cancelled) setError("Network problem â€” check your connection.");
+        if (!cancelled) setError("Network problem. Check your connection.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -94,7 +94,7 @@ export function AddressesPanel() {
       }
       setFormOpen(false);
     } catch {
-      setError("Network problem â€” check your connection and try again.");
+      setError("Network problem. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -116,7 +116,7 @@ export function AddressesPanel() {
       }
       setItems((prev) => prev.map((x) => ({ ...x, isDefault: x.id === a.id })));
     } catch {
-      setError("Network problem â€” check your connection and try again.");
+      setError("Network problem. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -133,7 +133,7 @@ export function AddressesPanel() {
         setError("Could not delete this address.");
       }
     } catch {
-      setError("Network problem â€” check your connection and try again.");
+      setError("Network problem. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -163,7 +163,7 @@ export function AddressesPanel() {
         <div className="mt-6 rounded-(--radius-md) border border-dashed border-edge bg-mist/40 p-6 text-center">
           <MapPin className="mx-auto h-8 w-8 text-faint" />
           <p className="mt-2 text-sm font-bold">No saved addresses yet</p>
-          <p className="mt-1 text-xs text-quiet">Add the places you get deliveries to â€” Home, Work, Mama's, and checkout gets faster.</p>
+          <p className="mt-1 text-xs text-quiet">Add the places you get deliveries to, like home, work, or Mama's, and checkout gets faster.</p>
         </div>
       ) : (
         <div className="mt-4 space-y-3">
@@ -177,7 +177,7 @@ export function AddressesPanel() {
                   {a.label}
                   {a.isDefault && <Badge tone="brand">Default</Badge>}
                 </p>
-                <p className="mt-0.5 truncate text-sm text-quiet">{a.street}{a.zoneName ? ` Â· ${a.zoneName}` : ""}</p>
+                <p className="mt-0.5 truncate text-sm text-quiet">{a.street}{a.zoneName ? ` · ${a.zoneName}` : ""}</p>
                 {a.notes && <p className="mt-0.5 text-xs text-faint">{a.notes}</p>}
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -241,7 +241,7 @@ export function AddressesPanel() {
                 <input
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  placeholder="Gate colour, landmark, call on arrivalâ€¦"
+                  placeholder="Gate colour, landmark, call on arrival…"
                   className={inputCls}
                 />
               </Field>
@@ -253,7 +253,7 @@ export function AddressesPanel() {
               <Button type="submit" size="lg" full disabled={busy || form.street.trim().length < 3}>
                 {busy ? (
                   <>
-                    <Loader2 className="anim-spin h-4 w-4" /> Savingâ€¦
+                    <Loader2 className="anim-spin h-4 w-4" /> Saving…
                   </>
                 ) : (
                   "Save address"

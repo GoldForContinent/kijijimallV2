@@ -45,7 +45,7 @@ export const orders = pgTable("orders", {
   deliveryOtpLockedAt: timestamp("delivery_otp_locked_at", { withTimezone: true, mode: "date" }),
   /* Random per-order secret embedded in the customer's tracking link. Order
      ids are sequential, so this is what stops anyone reading someone else's
-     address, phone and delivery code by walking /order/1, /order/2, â€¦ */
+     address, phone and delivery code by walking /order/1, /order/2, … */
   publicToken: text("public_token"),
   riderId: integer("rider_id").references(() => riders.id),
   /* the platform fee earned on this order, frozen at order time so a later
@@ -63,7 +63,7 @@ export const orders = pgTable("orders", {
 /* ---- vendor settlements ----
 
    The ledger of what each vendor owes PataKaribu. A row is created the moment
-   an order reaches "delivered" â€” the rider confirmed delivery, the OTP was
+   an order reaches "delivered" — the rider confirmed delivery, the OTP was
    verified, and the customer received their goods. The vendor cannot edit
    this; it is generated from the order's frozen prices.
 
@@ -100,7 +100,7 @@ export const vendorFeeLedger = pgTable("vendor_fee_ledger", {
   status: text("status", { enum: ["accrued", "settled", "waived", "disputed"] })
     .notNull()
     .default("accrued"),
-  /* the day the fee was earned â€” this is what the daily ledger reports on */
+  /* the day the fee was earned — this is what the daily ledger reports on */
   accruedOn: date("accrued_on").notNull().default("current_date"),
   dueAt: timestamp("due_at", { withTimezone: true, mode: "date" }),
   paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }),

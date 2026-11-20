@@ -4,7 +4,7 @@ export const GROUPS: GroupMeta[] = [
   {
     key: "shop",
     label: "Sell products",
-    tagline: "Groceries, hardware, beauty, baby â€” buy by the item and get it delivered.",
+    tagline: "Groceries, hardware, beauty, and baby items. Buy by the item and get it delivered.",
     vendorPitch: "A catalogue with cart, checkout and delivery.",
     outcome:
       "You'll get a shop dashboard: list products, set prices, toggle stock, and accept orders that come in with a rider.",
@@ -20,23 +20,23 @@ export const GROUPS: GroupMeta[] = [
   {
     key: "reorder",
     label: "Repeat delivery",
-    tagline: "Water, gas, milk and bread â€” one tap and it's on the way again.",
-    vendorPitch: "One-tap repeat ordering with delivery windows.",
+    tagline: "Water, gas, milk, and bread. Order again in seconds.",
+    vendorPitch: "Quick repeat ordering with delivery windows.",
     outcome:
       "You'll get a repeat-delivery dashboard: publish your refill items, set delivery windows, and see regulars' repeat orders.",
   },
   {
     key: "listing",
     label: "List & connect",
-    tagline: "Second-hand, farm produce, livestock â€” deal directly, no middleman.",
+    tagline: "Second-hand items, farm produce, and livestock. Deal directly, no middleman.",
     vendorPitch: "Listings and enquiries. Buyers contact you directly.",
     outcome:
-      "You'll get a listings dashboard: post items, mark them sold, renew them, and read the enquiries that come in. No cart, no delivery â€” you close the deal yourself.",
+      "You'll get a listings dashboard: post items, mark them sold, renew them, and read the enquiries that come in. No cart or delivery. You close the deal yourself.",
   },
   {
     key: "services",
     label: "Offer a service",
-    tagline: "Fundis, salons, laundry, tutors, cleaners â€” book a pro near you.",
+    tagline: "Fundis, salons, laundry, tutors, and cleaners. Book a pro near you.",
     vendorPitch: "A service listing with a booking request inbox.",
     outcome:
       "You'll get a services dashboard: describe what you do, set your rates and coverage, and manage booking requests.",

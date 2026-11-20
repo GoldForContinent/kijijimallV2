@@ -189,7 +189,7 @@ export default async function ListingDetailPage({
             )}
             {!listing.isSold && (
               <p className="mt-3 text-[11px] text-quiet">
-                Tip: these are private deals — PataKaribu doesn&apos;t handle the money, so meet in person.
+                Tip: these are private deals. PataKaribu doesn&apos;t handle the money, so meet in person.
               </p>
             )}
           </Card>

@@ -69,7 +69,7 @@ export const storeReviews = pgTable("store_reviews", {
   comment: text("comment"),
   orderId: integer("order_id").references(() => orders.id),
   isVerified: boolean("is_verified").notNull().default(false), // verified purchase
-  /* moderation â€” hidden reviews are excluded from public listings and from
+  /* moderation — hidden reviews are excluded from public listings and from
      the store rating aggregate */
   isHidden: boolean("is_hidden").notNull().default(false),
   flagReason: text("flag_reason"),
@@ -132,7 +132,7 @@ export const productReviews = pgTable("product_reviews", {
   createdAt: createdAt(),
 });
 
-/* Saved delivery addresses â€” one customer can keep several, one is the default.
+/* Saved delivery addresses — one customer can keep several, one is the default.
    Checkout will let them pick one instead of typing free text. */
 export const addresses = pgTable("addresses", {
   id: serial("id").primaryKey(),
@@ -149,7 +149,7 @@ export const addresses = pgTable("addresses", {
   createdAt: createdAt(),
 });
 
-/* In-app notifications â€” order updates, price drops, listing alerts.
+/* In-app notifications — order updates, price drops, listing alerts.
 
    `userId` is the recipient. `link` is a relative URL to open on click.
    `isRead` drives the unread badge on the account drawer. */

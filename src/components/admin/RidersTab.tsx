@@ -233,7 +233,7 @@ export function RidersTab({ data, act }: { data: AData; act: (a: string, p?: Rec
               </div>
             )}
             <Button type="submit" full disabled={busy} className="mt-2">
-              {busy ? "Registeringâ€¦" : createAccount ? "Add Rider + Create Login" : "Add Boda Rider"}
+              {busy ? "Registering…" : createAccount ? "Add Rider + Create Login" : "Add Boda Rider"}
             </Button>
           </form>
         </Card>

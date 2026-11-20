@@ -151,7 +151,7 @@ export function ProductDetailClient({
       <div className="mt-4 grid gap-6 lg:grid-cols-2">
         {/* gallery */}
         <div className="min-w-0">
-          <PhotoGallery photos={gallery} owner={`${store.name} — ${product.name}`} />
+          <PhotoGallery photos={gallery} owner={`${store.name}, ${product.name}`} />
           {gallery.length === 0 && (
             <Card className="flex h-80 items-center justify-center">
               <p className="text-sm text-quiet">No photos for this product yet.</p>
@@ -288,7 +288,7 @@ export function ProductDetailClient({
               </button>
             </div>
             <Button size="lg" full onClick={addToCart} disabled={outOfStock} className="flex-1">
-              {outOfStock ? "Out of stock" : `Add ${qty} to cart — ${ksh(total * qty)}`}
+              {outOfStock ? "Out of stock" : `Add ${qty} to cart for ${ksh(total * qty)}`}
             </Button>
           </div>
 
@@ -347,7 +347,7 @@ function StockBanner({
     const left = dealLeft > 0 ? dealLeft : stock;
     return (
       <p className="mt-4 flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300">
-        <AlertTriangle className="h-3.5 w-3.5" /> Only {left} left in stock — order soon.
+        <AlertTriangle className="h-3.5 w-3.5" /> Only {left} left in stock. Order soon.
       </p>
     );
   }
@@ -521,7 +521,7 @@ function ReviewForm({
       }
       setDone(true);
     } catch {
-      setError("Network problem — check your connection and try again.");
+      setError("Network problem. Check your connection and try again.");
     } finally {
       setBusy(false);
     }

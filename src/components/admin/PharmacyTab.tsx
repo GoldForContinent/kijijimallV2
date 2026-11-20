@@ -70,18 +70,18 @@ export function PharmacyTab({
                 </div>
 
                 <p className="mt-1 text-xs text-body">
-                  Patient: <strong className="font-bold">{c.customerName}</strong> ({c.customerPhone}) Â· Chemist: {c.storeName}
+                  Patient: <strong className="font-bold">{c.customerName}</strong> ({c.customerPhone}) · Chemist: {c.storeName}
                 </p>
 
                 {c.symptoms && (
                   <p className="mt-1 text-xs text-quiet italic bg-surface2 p-2 rounded-(--radius-sm)">
-                    Reported symptoms: â€œ{c.symptoms}â€
+                    Reported symptoms: “{c.symptoms}”
                   </p>
                 )}
 
                 {c.pharmacistNote && (
                   <p className="mt-1 text-xs text-body font-medium">
-                    Pharmacist note: â€œ{c.pharmacistNote}â€
+                    Pharmacist note: “{c.pharmacistNote}”
                   </p>
                 )}
 

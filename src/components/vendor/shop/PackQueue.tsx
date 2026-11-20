@@ -19,7 +19,7 @@ export function PackQueue({ data, act }: { data: VData; act: Act }) {
         <EmptyState
           icon={<Bell className="h-6 w-6" />}
           title="Nothing waiting to be packed"
-          sub="New orders land here with a ping â€” keep this tab open during trading hours."
+          sub="New orders land here with a notification. Keep this tab open during trading hours."
         />
       )}
 
@@ -77,7 +77,7 @@ function PackCard({
         <StatusPill order={o} />
       </div>
       <p className="mt-1.5 text-sm font-semibold">
-        {o.customerName} <span className="font-normal text-quiet">Â· {o.address}</span>
+        {o.customerName} <span className="font-normal text-quiet">· {o.address}</span>
       </p>
       {o.notes && (
         <p className="mt-2 rounded-(--radius-sm) bg-amber-50 p-2.5 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
@@ -88,7 +88,7 @@ function PackCard({
       <div className="mt-2.5 flex items-center justify-between text-sm">
         <span className="text-xs font-bold text-quiet">
           {o.paymentMethod === "mpesa"
-            ? `M-Pesa ${o.paymentStatus === "paid" ? "paid âœ“" : "pending"}`
+            ? `M-Pesa ${o.paymentStatus === "paid" ? "paid ✓" : "pending"}`
             : "Pay on delivery"}
         </span>
         <span className="price font-display font-extrabold">{ksh(o.total)}</span>
@@ -102,7 +102,7 @@ function PackCard({
           full
           className="mt-2.5"
         >
-          <Check className="h-4 w-4" /> Mark paid â€” M-Pesa / cash received
+          <Check className="h-4 w-4" /> Mark paid, M-Pesa or cash received
         </Button>
       )}
 
@@ -126,14 +126,14 @@ function PackCard({
               disabled={busy}
               className="flex-1"
             >
-              {riders.length > 0 ? "Packed Â· hand to rider" : "Packed Â· ready"}
+              {riders.length > 0 ? "Packed · hand to rider" : "Packed · ready"}
             </Button>
           </div>
         )}
 
         {o.status === "ready" && (
           <Button onClick={() => run("pickup", { orderId: o.id })} disabled={busy} variant="ink" full>
-            Rider picked up Â· on the way
+            Rider picked up · on the way
           </Button>
         )}
 
@@ -166,7 +166,7 @@ function PackCard({
             </div>
             {otpErr && (
               <p className="mt-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
-                Code doesn&apos;t match â€” ask the customer again.
+                Code doesn&apos;t match. Ask the customer again.
               </p>
             )}
           </div>

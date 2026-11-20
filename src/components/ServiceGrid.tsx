@@ -90,7 +90,7 @@ export function ServiceGrid({ services }: { services: ServiceCard[] }) {
         </span>
         <span className="text-sm font-extrabold">Offer a service</span>
         <span className="text-[11px] text-quiet">
-          List your trade free — customers call you directly.
+          List your trade for free. Customers call you directly.
         </span>
       </Link>
     </div>

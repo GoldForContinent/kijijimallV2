@@ -77,7 +77,7 @@ export function ServicesDashboard({ vendor }: { vendor: Vendor }) {
       setTab={setTab}
       sound={sound}
       setSound={setSound}
-      blurb="Offer a service: set your rates and coverage area. Customers send booking requests — you accept, schedule, and complete the job yourself. No cart, no checkout."
+      blurb="Offer a service: set your rates and coverage area. Customers send booking requests, and you accept, schedule, and complete the job yourself. No cart or checkout."
       stats={[
         { icon: <Calendar className="h-3 w-3" />, label: "Pending", value: String(pendingRequests.length) },
         { icon: <CheckCircle2 className="h-3 w-3" />, label: "Accepted", value: String(acceptedRequests.length) },

@@ -82,7 +82,7 @@ export async function POST(req: Request) {
   if (kind === "prescription" && !image)
     return NextResponse.json({ ok: false, error: "Upload a photo of the prescription." }, { status: 400 });
   if (image && image.length > MAX_IMAGE_CHARS)
-    return NextResponse.json({ ok: false, error: "That image is too large — try a smaller photo." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "That image is too large. Try a smaller photo." }, { status: 400 });
 
   const ref = makeRef();
   const user = await getSessionUser().catch(() => null);

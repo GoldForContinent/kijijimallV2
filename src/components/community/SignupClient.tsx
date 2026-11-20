@@ -128,7 +128,7 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
       router.push(json.data.redirect ?? "/account");
       router.refresh();
     } catch {
-      setError("Network problem — check your connection and try again.");
+      setError("Network problem. Check your connection and try again.");
       setBusy(false);
     }
   }
@@ -148,7 +148,7 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-3xl flex-col justify-center py-10">
+    <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-3xl flex-col justify-center px-4 py-8 sm:px-6 sm:py-10">
       {/* ---------- heading ---------- */}
       <div className="mb-6 text-center">
         <span className="tint-accent inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em]">
@@ -273,8 +273,8 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
           <div className="anim-fade-up">
             <h2 className="font-display text-lg font-extrabold">What kind of business do you run?</h2>
             <p className="mt-1 text-sm text-quiet">
-              This decides your dashboard — a restaurant and a minimart work nothing alike, so they
-              get different tools.
+              This decides your dashboard. A restaurant and a minimart work in different ways, so
+              they get different tools.
             </p>
 
             <div className="mt-4 space-y-4">
@@ -551,7 +551,7 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
                 <p className="mt-3 flex items-start gap-2 rounded-(--radius-sm) bg-mist/60 p-3 text-[11px] leading-relaxed text-quiet">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--km-primary)" }} />
                   Your store starts as <span className="font-bold text-body">pending review</span>. You can
-                  set up your menu or catalogue straight away — a PataKaribu admin verifies the store before
+                  set up your menu or catalogue straight away. A PataKaribu admin verifies the store before
                   it appears to customers.
                 </p>
               </div>

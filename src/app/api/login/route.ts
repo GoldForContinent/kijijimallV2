@@ -121,7 +121,7 @@ export async function POST(req: Request) {
      Opt-in only, and admins are explicitly excluded: demo mode must never be
      a route to the admin console. */
   if (body.userId !== undefined) {
-    if (!demoLoginEnabled()) return bad("Demo sign-in is disabled.", 403);
+    if (!demoLoginEnabled()) return bad("Quick sign in is unavailable.", 403);
     const id = Number(body.userId);
     if (!Number.isInteger(id) || id <= 0) return bad("Unknown account");
     const rows = await db.select().from(users).where(eq(users.id, id));
@@ -190,7 +190,7 @@ export async function POST(req: Request) {
           return bad("Those details don't match an account.", 401);
         }
       } catch {
-        return bad("Sign-in is temporarily unavailable. Try again shortly.", 503);
+        return bad("Login is temporarily unavailable. Try again shortly.", 503);
       }
       await recordAuthEvent(throttleKey, ip, true, user.id);
       await db
@@ -206,7 +206,7 @@ export async function POST(req: Request) {
     if (!user.passwordHash) {
       await recordAuthEvent(throttleKey, ip, false, user.id);
       if (demoLoginEnabled()) {
-        return bad("This is a demo account — use the demo sign-in buttons below.", 403);
+        return bad("This account uses quick sign in. Select it from the list below.", 403);
       }
       return bad("Those details don't match an account.", 401);
     }

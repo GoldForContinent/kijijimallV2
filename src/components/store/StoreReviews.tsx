@@ -84,7 +84,7 @@ export function StoreReviews({
       setToast("Review submitted! Thank you for your feedback.");
       setTimeout(() => setToast(null), 3000);
     } catch {
-      setToast("Network error — check your connection");
+      setToast("Network error. Check your connection.");
     } finally {
       setSubmitting(false);
     }

@@ -155,7 +155,7 @@ export default async function SearchPage({
         <EmptyState
           className="mt-10"
           icon={<SearchX className="h-6 w-6" />}
-          title="Nothing found — try another word"
+          title="No results. Try another word."
           sub="Check the spelling, or browse everything nearby instead."
           action={
             <Button href="/#stores" variant="ink">
@@ -275,7 +275,7 @@ export default async function SearchPage({
 
         <p className="flex items-start gap-1.5 text-xs text-quiet">
           <Tag className="mt-0.5 h-3 w-3 shrink-0" />
-          Marketplace deals happen directly between neighbours — PataKaribu stays out of the transaction.
+          Marketplace deals happen directly between neighbours. PataKaribu stays out of the transaction.
         </p>
       </div>
     </div>

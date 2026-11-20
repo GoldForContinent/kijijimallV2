@@ -54,7 +54,7 @@ const NAV: NavGroup[] = [
         key: "users",
         label: "Users & Roles",
         icon: <Users className="h-4 w-4" />,
-        blurb: "Every account on the platform â€” search, verify, suspend, and edit the people behind the orders.",
+        blurb: "Every account on the platform. Search, verify, suspend, and edit the people behind the orders.",
       },
     ],
   },
@@ -65,7 +65,7 @@ const NAV: NavGroup[] = [
         key: "overview",
         label: "Overview",
         icon: <LayoutDashboard className="h-4 w-4" />,
-        blurb: "Live pulse of PataKaribu â€” stores, orders, verification queue, and fleet.",
+        blurb: "Live pulse of PataKaribu: stores, orders, verification queue, and fleet.",
       },
       {
         key: "orders",
@@ -85,7 +85,7 @@ const NAV: NavGroup[] = [
         key: "riders",
         label: "Boda Fleet & COD",
         icon: <Bike className="h-4 w-4" />,
-        blurb: "Active delivery fleet and real-time Cash On Delivery (COD) debt custody tracking.",
+        blurb: "Track riders and cash-on-delivery collections.",
         badge: (d) => d.riders.filter((r) => r.codDue > 0).length,
       },
       {
@@ -98,7 +98,7 @@ const NAV: NavGroup[] = [
         key: "monetization",
         label: "Store Monetization",
         icon: <Receipt className="h-4 w-4" />,
-        blurb: "Negotiated plan per shop â€” markup, commission, subscription, lead fee, or free. Toggle monthly without code.",
+        blurb: "Negotiated plan per shop: markup, commission, subscription, lead fee, or free. Change plans each month without code.",
       },
       {
         key: "vendorFees",
@@ -135,7 +135,7 @@ const NAV: NavGroup[] = [
         key: "audit",
         label: "Audit Log",
         icon: <FileText className="h-4 w-4" />,
-        blurb: "Tamper-evident log of admin actions â€” status changes, verifications, overrides.",
+        blurb: "Tamper-evident log of admin actions: status changes, verifications, and overrides.",
         badge: (d) => d.auditLogs.length,
       },
     ],
@@ -223,7 +223,7 @@ export function AdminClient({ adminName, adminId }: { adminName: string; adminId
         <div className="flex items-center gap-2">
           <span className="hidden items-center gap-1.5 rounded-full border border-edge bg-surface px-3 py-1.5 text-[11px] font-extrabold text-quiet sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Super Admin Â· {adminName}
+            Super Admin · {adminName}
           </span>
           <button
             onClick={refresh}
@@ -352,7 +352,7 @@ export function AdminClient({ adminName, adminId }: { adminName: string; adminId
                   icon={<Inbox className="h-4 w-4" />}
                   label="Review Queue"
                   value={String(data.stats.pendingStores + data.stats.pendingHouses + data.stats.pendingViewings)}
-                  sub={`${data.stats.pendingStores} stores Â· ${data.stats.pendingHouses} houses Â· ${data.stats.pendingViewings} viewings`}
+                  sub={`${data.stats.pendingStores} stores · ${data.stats.pendingHouses} houses · ${data.stats.pendingViewings} viewings`}
                   hot={data.stats.pendingStores + data.stats.pendingHouses + data.stats.pendingViewings > 0}
                 />
                 <Tile

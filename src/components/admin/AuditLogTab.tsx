@@ -45,13 +45,13 @@ export function AuditLogTab({ data }: { data: AData }) {
                   <td className="py-2.5 text-body font-medium">{entry.actor}</td>
                   <td className="py-2.5 text-quiet uppercase text-[10px] font-bold">{entry.action}</td>
                   <td className="py-2.5 text-body">{entry.target}</td>
-                  <td className="py-2.5 text-quiet">{entry.targetId ?? "â€”"}</td>
+                  <td className="py-2.5 text-quiet">{entry.targetId ?? "—"}</td>
                   <td className="py-2.5 text-quiet max-w-xs truncate">
                     {entry.meta && Object.entries(entry.meta).length > 0
                       ? Object.entries(entry.meta)
                           .map(([k, v]) => `${k}: ${String(v)}`)
-                          .join(" Â· ")
-                      : "â€”"}
+                          .join(" · ")
+                      : "—"}
                   </td>
                 </tr>
               ))

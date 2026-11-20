@@ -62,7 +62,7 @@ export function HomepageTab({ data, act }: { data: AData; act: (a: string, p?: R
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{b.title}</p>
                   <p className="truncate text-[11px] text-quiet">
-                    {b.ctaText} â†’ {b.ctaLink} Â· {b.isActive ? "live" : "paused"}
+                    {b.ctaText} â†’ {b.ctaLink} · {b.isActive ? "live" : "paused"}
                   </p>
                 </div>
                 <IconBtn label="Toggle" onClick={() => act("bannerToggle", { id: b.id })}>
@@ -105,7 +105,7 @@ export function HomepageTab({ data, act }: { data: AData; act: (a: string, p?: R
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Title â€” e.g. Mtaani Fridays"
+              placeholder="Title, for example Mtaani Fridays"
               className="admin-in"
               required
             />

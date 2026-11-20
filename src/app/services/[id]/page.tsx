@@ -192,7 +192,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             <Step
               n={3}
               title="Pay them directly"
-              text="No booking fee, no commission — PataKaribu stays out of the deal."
+              text="No booking fee, no commission. PataKaribu stays out of the deal."
             />
           </ol>
         </div>

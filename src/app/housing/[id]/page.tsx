@@ -181,7 +181,7 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
             </li>
           </ul>
           <Notice icon={<ShieldCheck className="h-4 w-4" />} className="mt-4">
-            Never pay any rent before physically seeing the unit — not even a &ldquo;commitment fee&rdquo;.
+            Never pay any rent before physically seeing the unit, not even a &ldquo;commitment fee&rdquo;.
           </Notice>
         </div>
       </div>

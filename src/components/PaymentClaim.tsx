@@ -121,8 +121,7 @@ export function PaymentClaim({
       )}
 
       <p className="mt-2 text-[10px] text-faint">
-        The code is a cross-check for the vendor, not proof on its own — they confirm from their own
-        statement.
+        The vendor will confirm your payment using their own records.
       </p>
     </div>
   );

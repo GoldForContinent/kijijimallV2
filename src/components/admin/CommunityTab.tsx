@@ -48,11 +48,11 @@ export function CommunityTab({ data, act }: { data: AData; act: (a: string, p?: 
               <div className="min-w-0">
                 <p className="font-extrabold text-sm truncate">{l.title}</p>
                 <p className="text-xs text-quiet">
-                  {l.category} Â· {l.zoneName} Â· By {l.sellerName} ({l.sellerPhone}) Â· {timeAgo(l.createdAt)}
+                  {l.category} · {l.zoneName} · By {l.sellerName} ({l.sellerPhone}) · {timeAgo(l.createdAt)}
                 </p>
                 {l.sellerUserId && (
                   <p className="text-[10px] font-extrabold text-faint mt-0.5">
-                    Owner: #{l.sellerUserId} Â· {l.sellerNameFromAccount || l.sellerName}
+                    Owner: #{l.sellerUserId} · {l.sellerNameFromAccount || l.sellerName}
                   </p>
                 )}
                 <p className="price font-bold text-xs mt-0.5" style={{ color: "var(--km-accent)" }}>

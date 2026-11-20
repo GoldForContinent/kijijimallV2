@@ -55,7 +55,7 @@ export function CatalogTab({ data, act }: { data: AData; act: (a: string, p?: Re
               </div>
               <p className="mt-1 text-[11px] text-quiet">
                 {t.count} active stores
-                {t.starters.length > 0 && <> Â· starters: {t.starters.slice(0, 3).join(", ")}â€¦</>}
+                {t.starters.length > 0 && <> · starters: {t.starters.slice(0, 3).join(", ")}…</>}
               </p>
             </li>
           ))}

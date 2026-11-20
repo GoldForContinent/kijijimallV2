@@ -95,7 +95,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
       }
       finish(json.data.user.role, json.data.user.name);
     } catch {
-      setError("Network problem — check your connection and try again.");
+      setError("Network problem. Check your connection and try again.");
       setBusy(false);
     }
   };
@@ -112,7 +112,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center py-10">
+    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
       {(busy || busyId !== null || success) && (
         <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-ink/55 backdrop-blur-sm">
           <div className="anim-pop flex flex-col items-center rounded-(--radius-xl) bg-surface px-8 py-8 shadow-2xl">
@@ -146,7 +146,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
               <span style={{ color: "var(--km-accent)" }}>delivered.</span>
             </h1>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-white/60">
-              Verified shops, hot food, water, neighbours selling nearby — delivered across your zone by trusted boda riders.
+              Verified shops, hot food, water, and neighbours selling nearby, all delivered across your zone by trusted boda riders.
             </p>
             <ul className="mt-8 space-y-3">
               {[
@@ -231,13 +231,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
                   />{" "}
                   Remember me
                 </label>
-                <a href="#" className="font-bold" style={{ color: "var(--km-accent)" }}>Forgot password?</a>
               </div>
-              <p className="-mt-1 text-[11px] text-faint">
-                {remember
-                  ? "Stay signed in on this device (admins still time out after 10 minutes of inactivity)."
-                  : "You’ll be signed out after 30 minutes of inactivity (10 minutes for admins)."}
-              </p>
               {error && <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>}
               <Button type="submit" size="lg" full disabled={busy}>
                 {busy ? (
@@ -249,7 +243,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
                 )}
               </Button>
               <p className="text-center text-[11px] text-faint">
-                Sign in with either your phone number or your email — same password.
+                Use your phone number or email address with the same password.
               </p>
             </form>
 
@@ -261,7 +255,7 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
             {/* demo users — only rendered when DEMO_LOGIN=true on the server */}
             {accounts.length > 0 && (
             <div className="mt-7 border-t border-edge pt-5">
-              <p className="mb-3 text-[10px] font-extrabold uppercase tracking-wider text-faint">Demo accounts — click to explore</p>
+              <p className="mb-3 text-[10px] font-extrabold uppercase tracking-wider text-faint">Quick sign in</p>
               <div className="space-y-2">
                 {accounts.map((a) => {
                   const info = ROLE_INFO[a.role] ?? ROLE_INFO.customer;
@@ -289,7 +283,6 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
             </div>
             )}
 
-            <p className="mt-4 text-center text-[10px] text-faint">Auth endpoint: /api/login · secured connection</p>
           </div>
         </div>
       </div>

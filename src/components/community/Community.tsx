@@ -163,11 +163,11 @@ export function MarketplaceClient({
         className="mt-8"
         eyebrow={zoneName}
         title={title ?? "Marketplace"}
-        sub={sub ?? "Neighbours selling near you. You deal directly — PataKaribu stays out of it."}
+        sub={sub ?? "Neighbours selling near you. You deal directly. PataKaribu stays out of it."}
         action={
           <Button onClick={() => setShowForm(!showForm)} size="lg" variant={showForm ? "outline" : "primary"}>
             {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {showForm ? "Close" : "Post an item — free"}
+            {showForm ? "Close" : "Post an item for free"}
           </Button>
         }
       />
@@ -270,7 +270,7 @@ export function MarketplaceClient({
                   <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
                 </a>
                 <button
-                  onClick={() => flash("Report received — we'll review within 24h")}
+                  onClick={() => flash("Report received. We'll review it within 24 hours.")}
                   className="tap flex items-center justify-center rounded-full border border-edge px-3 text-quiet transition hover:border-danger/40 hover:text-danger"
                   aria-label="Report listing"
                 >
@@ -305,11 +305,11 @@ export function MarketplaceClient({
           </Button>
         </div>
       ) : !hasMore && listings.length > 0 ? (
-        <p className="pb-6 text-center text-xs text-quiet">You&apos;re all caught up — {listings.length} posts in {zoneName}.</p>
+        <p className="pb-6 text-center text-xs text-quiet">You&apos;re all caught up. {listings.length} posts in {zoneName}.</p>
       ) : null}
 
       <p className="mb-6 text-xs text-quiet">
-        Posts stay on the board for 30 days, then roll off. Mark items as sold directly with the seller — it&apos;s
+        Posts stay on the board for 30 days, then roll off. Mark items as sold directly with the seller. It&apos;s
         your deal.
       </p>
 
@@ -355,7 +355,7 @@ export function PostForm({ onPosted }: { onPosted: (l: Listing) => void }) {
     });
     const data = await res.json();
     setBusy(false);
-    if (!data.ok) return setErr(data.error ?? "Could not post — try again.");
+    if (!data.ok) return setErr(data.error ?? "Could not post. Try again.");
     onPosted({
       id: data.id,
       title: title.trim(),
@@ -467,7 +467,7 @@ export function PostForm({ onPosted }: { onPosted: (l: Listing) => void }) {
       {err && <p className="mt-3 text-sm font-semibold text-danger">{err}</p>}
 
       <Button type="submit" size="lg" disabled={busy} className="mt-5">
-        {busy ? <Loader2 className="anim-spin h-4 w-4" /> : <Plus className="h-4 w-4" />} Post now — it&apos;s free
+        {busy ? <Loader2 className="anim-spin h-4 w-4" /> : <Plus className="h-4 w-4" />} Post now for free
       </Button>
     </form>
   );
@@ -571,7 +571,7 @@ export function HousingClient({ initial }: { initial: House[] }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
     } catch {
-      flash("Clipboard blocked — select and copy the link above.");
+      flash("Clipboard unavailable. Select and copy the link above.");
     }
   };
 
@@ -581,7 +581,7 @@ export function HousingClient({ initial }: { initial: House[] }) {
         className="mt-8"
         eyebrow="Verified rentals"
         title="Houses in your zone"
-        sub="Every listing is physically checked by PataKaribu before it goes live — no agent fees, no surprises."
+        sub="Every listing is physically checked by PataKaribu before it goes live. No agent fees, no surprises."
         action={
           <Button onClick={() => setShowForm(!showForm)} size="lg" variant={showForm ? "outline" : "primary"}>
             {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
@@ -611,7 +611,7 @@ export function HousingClient({ initial }: { initial: House[] }) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-display text-base font-extrabold">
-                Listing submitted — {posted.title}
+                Listing submitted: {posted.title}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-quiet">
                 Our team verifies it within 24 hours. Save this private link: it is how you add,
@@ -725,7 +725,7 @@ export function HousingForm({
     });
     const data = await res.json();
     setBusy(false);
-    if (!data.ok) return setErr(data.error ?? "Could not submit — try again.");
+    if (!data.ok) return setErr(data.error ?? "Could not submit. Try again.");
     onSubmitted({
       id: data.id,
       title: title.trim(),
@@ -851,7 +851,7 @@ export function HousingForm({
 
       <Field label={`Photos (${images.length}/${MAX_HOUSE_PHOTOS_ON_POST})`} className="mt-4">
         <p className="mt-1 text-[11px] leading-relaxed text-quiet">
-          Tap to add the rooms a tenant should see — cover first, then the rest of the tour. Tap again to
+          Tap to add the rooms a tenant should see. Add the cover first, then the rest of the tour. Tap again to
           remove. You can add more photos from your private manage link after posting.
         </p>
         <div className="mt-2 flex flex-wrap gap-2.5">
@@ -866,7 +866,7 @@ export function HousingForm({
                 onClick={() => toggleImage(p.url)}
                 disabled={!selected && atMax}
                 aria-pressed={selected}
-                aria-label={`${p.label}${selected ? " — selected" : ""}`}
+                aria-label={`${p.label}${selected ? ", selected" : ""}`}
                 className={cn(
                   "tap relative overflow-hidden rounded-(--radius-sm) ring-1 ring-edge transition",
                   selected
@@ -944,7 +944,7 @@ export function ViewingForm({ houseId, landlordName }: { houseId: number; landlo
         });
         const data = await res.json();
         setBusy(false);
-        if (!data.ok) return setErr(data.error ?? "Could not send — try again.");
+        if (!data.ok) return setErr(data.error ?? "Could not send. Try again.");
         setSent(true);
       }}
       className="space-y-3.5"

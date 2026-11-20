@@ -20,7 +20,7 @@ export function SectionsTab({ data, act }: { data: VData; act: Act }) {
           <SlidersHorizontal className="h-4 w-4" /> Menu sections
         </p>
         <p className="mt-1 text-xs text-quiet">
-          Courses customers scroll through â€” Starters, Mains, Drinks. Dishes sit under a section.
+          Courses customers scroll through, such as starters, mains, and drinks. Dishes sit under a section.
         </p>
 
         <div className="mt-3 space-y-2">

@@ -87,7 +87,7 @@ export function PharmacyFlow({
           </h2>
           <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-white/70">
             We are a licensed chemist. Medicines that need a prescription are dispensed only after a
-            pharmacist has reviewed your request — never straight off a shelf.
+            pharmacist has reviewed your request. Medicine is never taken straight off a shelf.
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2.5">
@@ -258,7 +258,7 @@ function ConsultForm({ store, mode }: { store: StoreBase; mode: "consult" | "pre
       setRef(json.ref);
       setBusy(false);
     } catch {
-      setErr("Network problem — nothing was sent.");
+      setErr("Network problem. Nothing was sent.");
       setBusy(false);
     }
   };
@@ -266,7 +266,7 @@ function ConsultForm({ store, mode }: { store: StoreBase; mode: "consult" | "pre
   const pickFile = (file: File | undefined) => {
     if (!file) return;
     if (file.size > 700_000) {
-      setErr("That photo is too large — keep it under 700KB.");
+      setErr("That photo is too large. Keep it under 700KB.");
       return;
     }
     const reader = new FileReader();
@@ -285,7 +285,7 @@ function ConsultForm({ store, mode }: { store: StoreBase; mode: "consult" | "pre
             <p className="font-display text-base font-extrabold">Request sent to the pharmacist</p>
             <p className="mt-1 text-sm leading-relaxed text-quiet">
               Your reference is{" "}
-              <span className="price font-extrabold text-body">{ref}</span>. Keep it — quote it if you call
+              <span className="price font-extrabold text-body">{ref}</span>. Keep it and quote it if you call
               the pharmacy. A pharmacist reviews requests in order and will call{" "}
               {phone || "you"} on {phone ? <span className="price">{phone}</span> : "your number"}.
             </p>
@@ -313,7 +313,7 @@ function ConsultForm({ store, mode }: { store: StoreBase; mode: "consult" | "pre
       </p>
       <p className="mt-1 text-xs leading-relaxed text-quiet">
         {mode === "consult"
-          ? "Tell us what is going on. The pharmacist reviews it and calls you back with what to take — no medicine is sold before that happens."
+          ? "Tell us what is going on. The pharmacist reviews it and calls you back with what to take. No medicine is sold before that happens."
           : "Snap a clear photo of the script. The pharmacist checks it against our shelf and dispenses what is safe and in stock."}
       </p>
 
@@ -407,8 +407,8 @@ function ConsultForm({ store, mode }: { store: StoreBase; mode: "consult" | "pre
           )}
         </Button>
         <p className="text-[11px] leading-relaxed text-faint">
-          This is a demo pharmacy. Nothing is dispensed without a pharmacist review, and in an emergency call
-          your nearest hospital — not a chat box.
+          Nothing is dispensed without a pharmacist&apos;s review. In an emergency, call your nearest
+          hospital, not a chat box.
         </p>
       </form>
     </Card>

@@ -46,7 +46,7 @@ export default async function CataloguePage() {
       <PageHead
         eyebrow={`${types.length} kinds of business`}
         title="Everything you can buy, eat, book or rent"
-        sub="Each kind runs its own way of ordering — groceries go in a cart, meals come off a menu, refills are one tap, and medicine always starts with a consultation."
+        sub="Each kind runs its own way of ordering. Groceries go in a cart, meals come off a menu, refills take seconds, and medicine always starts with a consultation."
       />
 
       {/* quick jump */}

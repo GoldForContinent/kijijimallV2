@@ -69,7 +69,7 @@ export function ProfilePanel({ user }: { user: ProfileUser }) {
       setSaved(true);
       router.refresh();
     } catch {
-      setError("Network problem â€” check your connection and try again.");
+      setError("Network problem. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -108,7 +108,7 @@ export function ProfilePanel({ user }: { user: ProfileUser }) {
         <div>
           <h3 className="text-sm font-extrabold">Personal details</h3>
           <p className="mt-0.5 text-xs text-quiet">
-            Keep this accurate â€” vendors and riders use it to reach you.
+            Keep this accurate. Vendors and riders use it to reach you.
           </p>
         </div>
 
@@ -177,7 +177,7 @@ export function ProfilePanel({ user }: { user: ProfileUser }) {
               className={inputCls}
             >
               <option value="" disabled>
-                Selectâ€¦
+                Select…
               </option>
               {SEX_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -194,7 +194,7 @@ export function ProfilePanel({ user }: { user: ProfileUser }) {
             <div>
               <p className="text-xs font-extrabold">How you sign in</p>
               <p className="mt-1 text-[11px] leading-relaxed text-quiet">
-                Use <b className="text-body">either</b> your phone number or your email â€” both work with
+                Use <b className="text-body">either</b> your phone number or your email. Both work with
                 the same password. Date of birth: <b className="text-body">{formatDob(form.dateOfBirth)}</b>.
               </p>
             </div>
@@ -208,7 +208,7 @@ export function ProfilePanel({ user }: { user: ProfileUser }) {
           <Button type="submit" size="lg" disabled={busy || !canSave}>
             {busy ? (
               <>
-                <Loader2 className="anim-spin h-4 w-4" /> Savingâ€¦
+                <Loader2 className="anim-spin h-4 w-4" /> Saving…
               </>
             ) : (
               <>

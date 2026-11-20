@@ -29,7 +29,7 @@ export function ShelfTab({ data, act }: { data: VData; act: Act }) {
 
   const setStock = async (p: VProduct, level: number) => {
     const ok = await act("productStock", { productId: p.id, level });
-    if (ok) flash(level === 0 ? `${p.name} marked sold out` : `${p.name} Â· ${level} in stock`);
+    if (ok) flash(level === 0 ? `${p.name} marked sold out` : `${p.name} · ${level} in stock`);
   };
 
   return (
@@ -40,7 +40,7 @@ export function ShelfTab({ data, act }: { data: VData; act: Act }) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search your shelfâ€¦"
+            placeholder="Search your shelf…"
             className={cn(inputCls, "mt-0 pl-11")}
           />
         </div>
@@ -83,7 +83,7 @@ export function ShelfTab({ data, act }: { data: VData; act: Act }) {
         <EmptyState
           icon={<Package className="h-6 w-6" />}
           title="Nothing on this shelf yet"
-          sub="Add your first item â€” name, price and the shelf it belongs to."
+          sub="Add your first item with a name, a price, and a shelf."
         />
       )}
 
@@ -101,7 +101,7 @@ export function ShelfTab({ data, act }: { data: VData; act: Act }) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold">{p.name}</p>
               <p className="text-[11px] text-quiet">
-                {p.categoryName || "General"} Â·{" "}
+                {p.categoryName || "General"} ·{" "}
                 <span className="price font-bold">{ksh(p.price)}</span>
               </p>
               <div className="mt-1.5 flex items-center gap-1.5">

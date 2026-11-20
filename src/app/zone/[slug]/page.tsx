@@ -91,7 +91,7 @@ export default function ZonePage() {
     <div className="p-6">
       <div className="mb-6">
         <h1 className="font-display text-2xl font-extrabold">
-          {zone.name} {county ? `— ${county.name} County` : ""}
+          {zone.name} {county ? `, ${county.name} County` : ""}
         </h1>
         <p className="mt-1 text-sm text-quiet">
           {county?.name ? `${county.name} County` : "Browse shops and listings in this zone"}

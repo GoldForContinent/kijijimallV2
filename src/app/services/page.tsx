@@ -31,5 +31,5 @@ export default async function ServicesPage() {
     createdAt: r.createdAt.toISOString(),
   }));
 
-  return <MarketplaceClient initial={listingData} zoneName={zone?.name ?? "Rafiki"} title="Services" sub="Neighbours offering services near you — fundis, salons, tutors, movers and more. Call them directly." />;
+  return <MarketplaceClient initial={listingData} zoneName={zone?.name ?? "Rafiki"} title="Services" sub="Neighbours offering services near you, including fundis, salons, tutors, and movers. Call them directly." />;
 }

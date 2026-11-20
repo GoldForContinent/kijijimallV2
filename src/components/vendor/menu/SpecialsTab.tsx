@@ -32,7 +32,7 @@ export function SpecialsTab({ data, act }: { data: VData; act: Act }) {
               <span className="price font-bold" style={{ color: "var(--km-accent)" }}>
                 {ksh(d.price)}
               </span>{" "}
-              Â· {d.sold}/{d.stockLimit} claimed
+              · {d.sold}/{d.stockLimit} claimed
             </p>
           </div>
           <span className="tint-accent shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold">Live</span>
@@ -55,7 +55,7 @@ export function SpecialsTab({ data, act }: { data: VData; act: Act }) {
           <select value={productId} onChange={(e) => setProductId(Number(e.target.value))} className={cn(inputCls, "mt-0")}>
             {data.products.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} â€” {ksh(p.price)}
+                {p.name} ({ksh(p.price)})
               </option>
             ))}
           </select>

@@ -346,7 +346,7 @@ export default async function StorePage({
                   Hot deals at {store.name}
                 </h2>
                 <p className="mt-0.5 text-xs text-quiet">
-                  {storeDeals.length} live offer{storeDeals.length === 1 ? "" : "s"} — all stock, no filtering.
+                  {storeDeals.length} live offer{storeDeals.length === 1 ? "" : "s"}. All stock, no filtering.
                 </p>
               </div>
             </div>

@@ -137,7 +137,7 @@ function Ticket({
         </span>
       </div>
       <p className="mt-1 text-xs font-semibold">
-        {o.customerName} <span className="font-normal text-quiet">Â· {mins}m ago</span>
+        {o.customerName} <span className="font-normal text-quiet">· {mins}m ago</span>
       </p>
       <div className="mt-2">
         <StatusPill order={o} />
@@ -147,7 +147,7 @@ function Ticket({
 
       {o.notes && (
         <p className="mt-2 rounded-(--radius-sm) bg-amber-50 p-2 text-[11px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-          ðŸ‘¨â€ðŸ³ {o.notes}
+          👨‍🍳 {o.notes}
         </p>
       )}
 
@@ -174,7 +174,7 @@ function Ticket({
               size="sm"
               full
             >
-              <Check className="h-4 w-4" /> {riders.length > 0 ? "Plated Â· ready" : "Mark ready"}
+              <Check className="h-4 w-4" /> {riders.length > 0 ? "Plated · ready" : "Mark ready"}
             </Button>
             <p className="text-center text-[10px] text-quiet">Rider can claim from the pool once ready</p>
           </div>
@@ -188,7 +188,7 @@ function Ticket({
 
         {o.status === "on_the_way" && (
           <p className="rounded-(--radius-sm) bg-mist/60 p-2.5 text-center text-[11px] font-bold text-quiet">
-            With the rider Â· OTP on handover
+            With the rider · OTP on handover
           </p>
         )}
       </div>

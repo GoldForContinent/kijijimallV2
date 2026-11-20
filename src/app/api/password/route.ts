@@ -125,7 +125,7 @@ export async function POST(req: Request) {
 
   if (!me.passwordHash) {
     return bad(
-      "This is a demo account with no password. Create your own account to set one.",
+      "This account doesn't have a password yet. Create your own account to set one.",
       403
     );
   }
@@ -136,7 +136,7 @@ export async function POST(req: Request) {
   }
   if (!isPasswordStrong(newPassword)) return bad("New password needs at least 8 characters.");
   if (verifyPassword(newPassword, me.passwordHash)) {
-    return bad("Your new password is the same as your current one — pick a different one.");
+    return bad("Your new password is the same as your current one. Pick a different one.");
   }
 
   /* Bump the session version so any other device signed in with the old

@@ -47,7 +47,7 @@ export function ReorderDashboard({ vendor }: { vendor: Vendor }) {
       setTab={setTab}
       sound={sound}
       setSound={setSound}
-      blurb="Built for refill trades — water, gas, charcoal, milk. Keep stock ready and fulfil by your delivery windows."
+      blurb="Built for refill trades like water, gas, charcoal, and milk. Keep stock ready and fulfil orders within your delivery windows."
       stats={[
         { icon: <Bell className="h-4 w-4" />, label: "To fulfil", value: String(toFulfil.length), hot: toFulfil.length > 0 },
         { icon: <CircleDollarSign className="h-4 w-4" />, label: "Today's sales", value: ksh(d.today.revenue) },
@@ -89,7 +89,7 @@ function QueueTab({ data, act }: { data: VData; act: Act }) {
         <EmptyState
           icon={<RotateCcw className="h-6 w-6" />}
           title="No refill orders waiting"
-          sub="New refill requests land here — assign a rider and pick a delivery window."
+          sub="New refill requests land here. Assign a rider and pick a delivery window."
         />
       )}
       {active.map((o) => (
@@ -215,7 +215,7 @@ function QueueCard({ o, riders, act }: { o: VOrder; riders: VData["riders"]; act
                 <Check className="h-4 w-4" /> Delivered
               </Button>
             </div>
-            {otpErr && <p className="mt-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">Code doesn&apos;t match — ask the customer again.</p>}
+            {otpErr && <p className="mt-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">Code doesn&apos;t match. Ask the customer again.</p>}
           </div>
         )}
       </div>
@@ -375,7 +375,7 @@ function WindowsTab({ data, act }: { data: VData; act: Act }) {
       <div className="mt-3 space-y-2">
         {windows.length === 0 && (
           <p className="rounded-(--radius-md) border border-dashed border-line2 p-3 text-center text-[11px] text-faint">
-            No windows yet — add at least one.
+            No windows yet. Add at least one.
           </p>
         )}
         {windows.map((w, i) => (

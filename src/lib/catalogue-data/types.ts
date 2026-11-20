@@ -3,7 +3,7 @@
 export type { BusinessGroup, FlowType };
 
 /* ==========================================================================
-   The business catalogue â€” one source of truth.
+   The business catalogue — one source of truth.
 
    Every trade we support is declared here once: its flow (which decides the
    dashboard and the storefront layout), its group (how it is presented on the
@@ -18,7 +18,7 @@ export interface CatalogueEntry {
   icon: string;
   flowType: FlowType;
   group: BusinessGroup;
-  /** shown on the signup picker â€” states the consequence of the choice */
+  /** shown on the signup picker — states the consequence of the choice */
   blurb: string;
   starterCategories: string[];
 }

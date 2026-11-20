@@ -41,7 +41,7 @@ export async function handleUserStatus(admin: AdminUser, body: Record<string, un
       .where(and(eq(users.role, "admin"), eq(users.status, "active"), sql`${users.id} <> ${input.id}`));
     if (Number(otherAdmins?.n ?? 0) === 0) {
       return NextResponse.json(
-        { ok: false, error: "This is the last active admin — promote another admin first" },
+        { ok: false, error: "This is the last active admin. Promote another admin first" },
         { status: 400 }
       );
     }
@@ -186,7 +186,7 @@ export async function handleUserRole(admin: AdminUser, body: Record<string, unkn
       .where(and(eq(users.role, "admin"), eq(users.status, "active"), sql`${users.id} <> ${userId}`));
     if (Number(otherAdmins?.n ?? 0) === 0) {
       return NextResponse.json(
-        { ok: false, error: "This is the last active admin — promote another admin first" },
+        { ok: false, error: "This is the last active admin. Promote another admin first" },
         { status: 400 }
       );
     }
@@ -263,7 +263,7 @@ export async function handleUserAnonymise(admin: AdminUser, body: Record<string,
       .where(and(eq(users.role, "admin"), eq(users.status, "active"), sql`${users.id} <> ${userId}`));
     if (Number(otherAdmins?.n ?? 0) === 0) {
       return NextResponse.json(
-        { ok: false, error: "This is the last active admin — promote another admin first" },
+        { ok: false, error: "This is the last active admin. Promote another admin first" },
         { status: 400 }
       );
     }
@@ -313,7 +313,7 @@ export async function handleUserDelete(admin: AdminUser, body: Record<string, un
       .where(and(eq(users.role, "admin"), eq(users.status, "active"), sql`${users.id} <> ${userId}`));
     if (Number(otherAdmins?.n ?? 0) === 0) {
       return NextResponse.json(
-        { ok: false, error: "This is the last active admin — promote another admin first" },
+        { ok: false, error: "This is the last active admin. Promote another admin first" },
         { status: 400 }
       );
     }

@@ -302,7 +302,7 @@ export default async function HomePage() {
               {settings.tagline}
             </h1>
             <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-white/60 md:text-sm">
-              Verified shops, hot food and water, neighbours selling nearby — delivered across {zoneName}.
+              Verified shops, hot food and water, and neighbours selling nearby, all delivered across {zoneName}.
             </p>
             <div className="mt-3.5 flex flex-wrap gap-2">
               <Button href="#stores" variant="accent">
@@ -339,7 +339,7 @@ export default async function HomePage() {
             <SectionHead
               eyebrow="Start here"
               title="What are you looking for?"
-              sub="Every kind of business orders its own way — pick a group to see them all."
+              sub="Every kind of business orders its own way. Pick a group to see them all."
               action={
                 <Button href="/catalogue" variant="outline" size="sm">
                   All business types <ArrowRight className="h-3.5 w-3.5" />
@@ -354,7 +354,7 @@ export default async function HomePage() {
 
         {has("reorder") && user && pastOrders.length > 0 && (
           <section aria-label="Order again">
-            <SectionHead eyebrow="Welcome back" title="Order again" sub="Your recent baskets, one tap away." />
+            <SectionHead eyebrow="Welcome back" title="Order again" sub="Your recent baskets, ready to reorder." />
             <div className="mt-5">
               <OrderAgain orders={pastOrders} />
             </div>
@@ -397,7 +397,7 @@ export default async function HomePage() {
             <SectionHead
               eyebrow="Book a pro"
               title="Services near you"
-              sub="Fundis, salons, laundry, tutors and movers — deal directly, no middleman."
+              sub="Fundis, salons, laundry, tutors and movers. Deal directly, no middleman."
               action={
                 <Button href="/marketplace" variant="outline" size="sm">
                   <Plus className="h-3.5 w-3.5" /> Offer a service
@@ -429,7 +429,7 @@ export default async function HomePage() {
             <SectionHead
               eyebrow="Moving soon?"
               title="Vacant houses near you"
-              sub="Every home is physically checked by PataKaribu before it goes live — no agent fees."
+              sub="Every home is physically checked by PataKaribu before it goes live. No agent fees."
               action={
                 <Button href="/housing" variant="outline" size="sm">
                   <Home className="h-3.5 w-3.5" /> See all houses
@@ -465,7 +465,7 @@ export default async function HomePage() {
             <SectionHead
               eyebrow="Neighbours"
               title="Community board"
-              sub="Deal directly, no middleman — PataKaribu stays out of it."
+              sub="Deal directly, no middleman. PataKaribu stays out of it."
               action={
                 <Button href="/marketplace" variant="outline" size="sm">
                   <Plus className="h-3.5 w-3.5" /> Post yours free

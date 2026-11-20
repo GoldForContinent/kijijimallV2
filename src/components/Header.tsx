@@ -557,7 +557,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
                         href="/login"
                         onGo={() => setMenuOpen(false)}
                         icon={<User2 className="h-4 w-4" />}
-                        label="Log in / demo accounts"
+                        label="Sign in"
                       />
                       <MenuItem
                         href="/wishlist"

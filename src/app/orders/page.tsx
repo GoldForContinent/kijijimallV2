@@ -116,7 +116,7 @@ export default async function OrdersPage({
       )}
 
       <p className="mt-7 mb-4 text-xs text-quiet">
-        Ordered as a guest? Use the tracking link from your order confirmation — it opens the order without an
+        Ordered as a guest? Use the tracking link from your order confirmation. It opens the order without an
         account.
       </p>
     </div>

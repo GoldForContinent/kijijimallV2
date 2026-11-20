@@ -175,7 +175,7 @@ export function useVendorData() {
       const res = await fetch("/api/vendor?t=" + Date.now(), { cache: "no-store" });
       return res.json();
     } catch {
-      return { ok: false, error: "Network problem — retrying…" };
+      return { ok: false, error: "Network problem. Retrying…" };
     }
   }, []);
 
@@ -229,7 +229,7 @@ export function useVendorData() {
       setErr(null);
       return true;
     } catch {
-      setErr("Network problem — action not saved.");
+      setErr("Network problem. Action not saved.");
       setTimeout(() => setErr(null), 3500);
       return false;
     }

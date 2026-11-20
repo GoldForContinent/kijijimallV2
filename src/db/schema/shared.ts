@@ -56,13 +56,13 @@ export const FLOW_TYPES = [
   "reorder", // one-tap repeat, delivery window
   "listing", // post â†’ enquiry â†’ deal direct (no cart)
   "housing", // list property â†’ viewing request â†’ verify
-  "pharmacy", // consult / prescription / ticket â€” never a free cart
+  "pharmacy", // consult / prescription / ticket — never a free cart
 ] as const;
 
 export type FlowType = (typeof FLOW_TYPES)[number];
 
 /* Business types are grouped by *intent* on the homepage and at signup, so a
-   person picking their trade sees "Sell products / Serve food / â€¦" rather
+   person picking their trade sees "Sell products / Serve food / …" rather
    than a wall of 28 names. */
 export const BUSINESS_GROUPS = [
   "shop", // Sell products

@@ -32,7 +32,7 @@ import { DealsTab } from "./shop/DealsTab";
 import { SettlementsTab } from "./shop/SettlementsTab";
 
 /* ==========================================================================
-   SHOP DASHBOARD â€” minimarts, dukas, bakeries, butchers, hardware, pharmacy.
+   SHOP DASHBOARD — minimarts, dukas, bakeries, butchers, hardware, pharmacy.
 
    The mental model is a *shelf*. Work is: keep stock counts true, keep prices
    right, fill orders fast. So the home tab is an inventory grid you can edit

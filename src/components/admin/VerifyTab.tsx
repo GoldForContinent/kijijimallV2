@@ -49,7 +49,7 @@ export function VerifyTab({ data, act }: { data: AData; act: (a: string, p?: Rec
           <div className="flex flex-wrap items-center justify-between gap-3">
             <PanelHead
               title="Store Verification & Merchant Onboarding"
-              sub="Self-serve signups land here as pending. Approved stores go live with badges on the homepage."
+              sub="New store signups land here as pending. Approved stores go live with badges on the homepage."
             />
             <FilterPills value={storeFilter} options={["pending", "approved", "rejected", "all"] as const} onChange={setStoreFilter} />
           </div>
@@ -67,9 +67,9 @@ export function VerifyTab({ data, act }: { data: AData; act: (a: string, p?: Rec
                       <StatusBadge status={s.status} />
                     </div>
                     <p className="mt-1 text-xs text-quiet">
-                      {s.typeName} Â· {s.zoneName} Â· Phone: {s.phone} Â· Applied {timeAgo(s.createdAt)}
+                      {s.typeName} · {s.zoneName} · Phone: {s.phone} · Applied {timeAgo(s.createdAt)}
                     </p>
-                    {s.tagline && <p className="mt-0.5 text-xs text-body italic">â€œ{s.tagline}â€</p>}
+                    {s.tagline && <p className="mt-0.5 text-xs text-body italic">“{s.tagline}”</p>}
                     {s.ownerName && (
                       <p className="mt-1 text-[11px] text-quiet">
                         Account Owner: <span className="font-semibold text-body">{s.ownerName}</span> ({s.ownerPhone})
@@ -84,14 +84,14 @@ export function VerifyTab({ data, act }: { data: AData; act: (a: string, p?: Rec
                           size="sm"
                           onClick={() => act("verifyStore", { id: s.id, badge: "verified" })}
                         >
-                          Approve Â· Verified
+                          Approve · Verified
                         </Button>
                         <Button
                           size="sm"
                           variant="ink"
                           onClick={() => act("verifyStore", { id: s.id, badge: "licensed" })}
                         >
-                          Approve Â· Licensed
+                          Approve · Licensed
                         </Button>
                       </>
                     )}
@@ -165,11 +165,11 @@ export function VerifyTab({ data, act }: { data: AData; act: (a: string, p?: Rec
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-quiet">
-                      {h.address} Â· {h.zoneName} Â· {h.bedrooms} bed, {h.bathrooms} bath Â· Rent:{" "}
-                      <span className="font-bold price text-body">{ksh(h.rent)}/mo</span> Â· Deposit: {ksh(h.deposit)}
+                      {h.address} · {h.zoneName} · {h.bedrooms} bed, {h.bathrooms} bath · Rent:{" "}
+                      <span className="font-bold price text-body">{ksh(h.rent)}/mo</span> · Deposit: {ksh(h.deposit)}
                     </p>
                     <p className="mt-0.5 text-xs text-quiet">
-                      Landlord: <span className="font-semibold text-body">{h.landlordName}</span> ({h.landlordPhone}) Â· Listed {timeAgo(h.createdAt)}
+                      Landlord: <span className="font-semibold text-body">{h.landlordName}</span> ({h.landlordPhone}) · Listed {timeAgo(h.createdAt)}
                     </p>
                     {h.amenities && h.amenities.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1">

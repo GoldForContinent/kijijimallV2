@@ -177,7 +177,7 @@ export function OrdersTab({
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by Order # (e.g. KM-8219), customer phone, or store nameâ€¦"
+          placeholder="Search by Order # (e.g. KM-8219), customer phone, or store name…"
           className="w-full bg-transparent text-xs font-medium outline-none placeholder:text-faint"
         />
         {search && (
@@ -207,7 +207,7 @@ export function OrdersTab({
                     <span className="rounded-full bg-mist px-2 py-0.5 text-[10px] font-bold text-quiet uppercase">
                       {o.flowType}
                     </span>
-                    <span className="text-xs text-quiet font-medium">Â· {timeAgo(o.createdAt)}</span>
+                    <span className="text-xs text-quiet font-medium">· {timeAgo(o.createdAt)}</span>
                   </div>
                   <p className="mt-0.5 text-xs text-body">
                     <span className="font-bold">{o.storeName}</span>
@@ -251,9 +251,9 @@ export function OrdersTab({
                   <div className="grid gap-4 md:grid-cols-2">
                     <div>
                       <p className="font-extrabold uppercase tracking-wider text-quiet text-[10px]">Customer & Destination</p>
-                      <p className="mt-1 font-bold text-body">{o.customerName} Â· {o.customerPhone}</p>
+                      <p className="mt-1 font-bold text-body">{o.customerName} · {o.customerPhone}</p>
                       <p className="text-quiet mt-0.5">{o.address || "No gate address provided"}</p>
-                      {o.notes && <p className="mt-1 text-quiet italic">Note: â€œ{o.notes}â€</p>}
+                      {o.notes && <p className="mt-1 text-quiet italic">Note: “{o.notes}”</p>}
 
                       <p className="mt-3 font-extrabold uppercase tracking-wider text-quiet text-[10px]">
                         Rider & Logistics
@@ -277,7 +277,7 @@ export function OrdersTab({
                           defaultValue={o.riderId ?? ""}
                           className="rounded-full border border-edge bg-surface px-3 py-1 text-xs font-bold outline-none"
                         >
-                          <option value="">Select rider to assignâ€¦</option>
+                          <option value="">Select rider to assign…</option>
                           {data.riders.map((r) => (
                             <option key={r.id} value={r.id}>
                               {r.name} ({r.zoneName}) - {r.activeJobs} jobs
@@ -415,7 +415,7 @@ export function OrdersTab({
             â† Prev
           </button>
           <span className="text-xs font-bold text-quiet">
-            Page {page} of {pagination.totalPages} &nbsp;Â·&nbsp; {pagination.total} total orders
+            Page {page} of {pagination.totalPages} &nbsp;·&nbsp; {pagination.total} total orders
           </span>
           <button
             onClick={() => setPage(Math.min(pagination.totalPages, page + 1))}
@@ -452,7 +452,7 @@ export function OrdersTab({
               <textarea
                 value={overrideReason}
                 onChange={(e) => setOverrideReason(e.target.value)}
-                placeholder="e.g. Verified customer ID and physical handoff via rider call. Customer phone dead."
+                placeholder="e.g. Customer verified by ID at handoff"
                 rows={3}
                 className="admin-in text-xs w-full"
               />
@@ -471,7 +471,7 @@ export function OrdersTab({
                   if (ok) setOverrideModal(null);
                 }}
               >
-                {busy ? "Authorizingâ€¦" : "Authorize & Mark Delivered"}
+                {busy ? "Authorizing…" : "Authorize & Mark Delivered"}
               </Button>
               <Button variant="outline" onClick={() => setOverrideModal(null)}>
                 Cancel
@@ -499,7 +499,7 @@ export function OrdersTab({
                 ))}
               </select>
               <Button onClick={handleBulkApply} disabled={busy} size="sm">
-                {busy ? "Applyingâ€¦" : "Apply to selected"}
+                {busy ? "Applying…" : "Apply to selected"}
               </Button>
             </div>
           </div>

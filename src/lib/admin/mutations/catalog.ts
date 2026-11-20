@@ -129,7 +129,7 @@ export async function handleZoneAdd(admin: AdminUser, body: Record<string, unkno
   if (existing[0]) return NextResponse.json({ ok: false, error: "Zone already exists" }, { status: 400 });
   const [zone] = await db
     .insert(zones)
-    .values({ name: input.name, countyId, slug, description: "New zone — onboarding soon." })
+    .values({ name: input.name, countyId, slug, description: "New zone. Onboarding soon." })
     .returning();
   await auditAdminAction(admin, "zoneAdd", "zone", zone.id, { name: input.name, slug, countyId });
   return ok();

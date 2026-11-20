@@ -125,7 +125,7 @@ export function Footer({
             <div>
               <p className="font-display text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/40">Community</p>
               <ul className="mt-4 space-y-2.5 text-sm">
-                <li className="flex items-center gap-2.5"><Tag className="h-3.5 w-3.5 text-white/35" /><FooterLink href="/marketplace">Marketplace — buy & sell</FooterLink></li>
+                <li className="flex items-center gap-2.5"><Tag className="h-3.5 w-3.5 text-white/35" /><FooterLink href="/marketplace">Buy and sell</FooterLink></li>
                 <li className="flex items-center gap-2.5"><HomeIcon className="h-3.5 w-3.5 text-white/35" /><FooterLink href="/housing">Verified houses</FooterLink></li>
                 <li className="flex items-center gap-2.5"><Store className="h-3.5 w-3.5 text-white/35" /><FooterLink href="/login">Open your store</FooterLink></li>
                 <li className="flex items-center gap-2.5"><Bike className="h-3.5 w-3.5 text-white/35" /><span>Boda delivery network</span></li>

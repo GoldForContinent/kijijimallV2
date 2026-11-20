@@ -68,7 +68,7 @@ export function CartDrawer() {
                 </span>
                 <p className="font-display text-base font-bold">Basket is empty</p>
                 <p className="text-sm text-quiet">
-                  Fill it up from a store near you — delivery takes about 30 minutes.
+                  Fill it up from a store near you. Delivery takes about 30 minutes.
                 </p>
                 <Button href="/#stores" onClick={() => setOpen(false)} variant="ink" size="lg" className="mt-2">
                   Browse stores
@@ -156,7 +156,7 @@ export function CartDrawer() {
                 <footer className="border-t border-edge bg-mist/40 px-5 py-4">
                   {firstLine && (firstLine.minOrder ?? 0) > subtotal && (
                     <p className="mb-2.5 text-xs font-semibold text-accent">
-                      Minimum order {ksh(firstLine.minOrder ?? 0)} — add{" "}
+                      Minimum order is {ksh(firstLine.minOrder ?? 0)}. Add{" "}
                       {ksh((firstLine.minOrder ?? 0) - subtotal)} more.
                     </p>
                   )}

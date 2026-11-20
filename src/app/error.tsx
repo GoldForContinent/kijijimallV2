@@ -26,7 +26,7 @@ export default function ErrorPage({
       </span>
       <h1 className="font-display text-xl font-extrabold tracking-tight">This page couldn&apos;t be loaded</h1>
       <p className="max-w-sm text-sm leading-relaxed text-quiet">
-        The mtaani network hiccuped. It&apos;s almost never your phone&apos;s fault — try again, or hop back to the
+        We couldn&apos;t load this page. Please try again, or go back to the
         homepage.
       </p>
       <div className="mt-2 flex gap-3">
@@ -37,7 +37,6 @@ export default function ErrorPage({
           <Home className="h-4 w-4" /> Home
         </Button>
       </div>
-      {error.digest && <p className="text-[11px] text-faint">Error ref: {error.digest}</p>}
     </div>
   );
 }

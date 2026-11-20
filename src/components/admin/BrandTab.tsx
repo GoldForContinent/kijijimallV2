@@ -31,7 +31,7 @@ export function BrandTab({ data, act }: { data: AData; act: (a: string, p?: Reco
         <PanelHead title="Identity & Contact" sub="Customer-facing brand details and localized support channel." />
         <Input label="Site name" value={f.siteName} onChange={(v) => setF({ ...f, siteName: v })} />
         <Input label="Tagline" value={f.tagline} onChange={(v) => setF({ ...f, tagline: v })} />
-        <Input label="Support WhatsApp (254â€¦)" value={f.whatsapp} onChange={(v) => setF({ ...f, whatsapp: v })} />
+        <Input label="Support WhatsApp (254…)" value={f.whatsapp} onChange={(v) => setF({ ...f, whatsapp: v })} />
         <Input label="M-Pesa Till / Paybill #" value={f.mpesaTill} onChange={(v) => setF({ ...f, mpesaTill: v })} />
         <Input label="Footer Note" value={f.footerNote} onChange={(v) => setF({ ...f, footerNote: v })} multiline />
       </Card>
@@ -59,7 +59,7 @@ export function BrandTab({ data, act }: { data: AData; act: (a: string, p?: Reco
 
         <div className="pt-2">
           <Button type="submit" full disabled={busy}>
-            {busy ? "Saving settingsâ€¦" : saved ? "Saved live âœ“" : "Save Brand Settings"}
+            {busy ? "Saving settings…" : saved ? "Saved live ✓" : "Save Brand Settings"}
           </Button>
         </div>
       </Card>

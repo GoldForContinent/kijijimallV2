@@ -55,7 +55,7 @@ export function OrderTimeline({
         statusLog: [...prev.statusLog, { status: "cancelled", at: new Date().toISOString(), note: "Cancelled by customer" }],
       }));
     } catch {
-      setCancelError("Network problem — check your connection and try again.");
+      setCancelError("Network problem. Check your connection and try again.");
     } finally {
       setCancelling(false);
     }
@@ -157,7 +157,7 @@ export function OrderTimeline({
                           {step === "accepted" && "Store is packing your items…"}
                           {step === "preparing" && "The kitchen is on it…"}
                           {step === "ready" && "Handing over to your rider…"}
-                          {step === "on_the_way" && "Rider is on the road — keep your phone close."}
+                          {step === "on_the_way" && "Rider is on the road. Keep your phone close."}
                         </p>
                       )}
                     </div>
@@ -181,7 +181,7 @@ export function OrderTimeline({
               />
               <div className="relative">
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/50">
-                  Delivery code — tell your rider
+                  Delivery code: tell your rider
                 </p>
                 <p
                   className="font-display price mt-1.5 text-3xl font-extrabold tracking-[0.35em]"

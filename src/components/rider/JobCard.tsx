@@ -139,7 +139,7 @@ export function JobCard({
 
       {job.status === "delivered" && (
         <div className="mt-3 flex items-center justify-center gap-1.5 rounded-(--radius-sm) bg-emerald-50 p-2 text-xs font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-          <CheckCircle2 className="h-4 w-4" /> Delivered — job complete
+          <CheckCircle2 className="h-4 w-4" /> Delivered. Job complete
         </div>
       )}
     </Card>

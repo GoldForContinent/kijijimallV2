@@ -70,7 +70,7 @@ export async function POST(req: Request) {
   void notifyByPhone(
     result.customerPhone,
     "Order placed",
-    `${result.storeName} — ${result.orderNo} — KSh ${result.total}. We'll update you as it moves.`,
+    `${result.storeName} order ${result.orderNo}, KSh ${result.total}. We'll update you as it moves.`,
     `/order/${result.orderId}?t=${result.token}`
   );
 

@@ -48,7 +48,7 @@ export function OrdersPanel({ phone }: { phone: string }) {
           else setError(json.error ?? "Could not load your orders.");
         }
       } catch {
-        if (!cancelled) setError("Network problem â€” check your connection.");
+        if (!cancelled) setError("Network problem. Check your connection.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -95,7 +95,7 @@ export function OrdersPanel({ phone }: { phone: string }) {
                 <Link href={`/order/${o.id}`} className="tap card-hover flex items-center justify-between gap-3 rounded-(--radius-md) border border-edge bg-surface p-4">
                   <div className="min-w-0">
                     <p className="price text-sm font-extrabold">{o.orderNo}</p>
-                    <p className="mt-0.5 truncate text-xs text-quiet">{o.storeName} Â· {new Date(o.createdAt).toLocaleDateString()}</p>
+                    <p className="mt-0.5 truncate text-xs text-quiet">{o.storeName} · {new Date(o.createdAt).toLocaleDateString()}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <span className="price text-sm font-extrabold">KSh {o.total}</span>

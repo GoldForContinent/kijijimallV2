@@ -22,7 +22,7 @@ export function VerticalsTab({ data, act }: { data: AData; act: (a: string, p?: 
           onClick={() => setSubTab("kitchen")}
           className="flex items-center gap-1.5"
         >
-          <ChefHat className="h-3.5 w-3.5" /> Kitchen Rail & SLAs ({data.kitchenOrders.length} tickets)
+          <ChefHat className="h-3.5 w-3.5" /> Kitchen orders ({data.kitchenOrders.length} orders)
           {data.stats.delayedKitchenOrders > 0 && (
             <span className="price ml-1 rounded-full bg-rose-500 px-1.5 text-[10px] font-extrabold text-white">
               {data.stats.delayedKitchenOrders} delayed
@@ -56,8 +56,8 @@ export function VerticalsTab({ data, act }: { data: AData; act: (a: string, p?: 
       {subTab === "kitchen" && (
         <Card className="p-5">
           <PanelHead
-            title="Kitchen Line & Food SLA Monitor"
-            sub="Active restaurant & cafÃ© tickets. The binding constraint in food is time. Flag overdue tickets and throttle busy kitchens."
+            title="Kitchen orders"
+            sub="Active restaurant and cafe tickets. See orders that are running late."
           />
 
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -71,14 +71,14 @@ export function VerticalsTab({ data, act }: { data: AData; act: (a: string, p?: 
               icon={<Timer className="h-4 w-4" />}
               label="Delayed Tickets"
               value={String(data.stats.delayedKitchenOrders)}
-              sub={data.stats.delayedKitchenOrders > 0 ? "Exceeded prep target" : "All within SLA"}
+              sub={data.stats.delayedKitchenOrders > 0 ? "Exceeded prep target" : "On time"}
               hot={data.stats.delayedKitchenOrders > 0}
             />
             <Tile
               icon={<Clock className="h-4 w-4" />}
-              label="Average Prep SLA"
+              label="Average prep time"
               value="20 mins"
-              sub="Standard kitchen SLA"
+              sub="Target prep time"
             />
           </div>
 
@@ -111,7 +111,7 @@ export function VerticalsTab({ data, act }: { data: AData; act: (a: string, p?: 
                     </div>
 
                     <p className="mt-1 text-xs text-quiet">
-                      Customer: <span className="font-bold text-body">{k.customerName}</span> ({k.customerPhone}) Â· Placed {timeAgo(k.createdAt)}
+                      Customer: <span className="font-bold text-body">{k.customerName}</span> ({k.customerPhone}) · Placed {timeAgo(k.createdAt)}
                     </p>
 
                     <div className="mt-2 text-xs">
@@ -181,7 +181,7 @@ export function VerticalsTab({ data, act }: { data: AData; act: (a: string, p?: 
                     <td className="py-3 font-bold text-body">
                       <div>{v.housingTitle}</div>
                       <div className="text-[11px] font-normal text-quiet">
-                        {v.address} Â· Landlord: {v.landlordName} ({v.landlordPhone})
+                        {v.address} · Landlord: {v.landlordName} ({v.landlordPhone})
                       </div>
                     </td>
                     <td className="py-3 font-medium">
@@ -277,7 +277,7 @@ export function VerticalsTab({ data, act }: { data: AData; act: (a: string, p?: 
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-quiet">
-                      Customer: <span className="font-bold text-body">{ro.customerName}</span> ({ro.customerPhone}) Â· Address: {ro.address || "Gate delivery"}
+                      Customer: <span className="font-bold text-body">{ro.customerName}</span> ({ro.customerPhone}) · Address: {ro.address || "Gate delivery"}
                     </p>
                     <div className="mt-2 text-xs">
                       <span className="text-[10px] font-extrabold uppercase tracking-wider text-quiet">Refill Items: </span>

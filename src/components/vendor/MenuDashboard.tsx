@@ -31,7 +31,7 @@ import { SectionsTab } from "./menu/SectionsTab";
 import { SpecialsTab } from "./menu/SpecialsTab";
 
 /* ==========================================================================
-   MENU DASHBOARD â€” restaurants, cafÃ©s, kibandas, caterers, home cooks.
+   MENU DASHBOARD — restaurants, cafés, kibandas, caterers, home cooks.
 
    The mental model is a *kitchen line*, not a shelf. Food is cooked to order,
    stocks don't run out mid-service, and the binding constraint is time. So the
@@ -70,7 +70,7 @@ export function MenuDashboard({ vendor }: { vendor: Vendor }) {
       setTab={setTab}
       sound={sound}
       setSound={setSound}
-      blurb="Work the pass left to right â€” accept, cook, hand off. Flip busy mode when the kitchen backs up."
+      blurb="Work through orders from left to right. Accept, cook, and hand off. Turn on busy mode when the kitchen is backed up."
       stats={[
         { icon: <ChefHat className="h-4 w-4" />, label: "On the pass", value: String(cooking.length), hot: cooking.length > 0 },
         { icon: <CircleDollarSign className="h-4 w-4" />, label: "Today's takings", value: ksh(d.today.revenue) },

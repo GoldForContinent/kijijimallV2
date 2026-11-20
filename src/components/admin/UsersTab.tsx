@@ -564,7 +564,7 @@ function UserDrawer({
             {u.statusReason && (
               <Notice icon={<AlertTriangle className="h-4 w-4" />} tone="warn">
                 {u.statusReason}
-                {u.suspendedUntil ? ` — lifts ${new Date(u.suspendedUntil).toLocaleDateString()}` : ""}
+                {u.suspendedUntil ? `, lifts ${new Date(u.suspendedUntil).toLocaleDateString()}` : ""}
               </Notice>
             )}
 
@@ -573,7 +573,7 @@ function UserDrawer({
                 <Detail label="Email" value={u.email ?? "—"} />
                 <Detail label="Phone" value={u.phone} />
                 <Detail label="Username" value={u.username ? `@${u.username}` : "—"} />
-                <Detail label="Has password" value={u.hasPassword ? "Yes" : "No (demo account)"} />
+                <Detail label="Has password" value={u.hasPassword ? "Yes" : "Not set"} />
                 <Detail label="Joined" value={new Date(u.createdAt).toLocaleDateString()} />
                 <Detail label="Last login" value={u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "never"} />
                 <Detail label="Failed logins" value={String(u.failedLoginCount)} />
@@ -695,8 +695,7 @@ function UserDrawer({
                 {mode === "password" && (
                   <div className="mt-3 rounded-(--radius-md) border border-edge bg-surface2 p-3">
                     <p className="text-xs text-quiet">
-                      There is no email provider yet, so set a temporary password here and pass it on. The account is
-                      signed out everywhere and must change it at next sign-in.
+                      Set a temporary password and ask the customer to change it when they next log in.
                     </p>
                     <div className="mt-2 flex gap-2">
                       <input
@@ -811,7 +810,7 @@ function UserDrawer({
 
             {/* activity */}
             <Card className="p-4">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-quiet">Sign-in activity</p>
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-quiet">Login history</p>
               <div className="mt-2 space-y-1">
                 {detail?.logins.slice(0, 8).map((l) => (
                   <div key={l.id} className="flex items-center justify-between gap-2 text-xs">
@@ -821,7 +820,7 @@ function UserDrawer({
                     <span className="text-quiet">{l.ip ?? "—"} · {timeAgo(l.createdAt)}</span>
                   </div>
                 ))}
-                {detail?.logins.length === 0 && <p className="text-xs text-quiet">No sign-in attempts recorded yet.</p>}
+                {detail?.logins.length === 0 && <p className="text-xs text-quiet">No login history yet.</p>}
               </div>
             </Card>
 

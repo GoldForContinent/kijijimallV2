@@ -149,7 +149,7 @@ export function AccountClient({
     try {
       await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
     } catch {
-      /* still show success â€” the cookie may already be expired */
+      /* still show success — the cookie may already be expired */
     }
     setSignedOut(true);
     window.setTimeout(() => {
@@ -173,7 +173,7 @@ export function AccountClient({
             ) : (
               <>
                 <Loader2 className="anim-spin h-10 w-10" style={{ color: "var(--km-primary)" }} />
-                <p className="font-display mt-4 text-lg font-extrabold">Signing you outâ€¦</p>
+                <p className="font-display mt-4 text-lg font-extrabold">Signing you out…</p>
               </>
             )}
           </div>
@@ -279,7 +279,7 @@ export function AccountClient({
                 className="tap mt-3 flex w-full items-center gap-2.5 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold text-destructive transition hover:bg-rose-50 dark:hover:bg-rose-500/10 disabled:opacity-60"
               >
                 {signingOut ? <Loader2 className="anim-spin h-4 w-4" /> : <LogOut className="h-4 w-4" />}
-                {signingOut ? "Signing outâ€¦" : "Sign out"}
+                {signingOut ? "Signing out…" : "Sign out"}
               </button>
             </nav>
           </aside>

@@ -100,7 +100,7 @@ export function OrderTracker({ orderId, token }: { orderId: number; token?: stri
         setData(json.data);
         setErr(null);
       } catch {
-        setErr("Network problem — retrying…");
+        setErr("Network problem. Retrying…");
       }
     };
     go();
@@ -284,11 +284,11 @@ export function OrderTracker({ orderId, token }: { orderId: number; token?: stri
               {etaMinutes == null
                 ? "—"
                 : etaMinutes <= 10
-                  ? `~${etaMinutes} min — nearly there`
+                  ? `~${etaMinutes} min, nearly there`
                   : `~${etaMinutes} min`}
             </p>
             {distKm != null && distKm < 0.2 && (
-              <p className="mt-0.5 text-[10px] font-bold text-emerald-600">Rider is at your gate — share the code</p>
+              <p className="mt-0.5 text-[10px] font-bold text-emerald-600">Rider is at your gate. Share the code</p>
             )}
           </div>
         </div>
@@ -335,7 +335,7 @@ export function OrderTracker({ orderId, token }: { orderId: number; token?: stri
 
         {data?.order.status === "delivered" && (
           <p className="mt-3 flex items-center gap-2 rounded-(--radius-md) bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-            <CheckCircle2 className="h-4 w-4" /> Delivered — thank you!
+            <CheckCircle2 className="h-4 w-4" /> Delivered. Thank you!
           </p>
         )}
       </div>

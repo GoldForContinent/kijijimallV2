@@ -102,7 +102,7 @@ export default function CountiesPage() {
         </table>
       </div>
       {showModal && (
-        <p className="mt-4 text-sm text-quiet">Deletion needs admin confirmation — use the admin API.</p>
+        <p className="mt-4 text-sm text-quiet">Deletion requires admin confirmation.</p>
       )}
     </div>
   );

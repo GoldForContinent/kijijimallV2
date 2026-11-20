@@ -86,7 +86,7 @@ export async function handleAgreementVersion(admin: AdminUser, body: Record<stri
        signed vendors accepted, so only drafts are editable. */
     if (!existing[0].isDraft) {
       return NextResponse.json(
-        { ok: false, error: "A published version cannot be edited — create a new version instead" },
+        { ok: false, error: "A published version cannot be edited. Create a new version instead" },
         { status: 400 }
       );
     }

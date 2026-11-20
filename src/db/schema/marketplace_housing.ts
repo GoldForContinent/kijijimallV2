@@ -8,13 +8,13 @@ export const listings = pgTable("listings", {
   description: text("description"),
   price: integer("price").notNull(),
   /* "item" (marketplace, farm produce, livestock) or "service" (fundi,
-     salon, tutoringâ€¦). Services get their own homepage section and their
-     cards read differently â€” a rate and a coverage area, not a price tag. */
+     salon, tutoring…). Services get their own homepage section and their
+     cards read differently — a rate and a coverage area, not a price tag. */
   kind: text("kind", { enum: ["item", "service"] }).notNull().default("item"),
   category: text("category").notNull(),
   condition: text("condition").notNull().default("Used"),
   image: text("image"),
-  /* services only: e.g. "From KSh 500/hr Â· Rafiki + 3km" */
+  /* services only: e.g. "From KSh 500/hr · Rafiki + 3km" */
   rateNote: text("rate_note"),
   zoneId: integer("zone_id").references(() => zones.id).notNull(),
   sellerName: text("seller_name").notNull(),
@@ -86,7 +86,7 @@ export const housing = pgTable("housing", {
 });
 
 /* A house's photo tour: outside, sitting room, bedrooms, kitchen, bathroom.
-   Same shape as servicePhotos â€” one row per photo, so the landlord can add,
+   Same shape as servicePhotos — one row per photo, so the landlord can add,
    caption, reorder or retire pictures without touching the listing itself. */
 export const housingPhotos = pgTable("housing_photos", {
   id: serial("id").primaryKey(),

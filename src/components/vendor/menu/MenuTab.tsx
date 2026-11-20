@@ -42,7 +42,7 @@ export function MenuTab({ data, act }: { data: VData; act: Act }) {
         <EmptyState
           icon={<ChefHat className="h-6 w-6" />}
           title="Your menu is empty"
-          sub="Add your first dish â€” give it a price, a course and any add-ons."
+          sub="Add your first dish with a price, a course, and any add-ons."
         />
       )}
 
@@ -107,7 +107,7 @@ export function MenuTab({ data, act }: { data: VData; act: Act }) {
 function optionSummary(p: VProduct): string | null {
   const opts = p.options;
   if (!opts || opts.length === 0) return null;
-  return opts.map((o) => `${o.label} (${o.choices.length})`).join(" Â· ");
+  return opts.map((o) => `${o.label} (${o.choices.length})`).join(" · ");
 }
 
 function AddDishForm({ data, act, onDone }: { data: VData; act: Act; onDone: () => void }) {
@@ -177,7 +177,7 @@ function AddDishForm({ data, act, onDone }: { data: VData; act: Act; onDone: () 
   );
 }
 
-/* Full dish editor with add-ons â€” the restaurant-specific superpower. */
+/* Full dish editor with add-ons — the restaurant-specific superpower. */
 function DishForm({
   p,
   data,

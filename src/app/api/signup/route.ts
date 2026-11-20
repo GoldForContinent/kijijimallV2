@@ -123,7 +123,7 @@ export async function POST(req: Request) {
   if (!/^[a-z0-9_]+$/.test(username))
     return bad("Username can use letters, numbers and underscore only.");
   if (phone.length < 10) return bad("Enter a valid phone number, e.g. 0722 123 456.");
-  if (!email) return bad("Enter your email address — you'll use it to sign in.");
+  if (!email) return bad("Enter your email address. You'll use it to sign in.");
   if (!isValidEmail(email)) return bad("That email doesn't look right.");
   if (!isSex(sex)) return bad("Select your sex so we can complete your profile.");
   const age = ageFromDob(dateOfBirth);
@@ -175,7 +175,7 @@ export async function POST(req: Request) {
         .orderBy(asc(zones.id))
         .limit(1);
     }
-    if (!zone) return bad("No active zones yet — ask an admin to open one.", 409);
+    if (!zone) return bad("No active zones yet. Ask an admin to open one.", 409);
   }
 
   /* ---------- create the account ---------- */

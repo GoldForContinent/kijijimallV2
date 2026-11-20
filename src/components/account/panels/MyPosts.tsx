@@ -92,9 +92,9 @@ export function MyPosts({ userId, phone, name }: { userId: number; phone: string
       setOpenForm(false);
       setForm({ title: "", description: "", price: "", category: "Other", condition: "Used", image: "", isNegotiable: false, sellerPhone: phone, sellerName: name });
       await loadPosts();
-      setToast("Post listed â€” neighbours can contact you");
+      setToast("Post listed. Neighbours can contact you");
     } catch {
-      setToast("Network error â€” check your connection");
+      setToast("Network error. Check your connection");
     } finally {
       setSubmitting(false);
     }
@@ -109,7 +109,7 @@ export function MyPosts({ userId, phone, name }: { userId: number; phone: string
         </Button>
       </div>
       <p className="text-sm text-quiet">
-        Post things you are selling â€” neighbours can call or WhatsApp you directly. PataKaribu is not party to the deal.
+        Post things you are selling. Neighbours can call or WhatsApp you directly. PataKaribu is not part of the deal.
       </p>
 
       {loading ? (
@@ -120,7 +120,7 @@ export function MyPosts({ userId, phone, name }: { userId: number; phone: string
         <Card className="p-8 text-center">
           <Flag className="mx-auto h-10 w-10 text-faint" />
           <h3 className="mt-3 font-display text-lg font-extrabold">No posts yet</h3>
-          <p className="mt-1 text-sm text-quiet">Tap â€œNew postâ€ to list something you are selling.</p>
+          <p className="mt-1 text-sm text-quiet">Tap “New post” to list something you are selling.</p>
         </Card>
       ) : (
         <div className="grid gap-4">
@@ -135,7 +135,7 @@ export function MyPosts({ userId, phone, name }: { userId: number; phone: string
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold truncate">{p.title}</p>
-                <p className="text-[11px] text-quiet truncate">{p.category} Â· {p.condition} Â· KSh {p.price}</p>
+                <p className="text-[11px] text-quiet truncate">{p.category} · {p.condition} · KSh {p.price}</p>
                 <div className="mt-2 flex items-center gap-2">
                   <span className={`text-[10px] font-bold rounded-full px-2 py-0.5 ${p.isSold ? "bg-rose-50 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400"}`}>
                     {p.isSold ? "Sold" : p.isActive ? "Active" : "Inactive"}
@@ -273,7 +273,7 @@ export function MyPosts({ userId, phone, name }: { userId: number; phone: string
                 {submitting ? (
                   <span className="flex items-center gap-2">
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-transparent border-t-current" />
-                    Listingâ€¦
+                    Listing…
                   </span>
                 ) : (
                   "List item"

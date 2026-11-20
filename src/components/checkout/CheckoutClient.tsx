@@ -107,7 +107,7 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
       clear();
     } catch {
       setPhase("form");
-      setErr("Network error — check your connection and try again.");
+      setErr("Network error. Check your connection and try again.");
     }
   };
 
@@ -131,7 +131,7 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
         <div className="tint mt-5 flex items-center gap-2.5 rounded-(--radius-md) px-5 py-4 text-sm font-bold">
           <PackageCheck className="h-4 w-4" />
           Delivery code
-          <span className="text-xs font-semibold opacity-70">— shown on your tracking page</span>
+          <span className="text-xs font-semibold opacity-70">Shown on your tracking page</span>
         </div>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Button href={`/order/${placed.id}?t=${encodeURIComponent(placed.token)}`} size="lg">
@@ -269,7 +269,7 @@ export function CheckoutClient({ prefill }: { prefill: { name: string; phone: st
       )}
       {belowMin && !err && (
         <p className="mt-4 flex items-center gap-2 rounded-(--radius-md) bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-          <AlertTriangle className="h-4 w-4 shrink-0" /> Minimum order {ksh(minOrder)} — add a bit more.
+          <AlertTriangle className="h-4 w-4 shrink-0" /> Minimum order is {ksh(minOrder)}. Please add a bit more.
         </p>
       )}
 

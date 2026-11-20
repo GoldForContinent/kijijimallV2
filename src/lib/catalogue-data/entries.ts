@@ -167,7 +167,7 @@ export const CATALOGUE: CatalogueEntry[] = [
     starterCategories: ["Starters", "Mains", "Drinks"],
   },
   {
-    name: "CafÃ© & coffee",
+    name: "Café & coffee",
     slug: "cafe",
     icon: "coffee",
     flowType: "menu",
@@ -340,7 +340,7 @@ export const CATALOGUE: CatalogueEntry[] = [
     icon: "camera",
     flowType: "listing",
     group: "services",
-    blurb: "DJs, photographers, MCs and dÃ©cor.",
+    blurb: "DJs, photographers, MCs and décor.",
     starterCategories: [],
   },
   {
