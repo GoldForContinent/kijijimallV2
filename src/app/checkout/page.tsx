@@ -1,9 +1,12 @@
 import { CheckoutClient } from "@/components/checkout/CheckoutClient";
+import { privatePageMetadata } from "@/lib/seo";
 import { getSessionUser } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("Checkout");
 
 export default async function CheckoutPage({
   searchParams,

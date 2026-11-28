@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BadgeCheck, Bike, Clock, Flame, Phone, MessageCircle, Star, ShieldCheck } from "lucide-react";
@@ -29,9 +30,40 @@ import { OperatingHours } from "@/components/store/OperatingHours";
 import { SimilarStores } from "@/components/store/SimilarStores";
 import { DealCard, type DealItem } from "@/components/deals/DealCard";
 import { dealQuality } from "@/lib/deal-rotation";
+import { breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 import type { ProductOption } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const [row] = await db
+    .select({
+      name: stores.name,
+      description: stores.description,
+      zoneName: zones.name,
+    })
+    .from(stores)
+    .innerJoin(zones, eq(stores.zoneId, zones.id))
+    .where(eq(stores.slug, slug))
+    .limit(1)
+    .$dynamic();
+
+  if (!row) return privatePageMetadata("Store not found");
+
+  return pageMetadata({
+    title: `${row.name} · ${row.zoneName ?? "Kenya"}`,
+    description:
+      row.description?.trim() ||
+      `${row.name} on PataKaribu. Browse products, deals and local delivery in ${row.zoneName ?? "your area"}.`,
+    path: `/store/${encodeURIComponent(slug)}`,
+  });
+}
 
 interface DealInfo {
   id: number;
@@ -161,6 +193,35 @@ export default async function StorePage({
     zoneName: zone[0]?.name ?? "",
   };
 
+  const storeStructuredData = {
+    "@context": "https://schema.org",
+    "@type": "Store",
+    name: store.name,
+    description: store.description ?? store.tagline ?? undefined,
+    image: store.cover ?? undefined,
+    telephone: store.phone ?? undefined,
+    url: siteUrl(`/store/${encodeURIComponent(store.slug)}`),
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: zone[0]?.name ?? undefined,
+      addressCountry: "KE",
+    },
+    ...(store.reviewCount > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: store.rating / 10,
+            reviewCount: store.reviewCount,
+          },
+        }
+      : {}),
+  };
+  const storeBreadcrumb = breadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Stores", path: "/stores" },
+    { name: store.name, path: `/store/${encodeURIComponent(store.slug)}` },
+  ]);
+
   const catList = categories.map((c) => ({ id: c.id, name: c.name }));
   const catNameOf = new Map(catList.map((c) => [c.id, c.name]));
 
@@ -240,7 +301,9 @@ export default async function StorePage({
     : [];
 
   return (
-    <div className="mx-auto max-w-6xl px-4">
+    <>
+      <JsonLd value={[storeStructuredData, storeBreadcrumb]} />
+      <div className="mx-auto max-w-6xl px-4">
       <Link
         href="/"
         className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-quiet transition hover:text-body"
@@ -422,7 +485,8 @@ export default async function StorePage({
           currentStoreName={store.name}
         />
       )}
-    </div>
+      </div>
+    </>
   );
 }
 

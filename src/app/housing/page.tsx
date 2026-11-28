@@ -2,8 +2,16 @@ import { db } from "@/db";
 import { housing, housingPhotos } from "@/db/schema";
 import { desc, sql } from "drizzle-orm";
 import { HousingClient, type House } from "@/components/community/Community";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = pageMetadata({
+  title: "Houses for rent near you",
+  description:
+    "Browse verified houses for rent on PataKaribu, with rent, deposit, bedrooms, photos and landlord contact details.",
+  path: "/housing",
+});
 
 export default async function HousingPage() {
   const [rows, counts] = await Promise.all([

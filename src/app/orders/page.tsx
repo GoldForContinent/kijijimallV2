@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { privatePageMetadata } from "@/lib/seo";
 import { ArrowRight, ClipboardList } from "lucide-react";
 import { db } from "@/db";
 import { orders, stores } from "@/db/schema";
@@ -10,6 +11,8 @@ import { PhoneLookup } from "@/components/PhoneLookup";
 import { Button, EmptyState, PageHead } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("My orders");
 
 export default async function OrdersPage({
   searchParams,

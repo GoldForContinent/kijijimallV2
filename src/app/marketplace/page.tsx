@@ -2,8 +2,16 @@ import { db } from "@/db";
 import { listings, zones } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { MarketplaceClient } from "@/components/community/Community";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = pageMetadata({
+  title: "Marketplace near you",
+  description:
+    "Browse active marketplace posts from neighbours in your PataKaribu zone, including farm produce, livestock and household finds.",
+  path: "/marketplace",
+});
 
 export default async function MarketplacePage() {
   const zone = (await db.select().from(zones).where(eq(zones.isActive, true)).limit(1))[0];

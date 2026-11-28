@@ -7,10 +7,16 @@ import { GROUPS, isStoreFlow, DASHBOARD_LABEL, type BusinessGroup } from "@/lib/
 import { BizIcon } from "@/components/BizIcon";
 import { PageHead, Badge } from "@/components/ui";
 import { type FlowType } from "@/lib/utils";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "All business types · PataKaribu" };
+export const metadata = pageMetadata({
+  title: "Everything you can buy, eat, book or rent",
+  description:
+    "Explore every business type on PataKaribu, from minimarts and meals to water refills, pharmacy, services, marketplace posts and houses.",
+  path: "/catalogue",
+});
 
 const PALETTE = ["var(--km-ink)", "var(--km-accent)", "var(--km-primary)"];
 

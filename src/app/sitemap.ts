@@ -87,9 +87,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...zoneRows.map((row) =>
         page(`/zone/${encodeURIComponent(row.slug)}`, row.createdAt, "weekly", 0.7),
       ),
-      ...storeRows.map((row) =>
+      ...storeRows.flatMap((row) => [
         page(`/store/${encodeURIComponent(row.slug)}`, row.createdAt, "weekly", 0.7),
-      ),
+        page(
+          `/store/${encodeURIComponent(row.slug)}/reviews`,
+          row.createdAt,
+          "monthly",
+          0.4,
+        ),
+      ]),
       ...productRows.map((row) =>
         page(
           `/store/${encodeURIComponent(row.storeSlug)}/product/${row.id}`,

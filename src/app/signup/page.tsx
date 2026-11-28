@@ -1,9 +1,12 @@
 import { db } from "@/db";
+import { privatePageMetadata } from "@/lib/seo";
 import { businessTypes, zones } from "@/db/schema";
 import { and, asc, eq } from "drizzle-orm";
 import { SignupClient } from "@/components/community/SignupClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("Create account");
 
 export default async function SignupPage() {
   const [types, zoneRows] = await Promise.all([

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { and, desc, eq } from "drizzle-orm";
 import { ArrowRight, Store as StoreIcon } from "lucide-react";
 import { db } from "@/db";
@@ -5,8 +6,19 @@ import { businessTypes, stores, zones } from "@/db/schema";
 import { Button, PageHead } from "@/components/ui";
 import { StoreGrid, type StoreCard } from "@/components/StoreGrid";
 import { getActiveZone } from "@/lib/zone";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const zone = await getActiveZone();
+  const zoneName = zone?.name ?? "Rafiki";
+  return pageMetadata({
+    title: `Stores in ${zoneName}`,
+    description: `Browse verified minimarts, kitchens, pharmacies and other local stores serving ${zoneName} on PataKaribu.`,
+    path: "/stores",
+  });
+}
 
 export default async function StoresPage() {
   const zone = await getActiveZone();

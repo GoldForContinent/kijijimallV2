@@ -1,9 +1,12 @@
 import { getSessionUser } from "@/lib/session";
+import { privatePageMetadata } from "@/lib/seo";
 import { getAdminViewMode } from "@/lib/adminView";
 import { redirect } from "next/navigation";
 import { AccountClient } from "@/components/account/AccountClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("My account");
 
 export default async function AccountPage() {
   const [user, adminView] = await Promise.all([getSessionUser(), getAdminViewMode()]);

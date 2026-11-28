@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
@@ -13,14 +14,49 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { db } from "@/db";
-import { housing, housingPhotos } from "@/db/schema";
+import { housing, housingPhotos, zones } from "@/db/schema";
 import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { PhotoGallery, type GalleryPhoto } from "@/components/PhotoGallery";
 import { ViewingForm } from "@/components/community/Community";
 import { Badge, Notice } from "@/components/ui";
 import { ksh } from "@/lib/utils";
+import { breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const numId = Number(id);
+  if (!Number.isInteger(numId) || numId <= 0) return privatePageMetadata("House not found");
+
+  const [house] = await db
+    .select({
+      title: housing.title,
+      description: housing.description,
+      rent: housing.rent,
+      zoneName: zones.name,
+      status: housing.status,
+    })
+    .from(housing)
+    .innerJoin(zones, eq(housing.zoneId, zones.id))
+    .where(eq(housing.id, numId))
+    .limit(1)
+    .$dynamic();
+  if (!house || house.status !== "verified") return privatePageMetadata("House not found");
+
+  return pageMetadata({
+    title: `${house.title} · ${house.zoneName ?? "Kenya"}`,
+    description:
+      house.description?.trim() ||
+      `${house.title} in ${house.zoneName ?? "your area"} for KSh ${house.rent} per month. View verified details on PataKaribu.`,
+    path: `/housing/${numId}`,
+  });
+}
 
 export default async function HousingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -61,8 +97,35 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
   const verified = h.status === "verified";
   const phone = h.landlordPhone;
 
+  const houseStructuredData = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: h.title,
+    description: h.description ?? undefined,
+    image: photos[0]?.image ?? undefined,
+    additionalProperty: [
+      { "@type": "PropertyValue", name: "Bedrooms", value: h.bedrooms },
+      { "@type": "PropertyValue", name: "Bathrooms", value: h.bathrooms },
+      { "@type": "PropertyValue", name: "Deposit", value: `KES ${h.deposit}` },
+    ],
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "KES",
+      price: h.rent,
+      availability: "https://schema.org/InStock",
+      url: siteUrl(`/housing/${numId}`),
+    },
+  };
+  const houseBreadcrumb = breadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Houses", path: "/housing" },
+    { name: h.title, path: `/housing/${numId}` },
+  ]);
+
   return (
-    <div className="mx-auto max-w-3xl px-4">
+    <>
+      <JsonLd value={[houseStructuredData, houseBreadcrumb]} />
+      <div className="mx-auto max-w-3xl px-4">
       <Link
         href="/housing"
         className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-quiet transition hover:text-body"
@@ -231,7 +294,8 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
           </div>
         </section>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 

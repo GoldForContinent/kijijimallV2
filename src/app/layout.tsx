@@ -17,25 +17,54 @@ import { Footer } from "@/components/Footer";
 import { themeScript } from "@/components/ThemeToggle";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { SessionGuard } from "@/components/SessionGuard";
+import { JsonLd } from "@/components/seo/JsonLd";
+import {
+  DEFAULT_DESCRIPTION,
+  organizationJsonLd,
+  siteOrigin,
+  websiteJsonLd,
+} from "@/lib/seo";
 
 const sora = Sora({ subsets: ["latin"], variable: "--font-sora", weight: ["400", "500", "600", "700", "800"] });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", weight: ["400", "500", "600", "700"] });
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
+  const title = `${s.siteName} · ${s.tagline}`;
   return {
-    title: { default: `${s.siteName} — ${s.tagline}`, template: `%s — ${s.siteName}` },
-    description:
-      "Shop minimarts, order food, book water, sell near you and find verified houses in your zone. Delivered by trusted boda riders with OTP-secured handoff.",
+    metadataBase: new URL(siteOrigin(process.env.NEXT_PUBLIC_SITE_URL)),
+    title: { default: title, template: `%s · ${s.siteName}` },
+    description: DEFAULT_DESCRIPTION,
+    applicationName: s.siteName,
+    alternates: { canonical: "/" },
     icons: { icon: "/icons/patakaribufavicon.png" },
     manifest: "/manifest.json",
     other: {
       "google-site-verification": "lydGZa2xTHWRoylcxbWqnk_qKxU_8lGV-iFS7IVeKQY",
     },
     openGraph: {
-      title: `${s.siteName} — ${s.tagline}`,
-      description: "Your mtaani, one app.",
+      title,
+      description: DEFAULT_DESCRIPTION,
+      url: "/",
+      siteName: s.siteName,
+      locale: "en_KE",
       type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description: DEFAULT_DESCRIPTION,
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
     },
   };
 }
@@ -67,6 +96,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en" className={`${sora.variable} ${inter.variable}`} style={themeVars(settings) as CSSProperties}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <JsonLd value={[organizationJsonLd(), websiteJsonLd()]} />
       </head>
       <body className="font-body min-h-screen bg-surface2 text-body antialiased">
         <CartProvider>

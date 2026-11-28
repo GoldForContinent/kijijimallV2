@@ -1,9 +1,12 @@
 import { redirect } from "next/navigation";
+import { privatePageMetadata } from "@/lib/seo";
 import { Store } from "lucide-react";
 import { getSessionUser } from "@/lib/session";
 import { VendorClient } from "@/components/vendor/VendorClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("Vendor dashboard");
 
 export default async function VendorPage() {
   const user = await getSessionUser();

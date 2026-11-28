@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
@@ -19,8 +20,49 @@ import { SaveButton } from "@/components/wishlist/SaveButton";
 import { PhotoGallery, type GalleryPhoto } from "@/components/PhotoGallery";
 import { Badge } from "@/components/ui";
 import { ksh, timeAgo } from "@/lib/utils";
+import { breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const numId = Number(id);
+  if (!Number.isInteger(numId) || numId <= 0) return privatePageMetadata("Service not found");
+
+  const [service] = await db
+    .select({
+      title: listings.title,
+      description: listings.description,
+      price: listings.price,
+      image: listings.image,
+      zoneName: zones.name,
+    })
+    .from(listings)
+    .innerJoin(zones, eq(listings.zoneId, zones.id))
+    .where(
+      and(
+        eq(listings.id, numId),
+        eq(listings.kind, "service"),
+        eq(listings.isActive, true),
+      ),
+    )
+    .limit(1)
+    .$dynamic();
+  if (!service) return privatePageMetadata("Service not found");
+
+  return pageMetadata({
+    title: `${service.title} · ${service.zoneName ?? "Kenya"}`,
+    description:
+      service.description?.trim() ||
+      `${service.title} in ${service.zoneName ?? "your area"}. Book directly with the provider on PataKaribu.`,
+    path: `/services/${numId}`,
+  });
+}
 
 export default async function ServiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -87,8 +129,41 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
     caption: p.caption,
   }));
 
+  const serviceStructuredData = {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: service.title,
+    description: service.description ?? undefined,
+    image: service.image ?? photos[0]?.image ?? undefined,
+    areaServed: zoneName,
+    provider: {
+      "@type": "LocalBusiness",
+      name: service.sellerName,
+      telephone: service.sellerPhone,
+      address: {
+        "@type": "PostalAddress",
+        addressLocality: zoneName,
+        addressCountry: "KE",
+      },
+    },
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "KES",
+      price: service.price,
+      availability: "https://schema.org/InStock",
+      url: siteUrl(`/services/${numId}`),
+    },
+  };
+  const serviceBreadcrumb = breadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Services", path: "/services" },
+    { name: service.title, path: `/services/${numId}` },
+  ]);
+
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-10">
+    <>
+      <JsonLd value={[serviceStructuredData, serviceBreadcrumb]} />
+      <div className="mx-auto max-w-4xl px-4 pb-10">
       <Link
         href="/#services"
         className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-quiet transition hover:text-body"
@@ -273,7 +348,8 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
           </div>
         </section>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 

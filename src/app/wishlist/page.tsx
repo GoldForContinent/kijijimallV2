@@ -1,10 +1,7 @@
-import type { Metadata } from "next";
 import { WishlistPage } from "@/components/wishlist/WishlistPage";
+import { privatePageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "My wishlist",
-  description: "Everything you've saved across PataKaribu, including products, deals, listings and houses.",
-};
+export const metadata = privatePageMetadata("My wishlist");
 
 export default function Page() {
   return <WishlistPage />;

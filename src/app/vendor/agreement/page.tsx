@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
+import { privatePageMetadata } from "@/lib/seo";
 import { getSessionUser } from "@/lib/session";
 import { currentAgreement, vendorAgreementStatus } from "@/lib/agreement";
 import { AgreementAccept } from "@/components/vendor/AgreementAccept";
 import { Notice } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("Vendor agreement");
 
 export default async function VendorAgreementPage() {
   const user = await getSessionUser();

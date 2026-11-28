@@ -1,9 +1,12 @@
 import { db } from "@/db";
+import { privatePageMetadata } from "@/lib/seo";
 import { users, stores } from "@/db/schema";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { LoginClient } from "@/components/community/LoginClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("Sign in");
 
 /* The demo account list is opt-in (DEMO_LOGIN=true) and never includes an
    admin — the production login page must not advertise who exists, let alone

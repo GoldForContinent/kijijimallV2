@@ -11,7 +11,9 @@ import {
 } from "@/db/schema";
 import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
+import { breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
 import { ProductDetailClient } from "@/components/store/ProductDetailClient";
+import { JsonLd } from "@/components/seo/JsonLd";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +24,28 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug, id } = await params;
   const productId = Number(id);
-  if (!Number.isInteger(productId) || productId <= 0) return { title: "Product — PataKaribu" };
+  if (!Number.isInteger(productId) || productId <= 0) return privatePageMetadata("Product not found");
+
   const [p] = await db
-    .select({ name: products.name, price: products.price })
+    .select({
+      name: products.name,
+      description: products.description,
+      price: products.price,
+      image: products.image,
+      storeName: stores.name,
+    })
     .from(products)
-    .where(eq(products.id, productId))
+    .innerJoin(stores, eq(products.storeId, stores.id))
+    .where(and(eq(products.id, productId), eq(stores.slug, slug)))
     .limit(1);
-  if (!p) return { title: "Product — PataKaribu" };
-  return {
-    title: `${p.name} — KSh ${p.price} — PataKaribu`,
-    description: `${p.name} for KSh ${p.price} on PataKaribu.`,
-  };
+  if (!p) return privatePageMetadata("Product not found");
+
+  return pageMetadata({
+    title: `${p.name} · KSh ${p.price}`,
+    description:
+      p.description?.trim() || `${p.name} for KSh ${p.price} from ${p.storeName} on PataKaribu.`,
+    path: `/store/${encodeURIComponent(slug)}/product/${productId}`,
+  });
 }
 
 export default async function ProductDetailPage({
@@ -123,8 +136,43 @@ export default async function ProductDetailPage({
       ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length / 10
       : store.rating / 10;
 
+  const productStructuredData = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: p.name,
+    description: p.description ?? undefined,
+    image: p.image ?? undefined,
+    sku: `patakaribu-product-${p.id}`,
+    brand: { "@type": "Brand", name: store.name },
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "KES",
+      price: deal?.price ?? p.price,
+      availability:
+        p.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      url: siteUrl(`/store/${encodeURIComponent(slug)}/product/${productId}`),
+    },
+    ...(reviews.length > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: ratingAvg,
+            reviewCount: reviews.length,
+          },
+        }
+      : {}),
+  };
+  const productBreadcrumb = breadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Stores", path: "/stores" },
+    { name: store.name, path: `/store/${encodeURIComponent(slug)}` },
+    { name: p.name, path: `/store/${encodeURIComponent(slug)}/product/${productId}` },
+  ]);
+
   return (
-    <ProductDetailClient
+    <>
+      <JsonLd value={[productStructuredData, productBreadcrumb]} />
+      <ProductDetailClient
       product={{
         id: p.id,
         name: p.name,
@@ -170,6 +218,7 @@ export default async function ProductDetailPage({
         stock: r.stock,
       }))}
       canReview={Boolean(user)}
-    />
+      />
+    </>
   );
 }

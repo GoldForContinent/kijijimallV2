@@ -8,8 +8,11 @@ import { Img } from "@/components/Img";
 import { Button, EmptyState, PageHead } from "@/components/ui";
 import { ksh, stars, timeAgo } from "@/lib/utils";
 import { getActiveZone } from "@/lib/zone";
+import { privatePageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("Search PataKaribu");
 
 export default async function SearchPage({
   searchParams,

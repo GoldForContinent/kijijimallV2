@@ -35,8 +35,16 @@ import { Img } from "@/components/Img";
 import { Button, SectionHead, OverlayBadge } from "@/components/ui";
 import { ksh, timeAgo } from "@/lib/utils";
 import { GROUPS } from "@/lib/catalogue";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = pageMetadata({
+  title: "Local shops, deals and services near you",
+  description:
+    "Discover verified stores, hot deals, marketplace finds, services and houses in your PataKaribu zone.",
+  path: "/",
+});
 
 export default async function HomePage() {
   const zone = await getActiveZone();

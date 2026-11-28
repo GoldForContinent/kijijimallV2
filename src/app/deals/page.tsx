@@ -1,9 +1,22 @@
+import type { Metadata } from "next";
 import { Flame, Timer } from "lucide-react";
 import { getActiveDeals } from "@/lib/deals";
 import { Countdown } from "@/components/deals/DealCard";
 import { DealsByStore } from "@/components/deals/DealsByStore";
+import { getActiveZone } from "@/lib/zone";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const zone = await getActiveZone();
+  const zoneName = zone?.name ?? "Rafiki";
+  return pageMetadata({
+    title: `Hot deals in ${zoneName}`,
+    description: `See live discounts from verified shops in ${zoneName}, grouped by store, with stock and timers shown before you buy.`,
+    path: "/deals",
+  });
+}
 
 export default async function DealsPage() {
   const { deals, zoneName } = await getActiveDeals();

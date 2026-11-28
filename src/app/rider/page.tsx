@@ -1,9 +1,12 @@
 import { redirect } from "next/navigation";
+import { privatePageMetadata } from "@/lib/seo";
 import { Bike } from "lucide-react";
 import { getSessionUser } from "@/lib/session";
 import { RiderClient } from "@/components/rider/RiderClient";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("Rider dashboard");
 
 export default async function RiderPage() {
   const user = await getSessionUser();

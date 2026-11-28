@@ -10,6 +10,8 @@ import { SaveButton } from "@/components/wishlist/SaveButton";
 import { Badge, Card, Notice } from "@/components/ui";
 import { Img } from "@/components/Img";
 import { ksh, timeAgo } from "@/lib/utils";
+import { breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
 
 export const dynamic = "force-dynamic";
 
@@ -20,17 +22,27 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const numId = Number(id);
-  if (!Number.isInteger(numId) || numId <= 0) return { title: "Marketplace — PataKaribu" };
+  if (!Number.isInteger(numId) || numId <= 0) return privatePageMetadata("Listing not found");
+
   const [l] = await db
-    .select({ title: listings.title, price: listings.price })
+    .select({
+      title: listings.title,
+      description: listings.description,
+      price: listings.price,
+      kind: listings.kind,
+      isActive: listings.isActive,
+    })
     .from(listings)
     .where(eq(listings.id, numId))
     .limit(1);
-  if (!l) return { title: "Marketplace — PataKaribu" };
-  return {
-    title: `${l.title} — KSh ${l.price} — PataKaribu`,
-    description: `${l.title} for KSh ${l.price} on PataKaribu marketplace.`,
-  };
+  if (!l || l.kind !== "item" || !l.isActive) return privatePageMetadata("Listing not found");
+
+  return pageMetadata({
+    title: `${l.title} · KSh ${l.price}`,
+    description:
+      l.description?.trim() || `${l.title} for KSh ${l.price} on the PataKaribu marketplace.`,
+    path: `/marketplace/${numId}`,
+  });
 }
 
 export default async function ListingDetailPage({
@@ -79,8 +91,32 @@ export default async function ListingDetailPage({
   const waText = encodeURIComponent(`Hi, is the ${listing.title} still available?`);
   const waPhone = listing.sellerPhone.replace(/^0/, "254");
 
+  const listingStructuredData = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: listing.title,
+    description: listing.description ?? undefined,
+    image: gallery[0]?.image ?? undefined,
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "KES",
+      price: listing.price,
+      availability: listing.isSold
+        ? "https://schema.org/OutOfStock"
+        : "https://schema.org/InStock",
+      url: siteUrl(`/marketplace/${numId}`),
+    },
+  };
+  const listingBreadcrumb = breadcrumbJsonLd([
+    { name: "Home", path: "/" },
+    { name: "Marketplace", path: "/marketplace" },
+    { name: listing.title, path: `/marketplace/${numId}` },
+  ]);
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
+    <>
+      <JsonLd value={[listingStructuredData, listingBreadcrumb]} />
+      <div className="mx-auto max-w-6xl px-4 py-6">
       <Link href="/marketplace" className="tap inline-flex items-center gap-1.5 text-xs font-bold text-quiet transition hover:text-body">
         <ArrowLeft className="h-3.5 w-3.5" /> Back to Marketplace
       </Link>
@@ -234,6 +270,7 @@ export default async function ListingDetailPage({
           </div>
         </section>
       )}
-    </div>
+      </div>
+    </>
   );
 }

@@ -8,13 +8,12 @@ import { getSessionUser } from "@/lib/session";
 import { HousingPhotoManager } from "@/components/housing/HousingPhotoManager";
 import { Badge, Notice } from "@/components/ui";
 import { ksh } from "@/lib/utils";
+import { privatePageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 /* The manage page is a private link; keep it out of search indexes. */
-export const metadata = {
-  robots: { index: false, follow: false },
-};
+export const metadata = privatePageMetadata("Manage housing photos");
 
 export default async function ManageHousingPhotosPage({
   params,

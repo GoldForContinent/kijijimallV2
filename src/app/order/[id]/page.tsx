@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { privatePageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Lock } from "lucide-react";
 import { db } from "@/db";
@@ -12,6 +13,8 @@ import { canSeeOrder } from "@/lib/orderAccess";
 import { storePaymentDetails } from "@/lib/storePayment";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("Order details");
 
 export default async function OrderPage({
   params,

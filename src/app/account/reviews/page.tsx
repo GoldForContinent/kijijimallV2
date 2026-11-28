@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { privatePageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { ArrowLeft, Star, Edit2, Clock, PackageCheck } from "lucide-react";
 import { db } from "@/db";
@@ -9,6 +10,8 @@ import { stars, ksh } from "@/lib/utils";
 import { Button } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = privatePageMetadata("My reviews");
 
 interface UserReview {
   id: number;

@@ -1,10 +1,22 @@
+import type { Metadata } from "next";
 import { db } from "@/db";
 import { listings } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { MarketplaceClient } from "@/components/community/Community";
 import { getActiveZone } from "@/lib/zone";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const zone = await getActiveZone();
+  const zoneName = zone?.name ?? "Rafiki";
+  return pageMetadata({
+    title: `Local services in ${zoneName}`,
+    description: `Find fundis, salons, tutors, movers and other neighbours offering services in ${zoneName}. Call them directly on PataKaribu.`,
+    path: "/services",
+  });
+}
 
 export default async function ServicesPage() {
   const zone = await getActiveZone();

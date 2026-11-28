@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Star, MessageCircle } from "lucide-react";
@@ -7,8 +8,29 @@ import { desc, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 import { stars } from "@/lib/utils";
 import { Button } from "@/components/ui";
+import { pageMetadata, privatePageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const [store] = await db
+    .select({ name: stores.name, tagline: stores.tagline })
+    .from(stores)
+    .where(eq(stores.slug, slug))
+    .limit(1);
+  if (!store) return privatePageMetadata("Reviews not found");
+
+  return pageMetadata({
+    title: `Reviews for ${store.name}`,
+    description: `Read customer reviews for ${store.name} on PataKaribu, including ratings and recent feedback.`,
+    path: `/store/${encodeURIComponent(slug)}/reviews`,
+  });
+}
 
 interface Review {
   id: number;
