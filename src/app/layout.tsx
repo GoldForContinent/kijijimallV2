@@ -29,6 +29,9 @@ export async function generateMetadata(): Promise<Metadata> {
       "Shop minimarts, order food, book water, sell near you and find verified houses in your zone. Delivered by trusted boda riders with OTP-secured handoff.",
     icons: { icon: "/icons/patakaribufavicon.png" },
     manifest: "/manifest.json",
+    other: {
+      "google-site-verification": "lydGZa2xTHWRoylcxbWqnk_qKxU_8lGV-iFS7IVeKQY",
+    },
     openGraph: {
       title: `${s.siteName} — ${s.tagline}`,
       description: "Your mtaani, one app.",
