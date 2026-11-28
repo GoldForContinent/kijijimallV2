@@ -40,6 +40,13 @@ export function siteUrl(path: string, configured?: string): string {
   return new URL(path, `${siteOrigin(configured)}/`).toString();
 }
 
+/** Structured-data images must be absolute, even when stored as site-relative paths. */
+export function absoluteImageUrl(image?: string | null): string | undefined {
+  if (!image?.trim()) return undefined;
+  const value = image.trim();
+  return value.startsWith("/") ? siteUrl(value) : value;
+}
+
 interface PageMetadataOptions {
   title: string;
   description: string;

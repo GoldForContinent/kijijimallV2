@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import robots from "../src/app/robots";
 import {
+  absoluteImageUrl,
   jsonLdScript,
   pageMetadata,
   privatePageMetadata,
@@ -109,6 +110,16 @@ describe("SEO crawl foundation", () => {
     });
   });
 
+  it("makes structured-data images absolute", () => {
+    expect(absoluteImageUrl("/img/soap.jpeg")).toBe(
+      "https://patakaribu.co.ke/img/soap.jpeg",
+    );
+    expect(absoluteImageUrl("https://cdn.example.com/soap.jpeg")).toBe(
+      "https://cdn.example.com/soap.jpeg",
+    );
+    expect(absoluteImageUrl(null)).toBeUndefined();
+  });
+
   it("escapes JSON-LD so page content cannot break out of the script tag", () => {
     expect(jsonLdScript({ name: "<script>alert(1)</script>" })).not.toContain("<script>");
     expect(jsonLdScript({ name: "a --> b" })).not.toContain("-->");
@@ -120,6 +131,18 @@ describe("SEO crawl foundation", () => {
     expect(layout).toContain('"google-site-verification": "lydGZa2xTHWRoylcxbWqnk_qKxU_8lGV-iFS7IVeKQY"');
     expect(layout).toContain("organizationJsonLd()");
     expect(layout).toContain("websiteJsonLd()");
+
+    for (const file of [
+      "src/app/store/[slug]/page.tsx",
+      "src/app/store/[slug]/product/[id]/page.tsx",
+      "src/app/marketplace/[id]/page.tsx",
+      "src/app/services/[id]/page.tsx",
+      "src/app/housing/[id]/page.tsx",
+    ]) {
+      expect(read(file), `${file} should use absolute structured-data images`).toContain(
+        "absoluteImageUrl(",
+      );
+    }
 
     for (const file of [
       "src/app/page.tsx",

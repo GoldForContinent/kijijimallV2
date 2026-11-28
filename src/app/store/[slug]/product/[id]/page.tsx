@@ -11,7 +11,7 @@ import {
 } from "@/db/schema";
 import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
-import { breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
+import { absoluteImageUrl, breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
 import { ProductDetailClient } from "@/components/store/ProductDetailClient";
 import { JsonLd } from "@/components/seo/JsonLd";
 
@@ -141,7 +141,7 @@ export default async function ProductDetailPage({
     "@type": "Product",
     name: p.name,
     description: p.description ?? undefined,
-    image: p.image ?? undefined,
+    image: absoluteImageUrl(p.image),
     sku: `patakaribu-product-${p.id}`,
     brand: { "@type": "Brand", name: store.name },
     offers: {

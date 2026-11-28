@@ -20,7 +20,7 @@ import { SaveButton } from "@/components/wishlist/SaveButton";
 import { PhotoGallery, type GalleryPhoto } from "@/components/PhotoGallery";
 import { Badge } from "@/components/ui";
 import { ksh, timeAgo } from "@/lib/utils";
-import { breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
+import { absoluteImageUrl, breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 
 export const dynamic = "force-dynamic";
@@ -134,7 +134,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
     "@type": "Service",
     name: service.title,
     description: service.description ?? undefined,
-    image: service.image ?? photos[0]?.image ?? undefined,
+    image: absoluteImageUrl(service.image ?? photos[0]?.image),
     areaServed: zoneName,
     provider: {
       "@type": "LocalBusiness",

@@ -10,7 +10,7 @@ import { SaveButton } from "@/components/wishlist/SaveButton";
 import { Badge, Card, Notice } from "@/components/ui";
 import { Img } from "@/components/Img";
 import { ksh, timeAgo } from "@/lib/utils";
-import { breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
+import { absoluteImageUrl, breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 
 export const dynamic = "force-dynamic";
@@ -96,7 +96,7 @@ export default async function ListingDetailPage({
     "@type": "Product",
     name: listing.title,
     description: listing.description ?? undefined,
-    image: gallery[0]?.image ?? undefined,
+    image: absoluteImageUrl(gallery[0]?.image),
     offers: {
       "@type": "Offer",
       priceCurrency: "KES",

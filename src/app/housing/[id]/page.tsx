@@ -20,7 +20,7 @@ import { PhotoGallery, type GalleryPhoto } from "@/components/PhotoGallery";
 import { ViewingForm } from "@/components/community/Community";
 import { Badge, Notice } from "@/components/ui";
 import { ksh } from "@/lib/utils";
-import { breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
+import { absoluteImageUrl, breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 
 export const dynamic = "force-dynamic";
@@ -102,7 +102,7 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
     "@type": "Product",
     name: h.title,
     description: h.description ?? undefined,
-    image: photos[0]?.image ?? undefined,
+    image: absoluteImageUrl(photos[0]?.image),
     additionalProperty: [
       { "@type": "PropertyValue", name: "Bedrooms", value: h.bedrooms },
       { "@type": "PropertyValue", name: "Bathrooms", value: h.bathrooms },

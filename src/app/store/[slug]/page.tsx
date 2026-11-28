@@ -30,7 +30,7 @@ import { OperatingHours } from "@/components/store/OperatingHours";
 import { SimilarStores } from "@/components/store/SimilarStores";
 import { DealCard, type DealItem } from "@/components/deals/DealCard";
 import { dealQuality } from "@/lib/deal-rotation";
-import { breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
+import { absoluteImageUrl, breadcrumbJsonLd, pageMetadata, privatePageMetadata, siteUrl } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import type { ProductOption } from "@/db/schema";
 
@@ -198,7 +198,7 @@ export default async function StorePage({
     "@type": "Store",
     name: store.name,
     description: store.description ?? store.tagline ?? undefined,
-    image: store.cover ?? undefined,
+    image: absoluteImageUrl(store.cover),
     telephone: store.phone ?? undefined,
     url: siteUrl(`/store/${encodeURIComponent(store.slug)}`),
     address: {
