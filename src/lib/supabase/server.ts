@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import type { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
@@ -28,6 +29,34 @@ export async function createSupabaseServerClient() {
           } catch {
             /* Called from a Server Component: the cookie is refreshed by
                middleware instead. Safe to ignore here. */
+          }
+        },
+      },
+    }
+  );
+}
+
+/**
+ * Cookie-aware client for Route Handlers that redirect afterwards.
+ *
+ * Writing cookies through `cookies()` in a Route Handler works, but a redirect
+ * response built separately can miss those mutations on some Next.js versions.
+ * This variant writes the Supabase session cookies directly onto the response
+ * we return, so an email-confirmation redirect keeps its signed-in session.
+ */
+export function createSupabaseCallbackClient(req: NextRequest, response: NextResponse) {
+  return createServerClient(
+    env("NEXT_PUBLIC_SUPABASE_URL"),
+    env("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
+    {
+      cookies: {
+        getAll() {
+          return req.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          for (const { name, value, options } of cookiesToSet) {
+            req.cookies.set(name, value);
+            response.cookies.set({ name, value, ...options });
           }
         },
       },

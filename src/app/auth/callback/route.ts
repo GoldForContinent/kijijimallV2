@@ -1,11 +1,11 @@
-import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { createSupabaseCallbackClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/auth-core/redirect";
 import { appOrigin } from "@/lib/auth-core/origin";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const origin = appOrigin(req);
   const code = url.searchParams.get("code");
@@ -15,11 +15,13 @@ export async function GET(req: Request) {
     return NextResponse.redirect(new URL("/login?error=verification-failed", origin));
   }
 
+  const response = NextResponse.redirect(new URL(next, origin));
+
   try {
-    const supabase = await createSupabaseServerClient();
+    const supabase = createSupabaseCallbackClient(req, response);
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) throw error;
-    return NextResponse.redirect(new URL(next, origin));
+    return response;
   } catch (e) {
     console.warn("[auth] email confirmation failed:", (e as Error).message);
     return NextResponse.redirect(new URL("/login?error=verification-failed", origin));
