@@ -169,7 +169,9 @@ function isInactive(session: SessionData, user: { role: string }): boolean {
 /** A Supabase SSR session cookie exists only for linked (migrated) accounts. */
 async function hasSupabaseSessionCookie(): Promise<boolean> {
   const store = await cookies();
-  return store.getAll().some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"));
+  /* @supabase/ssr splits large session values into `...-auth-token.0`, `.1`,
+     etc. Match the chunked names too, or a confirmed session looks signed out. */
+  return store.getAll().some((c) => /^sb-.+-auth-token(?:\.\d+)?$/.test(c.name));
 }
 
 /**

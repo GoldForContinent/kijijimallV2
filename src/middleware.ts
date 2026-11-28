@@ -4,8 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Keeps Supabase Auth cookies fresh on every request. Without this, a session
  * can silently expire in Server Components (which cannot write cookies).
- * Only projects that have migrated accounts carry the sb-*-auth-token cookie,
- * so legacy accounts skip the network call entirely.
+ * Only projects that have migrated accounts carry the sb-*-auth-token cookie
+ * (possibly chunked as `.0`, `.1`), so legacy accounts skip the network call.
  */
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -30,7 +30,7 @@ export async function middleware(request: NextRequest) {
 
   const hasSupabaseCookie = request.cookies
     .getAll()
-    .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"));
+    .some((c) => /^sb-.+-auth-token(?:\.\d+)?$/.test(c.name));
   if (!hasSupabaseCookie) return response;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
