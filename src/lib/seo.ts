@@ -69,12 +69,12 @@ export function pageMetadata({
   brandFirst = false,
 }: PageMetadataOptions): Metadata {
   const url = siteUrl(path);
-  const fullTitle =
-    title === siteName
-      ? siteName
-      : brandFirst
-        ? `${siteName} · ${title}`
-        : `${title} · ${siteName}`;
+  const alreadyBranded = title.toLowerCase().startsWith(siteName.toLowerCase());
+  const fullTitle = alreadyBranded
+    ? title
+    : brandFirst
+      ? `${siteName} · ${title}`
+      : `${title} · ${siteName}`;
 
   return {
     title: { absolute: fullTitle },

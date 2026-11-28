@@ -98,6 +98,11 @@ describe("SEO crawl foundation", () => {
       path: "/",
       brandFirst: true,
     }).title).toEqual({ absolute: "PataKaribu · Local shops, deals and services near you" });
+    expect(pageMetadata({
+      title: "PataKaribu, the local marketplace for Kenya's neighbourhoods",
+      description: "What PataKaribu is.",
+      path: "/about-patakaribu",
+    }).title).toEqual({ absolute: "PataKaribu, the local marketplace for Kenya's neighbourhoods" });
     expect(metadata.openGraph).toMatchObject({
       title: "Stores in Nairobi · PataKaribu",
       description: "Verified stores near you.",
