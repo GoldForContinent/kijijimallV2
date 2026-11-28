@@ -9,6 +9,7 @@ import { slugify } from "@/lib/utils";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp } from "@/lib/clientIp";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { recordEmailSent, tooManyEmails } from "@/lib/auth-core/email-throttle";
 import { safeNextPath } from "@/lib/auth-core/redirect";
 import { appOrigin } from "@/lib/auth-core/origin";
 
@@ -121,6 +122,9 @@ export async function POST(req: Request) {
   const identifier = signupIdentifier(body);
   if (await tooManySignupAttempts(identifier, ip)) {
     return bad("Too many signup attempts. Please try again later.", 429);
+  }
+  if (await tooManyEmails()) {
+    return bad("Too many signups right now. Try again in an hour.", 429);
   }
 
   const accountType = body.accountType === "business" ? "business" : "customer";
@@ -300,6 +304,7 @@ export async function POST(req: Request) {
     return bad("Signup is temporarily unavailable. Try again shortly.", 503);
   }
   user.authUserId = authUserId;
+  await recordEmailSent();
 
   const res = NextResponse.json({
     ok: true,

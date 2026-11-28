@@ -116,11 +116,12 @@ Payment flow remains: **customer pays vendor directly**; platform fee accrual/re
 
 - Signup uses `supabase.auth.signUp({ emailRedirectTo })`; confirmation is required and there is no immediate session or legacy verification bypass.
 - `/auth/callback` exchanges the confirmation code for a Supabase session and returns to a safe app-local `next` path, including checkout.
-- `/api/resend-verification` resends the confirmation email with a three-per-hour cap per address.
+- `/api/resend-verification` resends the confirmation email with per-address, per-IP and shared hourly caps.
 - `src/lib/auth-core/redirect.ts` rejects external redirect targets; `src/lib/auth-core/origin.ts` prefers `NEXT_PUBLIC_SITE_URL` so links stay on `patakaribu.co.ke`.
 - Supabase Auth SMTP uses Resend with sender `PataKaribu <no-reply@patakaribu.co.ke>`. Credentials stay in Supabase and ignored `.env.local`, never in the repo.
+- Verification email is throttled in-app: 3 resends/email/hour, 5 resend requests/IP/hour, 10 signups/IP/hour, and a shared 30/hour, 80/day send budget across signup and resend. Both endpoints have a same-origin CSRF guard; counters live in `auth_events`.
 - Vercel Production has `patakaribu.co.ke` as the production domain, `www.patakaribu.co.ke` as a 308 redirect, and `NEXT_PUBLIC_SITE_URL=https://patakaribu.co.ke`.
-- See `EMAIL_SETUP.md` for DNS records and the remaining Truehost activation step.
+- See `EMAIL_SETUP.md` for verified DNS records, Resend/Supabase setup and the email abuse limits.
 
 ---
 

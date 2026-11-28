@@ -20,15 +20,16 @@ PataKaribu sends Supabase Auth verification email through Resend SMTP.
 
 No API key, SMTP password, or token is stored in this repository or shown in the app.
 
-## What is still blocked
+## Domain status
 
-`patakaribu.co.ke` is **Pending** in the Truehost client area. Truehost says the domain cannot be managed until it is active. Resend shows the domain as **Not Started**. Email delivery will not work until the domain is activated and these DNS records are added.
+`patakaribu.co.ke` is active and verified:
 
-First, complete the domain activation in Truehost. The domain was registered with M-Pesa payment and is still pending.
+- Truehost DNS has the apex `A` record and `www` CNAME required by Vercel.
+- Resend shows `patakaribu.co.ke` as **Verified / Forge Ready**.
+- DKIM, `send`, `rsend`, and DMARC records are in place.
+- Vercel Production domains have Valid Configuration: the apex returns `200` and `www` returns `308 https://patakaribu.co.ke/`.
 
-## DNS records to add in Truehost
-
-Use these exact records. If Truehost asks for a full name, use the values in the first column. If it accepts short names, use the part before the domain.
+The records below are kept as the reference set. If Truehost asks for a full name, use the values in the first column. If it accepts short names, use the part before the domain.
 
 | Type  | Name                                   | Content                                                                                                                                                                                                                                                                                  |
 | ----- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -39,7 +40,19 @@ Use these exact records. If Truehost asks for a full name, use the values in the
 
 Use automatic TTL if offered. Otherwise use 3600 seconds.
 
-After saving the records, open Resend → Domains → `patakaribu.co.ke` and click **Verify DNS records**. DNS can take a few minutes to propagate.
+Resend → Domains → `patakaribu.co.ke` shows the domain as verified. If DNS is ever changed, recheck it there.
+
+## Abuse limits
+
+Verification email is capped in the app so abuse cannot finish the Resend allowance:
+
+- Signup: 10 accounts per IP per hour and 5 attempts per email/phone/username per hour.
+- Resend verification: 3 per email per hour and 5 requests per IP per hour.
+- Signup plus resend share a budget of 30 emails per hour and 80 per day.
+- Both endpoints have a same-origin CSRF guard.
+- Attempts are counted in `auth_events`, which is shared across Vercel serverless instances.
+
+For a large launch, raise the shared caps after moving to a paid sending plan. For determined automated abuse, add Vercel WAF rules or Supabase Auth CAPTCHA (Turnstile/hCaptcha).
 
 ## Local Supabase CLI
 
