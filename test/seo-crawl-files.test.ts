@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import robots from "../src/app/robots";
 import {
   absoluteImageUrl,
+  faqJsonLd,
   jsonLdScript,
   pageMetadata,
   privatePageMetadata,
@@ -59,7 +60,7 @@ describe("SEO crawl foundation", () => {
   it("generates a cached sitemap with public discovery and live entity URLs", () => {
     const src = read("src/app/sitemap.ts");
     expect(src).toContain('export const revalidate = 3600');
-    for (const path of ["/", "/stores", "/deals", "/services", "/marketplace", "/housing", "/catalogue"]) {
+    for (const path of ["/", "/stores", "/deals", "/services", "/marketplace", "/housing", "/catalogue", "/about-patakaribu"]) {
       expect(src, `sitemap should include ${path}`).toContain(`page("${path}"`);
     }
     for (const segment of [
@@ -90,6 +91,13 @@ describe("SEO crawl foundation", () => {
     });
 
     expect(metadata.alternates?.canonical).toBe("https://patakaribu.co.ke/stores");
+    expect(metadata.title).toEqual({ absolute: "Stores in Nairobi · PataKaribu" });
+    expect(pageMetadata({
+      title: "Local shops, deals and services near you",
+      description: "Discover local shops.",
+      path: "/",
+      brandFirst: true,
+    }).title).toEqual({ absolute: "PataKaribu · Local shops, deals and services near you" });
     expect(metadata.openGraph).toMatchObject({
       title: "Stores in Nairobi · PataKaribu",
       description: "Verified stores near you.",
@@ -125,6 +133,22 @@ describe("SEO crawl foundation", () => {
     expect(jsonLdScript({ name: "a --> b" })).not.toContain("-->");
   });
 
+  it("builds FAQ structured data from visible questions and answers", () => {
+    const value = faqJsonLd([
+      { question: "What is PataKaribu?", answer: "A local marketplace." },
+    ]);
+    expect(value).toMatchObject({
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "What is PataKaribu?",
+          acceptedAnswer: { "@type": "Answer", text: "A local marketplace." },
+        },
+      ],
+    });
+  });
+
   it("wires metadata, structured data, social cards and noindex into routes", () => {
     const layout = read("src/app/layout.tsx");
     expect(layout).toContain("metadataBase: new URL(siteOrigin(");
@@ -152,6 +176,7 @@ describe("SEO crawl foundation", () => {
       "src/app/marketplace/page.tsx",
       "src/app/housing/page.tsx",
       "src/app/catalogue/page.tsx",
+      "src/app/about-patakaribu/page.tsx",
       "src/app/store/[slug]/page.tsx",
       "src/app/store/[slug]/product/[id]/page.tsx",
       "src/app/store/[slug]/reviews/page.tsx",

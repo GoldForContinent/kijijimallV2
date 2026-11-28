@@ -35,7 +35,7 @@ import { Img } from "@/components/Img";
 import { Button, SectionHead, OverlayBadge } from "@/components/ui";
 import { ksh, timeAgo } from "@/lib/utils";
 import { GROUPS } from "@/lib/catalogue";
-import { pageMetadata } from "@/lib/seo";
+import { pageMetadata, SITE_NAME } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,7 @@ export const metadata = pageMetadata({
   description:
     "Discover verified stores, hot deals, marketplace finds, services and houses in your PataKaribu zone.",
   path: "/",
+  brandFirst: true,
 });
 
 export default async function HomePage() {
@@ -307,7 +308,9 @@ export default async function HomePage() {
               Karibu {zoneName}
             </span>
             <h1 className="font-display mt-0 text-lg font-extrabold leading-[1.12] tracking-tight md:mt-2.5 md:text-[1.65rem]">
-              {settings.tagline}
+              {settings.tagline.toLowerCase().includes("patakaribu")
+                ? settings.tagline
+                : `${SITE_NAME}: ${settings.tagline}`}
             </h1>
             <p className="mt-1.5 hidden max-w-md text-[13px] leading-relaxed text-white/60 md:block md:text-sm">
               Verified shops, hot food and water, and neighbours selling nearby, all delivered across {zoneName}.

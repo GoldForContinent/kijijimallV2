@@ -36,6 +36,7 @@ export function Footer({
     { href: "/services", label: "Services" },
     { href: "/marketplace", label: "Buy & sell" },
     { href: "/housing", label: "Verified houses" },
+    { href: "/about-patakaribu", label: "About PataKaribu" },
     { href: "/login", label: "Open your store" },
   ];
 
@@ -128,6 +129,7 @@ export function Footer({
                 <li className="flex items-center gap-2.5"><Tag className="h-3.5 w-3.5 text-white/35" /><FooterLink href="/marketplace">Buy and sell</FooterLink></li>
                 <li className="flex items-center gap-2.5"><HomeIcon className="h-3.5 w-3.5 text-white/35" /><FooterLink href="/housing">Verified houses</FooterLink></li>
                 <li className="flex items-center gap-2.5"><Store className="h-3.5 w-3.5 text-white/35" /><FooterLink href="/login">Open your store</FooterLink></li>
+                <li><FooterLink href="/about-patakaribu">About PataKaribu</FooterLink></li>
                 <li className="flex items-center gap-2.5"><Bike className="h-3.5 w-3.5 text-white/35" /><span>Boda delivery network</span></li>
               </ul>
             </div>

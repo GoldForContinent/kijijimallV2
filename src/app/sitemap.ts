@@ -8,7 +8,7 @@ export const revalidate = 3600;
 
 type SitemapEntry = MetadataRoute.Sitemap[number];
 
-const STATIC_LASTMOD = new Date("2026-11-28T00:00:00.000Z");
+const STATIC_LASTMOD = new Date("2026-11-29T00:00:00.000Z");
 
 function page(
   path: string,
@@ -28,6 +28,7 @@ function staticPages(): MetadataRoute.Sitemap {
     page("/marketplace", STATIC_LASTMOD, "daily", 0.8),
     page("/housing", STATIC_LASTMOD, "daily", 0.8),
     page("/catalogue", STATIC_LASTMOD, "monthly", 0.6),
+    page("/about-patakaribu", STATIC_LASTMOD, "monthly", 0.5),
   ];
 }
 

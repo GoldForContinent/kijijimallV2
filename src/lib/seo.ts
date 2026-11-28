@@ -54,6 +54,8 @@ interface PageMetadataOptions {
   siteName?: string;
   type?: "website" | "article";
   noindex?: boolean;
+  /** Put the brand first on pages that answer an exact-brand search. */
+  brandFirst?: boolean;
 }
 
 /** One canonical, social-ready metadata shape for every public route. */
@@ -64,12 +66,18 @@ export function pageMetadata({
   siteName = SITE_NAME,
   type = "website",
   noindex = false,
+  brandFirst = false,
 }: PageMetadataOptions): Metadata {
   const url = siteUrl(path);
-  const fullTitle = title === siteName ? siteName : `${title} · ${siteName}`;
+  const fullTitle =
+    title === siteName
+      ? siteName
+      : brandFirst
+        ? `${siteName} · ${title}`
+        : `${title} · ${siteName}`;
 
   return {
-    title,
+    title: { absolute: fullTitle },
     description,
     alternates: { canonical: url },
     openGraph: {
@@ -107,6 +115,9 @@ export function organizationJsonLd() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: SITE_NAME,
+    alternateName: ["Pata Karibu", "PataKaribu Kenya"],
+    description:
+      "PataKaribu is a Kenyan neighbourhood marketplace for verified stores, hot deals, marketplace listings, local services and houses for rent.",
     url: siteUrl("/"),
     logo: siteUrl("/icons/patakaribufavicon.png"),
     email: "no-reply@patakaribu.co.ke",
@@ -140,6 +151,22 @@ export function breadcrumbJsonLd(items: Array<{ name: string; path: string }>) {
       position: index + 1,
       name: item.name,
       item: siteUrl(item.path),
+    })),
+  };
+}
+
+/** FAQ copy must be rendered on the page as well, so the markup stays honest. */
+export function faqJsonLd(faqs: Array<{ question: string; answer: string }>) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map(({ question, answer }) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: answer,
+      },
     })),
   };
 }
