@@ -48,7 +48,7 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
   const getNext = () => {
     try {
       const raw = new URLSearchParams(window.location.search).get("next");
-      if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
+      if (raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\")) return raw;
     } catch {
       /* ignore */
     }
@@ -75,6 +75,9 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
 
   const selected = useMemo(() => types.find((t) => t.slug === bizSlug) ?? null, [types, bizSlug]);
   const selectedGroup = useMemo(
@@ -127,6 +130,7 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
           businessTypeSlug: accountType === "business" ? bizSlug : undefined,
           storeName: accountType === "business" ? storeName : undefined,
           zoneSlug: accountType === "business" ? zoneSlug : undefined,
+          next: getNext() ?? undefined,
         }),
       });
       const json = await res.json();
@@ -135,11 +139,34 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
         setBusy(false);
         return;
       }
+      if (json.data?.requiresVerification) {
+        setVerificationEmail(json.data.email ?? email);
+        setBusy(false);
+        return;
+      }
       router.push(getNext() ?? json.data.redirect ?? "/account");
       router.refresh();
     } catch {
       setError("Network problem. Check your connection and try again.");
       setBusy(false);
+    }
+  }
+
+  async function resendVerification() {
+    if (!verificationEmail || resending) return;
+    setResending(true);
+    setResent(false);
+    try {
+      await fetch("/api/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: verificationEmail, next: getNext() ?? undefined }),
+      });
+      setResent(true);
+    } catch {
+      setError("Network problem. Check your connection and try again.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -156,6 +183,47 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
     if (step === 2 && accountType === "customer") return setStep(0);
     setStep(Math.max(0, step - 1));
   };
+
+  if (verificationEmail) {
+    const returnPath = getNext();
+    const loginHref = returnPath ? `/login?next=${encodeURIComponent(returnPath)}` : "/login";
+    return (
+      <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-xl flex-col justify-center px-4 py-8 sm:px-6">
+        <div className="rounded-(--radius-xl) border border-edge bg-surface p-6 shadow-xl md:p-8">
+          <span className="tint-accent inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em]">
+            <Mail className="h-3 w-3" /> Check your email
+          </span>
+          <h1 className="font-display mt-4 text-2xl font-extrabold">Verify your email to finish</h1>
+          <p className="mt-2 text-sm leading-relaxed text-quiet">
+            We sent a verification link to <b className="text-body">{verificationEmail}</b>. Open it to
+            activate your account. If you started from checkout, the link takes you back there.
+          </p>
+          {error && (
+            <Notice icon={<ShieldCheck className="h-4 w-4" />} className="mt-4">
+              {error}
+            </Notice>
+          )}
+          {resent && (
+            <p className="mt-4 text-sm font-bold text-emerald-700 dark:text-emerald-300">
+              Verification email sent again.
+            </p>
+          )}
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <Button size="lg" full onClick={resendVerification} disabled={resending}>
+              {resending ? <Loader2 className="anim-spin h-4 w-4" /> : <Mail className="h-4 w-4" />}
+              {resending ? "Sending…" : "Resend email"}
+            </Button>
+            <Link
+              href={loginHref}
+              className="tap flex min-h-11 items-center justify-center rounded-(--radius-lg) border border-edge px-5 text-sm font-bold text-quiet transition hover:border-line2 hover:text-body"
+            >
+              Back to sign in
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-3xl flex-col justify-center px-4 py-8 sm:px-6 sm:py-10">

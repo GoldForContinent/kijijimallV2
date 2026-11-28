@@ -10,7 +10,12 @@ export const dynamic = "force-dynamic";
    offer a one-click admin session. */
 const demoLoginEnabled = process.env.DEMO_LOGIN === "true";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string | string[] }>;
+}) {
+  const query = await searchParams;
   const rows = demoLoginEnabled
     ? await db
         .select()
@@ -29,6 +34,11 @@ export default async function LoginPage() {
   }
   return (
     <LoginClient
+      initialError={
+        query.error === "verification-failed"
+          ? "That link did not work. Ask for a new verification email and try again."
+          : null
+      }
       accounts={rows.map((u) => ({
         id: u.id,
         name: u.name,

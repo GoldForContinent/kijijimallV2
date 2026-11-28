@@ -47,7 +47,13 @@ const ROLE_INFO: Record<string, { title: string; sub: string; icon: React.ReactN
   },
 };
 
-export function LoginClient({ accounts }: { accounts: Account[] }) {
+export function LoginClient({
+  accounts,
+  initialError = null,
+}: {
+  accounts: Account[];
+  initialError?: string | null;
+}) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [showPw, setShowPw] = useState(false);
@@ -55,13 +61,13 @@ export function LoginClient({ accounts }: { accounts: Account[] }) {
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [success, setSuccess] = useState<string | null>(null);
 
   const getNext = () => {
     try {
       const raw = new URLSearchParams(window.location.search).get("next");
-      if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
+      if (raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\")) return raw;
     } catch {
       /* ignore */
     }

@@ -6,10 +6,11 @@ import { hashPassword, isPasswordStrong, normalisePhone } from "@/lib/auth";
 import { ageFromDob, isSex, isValidEmail, MIN_AGE, normaliseEmail } from "@/lib/identity";
 import { CATALOGUE_BY_SLUG } from "@/lib/catalogue";
 import { slugify } from "@/lib/utils";
-import { encodeSession, sessionCookie, sessionMaxAge } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp } from "@/lib/clientIp";
-import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { safeNextPath } from "@/lib/auth-core/redirect";
+import { appOrigin } from "@/lib/auth-core/origin";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ interface Body {
   businessTypeSlug?: string;
   storeName?: string;
   zoneSlug?: string;
+  next?: string;
 }
 
 const bad = (error: string, status = 400) =>
@@ -89,6 +91,19 @@ async function recordSignupEvent(identifier: string, ip: string | null, success:
     }
   } catch (e) {
     console.warn("[signup] event log failed:", (e as Error).message);
+  }
+}
+
+/** Undo local rows when Supabase Auth cannot complete the signup. */
+async function rollbackSignup(userId: number, storeId?: number): Promise<void> {
+  try {
+    if (storeId) {
+      await db.delete(storeCategories).where(eq(storeCategories.storeId, storeId));
+      await db.delete(stores).where(eq(stores.id, storeId));
+    }
+    await db.delete(users).where(eq(users.id, userId));
+  } catch (e) {
+    console.warn("[signup] rollback failed:", (e as Error).message);
   }
 }
 
@@ -246,33 +261,45 @@ export async function POST(req: Request) {
     user.storeId = createdStore.id;
   }
 
-  /* New accounts go straight into Supabase Auth. email_confirm is true so no
-     verification email is sent (zero email cost); add SMTP later to enable
-     confirmation without changing this flow. If Auth is unavailable we leave
-     authUserId null and the account uses the legacy path until linked. */
+  /* Every new account goes through Supabase Auth email confirmation. The link
+     opens /auth/callback, which creates the signed-in session and returns the
+     shopper to checkout when they came from there. There is no silent legacy
+     bypass: if Auth cannot send the confirmation, no usable account is left
+     behind. Existing legacy accounts keep their password path at login. */
+  const nextPath = safeNextPath(body.next);
+  const origin = appOrigin(req);
+  let authUserId: string;
+
   try {
-    const admin = createSupabaseAdminClient();
-    const { data: authData, error: authError } = await admin.auth.admin.createUser({
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      email_confirm: true,
-      user_metadata: { name, patakaribu_user_id: user.id },
+      options: {
+        emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+        data: { name, patakaribu_user_id: user.id },
+      },
     });
-    if (authError) throw authError;
-    if (authData.user) {
-      const supabase = await createSupabaseServerClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-      if (signInError) throw signInError;
-      /* Only link after the browser actually holds a Supabase session. */
-      await db
-        .update(users)
-        .set({ authUserId: authData.user.id, passwordHash: null })
-        .where(eq(users.id, user.id));
-      user.authUserId = authData.user.id;
-    }
+    if (error) throw error;
+    if (!data.user) throw new Error("Supabase Auth did not return a user");
+    authUserId = data.user.id;
   } catch (e) {
-    console.warn("[signup] Supabase Auth unavailable, using legacy account:", (e as Error).message);
+    console.warn("[signup] Supabase Auth signup failed:", (e as Error).message);
+    await rollbackSignup(user.id, createdStore?.id);
+    return bad("Signup is temporarily unavailable. Try again shortly.", 503);
   }
+
+  try {
+    await db
+      .update(users)
+      .set({ authUserId, passwordHash: null })
+      .where(eq(users.id, user.id));
+  } catch (e) {
+    console.warn("[signup] could not link Auth user:", (e as Error).message);
+    await rollbackSignup(user.id, createdStore?.id);
+    return bad("Signup is temporarily unavailable. Try again shortly.", 503);
+  }
+  user.authUserId = authUserId;
 
   const res = NextResponse.json({
     ok: true,
@@ -287,19 +314,15 @@ export async function POST(req: Request) {
             flowType: businessType!.flowType,
           }
         : null,
-      /** where the client should land after signup */
-      redirect: accountType === "business" ? "/vendor" : "/account",
+      /** the client waits for the confirmation link before signing in */
+      redirect: null,
+      requiresVerification: true,
+      email,
+      next: nextPath,
     },
   });
 
   await recordSignupEvent(identifier, ip, true, user.id);
-
-  const remember = true;
-  const cookie = sessionCookie(
-    encodeSession(user.id, user.sessionVersion, remember),
-    sessionMaxAge(user.role, remember)
-  );
-  res.cookies.set(cookie.name, cookie.value, cookie.options);
   return res;
 }
 
