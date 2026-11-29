@@ -185,10 +185,23 @@ ssl: {
 - `/store/[slug]#hot-deals` — every store now exposes its complete active hot-deal catalogue, not just the 4-card teaser shown on `/deals`.
 - Homepage hot-deals section shows one standout deal from **three different stores**, reshuffled every **10 minutes** via a stable `km_visitor` cookie so different shoppers see different stores and every store gets a turn.
 - Admin can slow a non-compliant store's rotation traffic via **Deals → Fair Deal Rotation** (`stores.deal_weight`, 100/40/paused); this never affects the store directory or search.
-- `/services` — now resolves the selected zone instead of the first active zone.
+- `/services` — redirects into the admin-managed Marketplace Services category; `/services/[id]` detail pages keep working.
 - Shared deal card lives in `src/components/deals/DealCard.tsx`; server deal query in `src/lib/deals.ts`; fair-shuffle logic in `src/lib/deal-rotation.ts`.
 - `settings.nav` updated via `supabase/migrations/0021_update_nav.sql`; defaults, seed and Footer links aligned.
-- Mobile bottom bar: Home, Services, Marketplace, Orders, Account. Cart stays top-right; Deals is a top header shortcut.
+- Mobile bottom bar: Home, Stores, Marketplace, Orders, Account. Cart stays top-right; Deals is a top header shortcut.
+
+---
+
+## 🧱 Marketplace Taxonomy & Trending
+
+- `marketplace_categories` is an admin-managed, arbitrary-depth tree. Slugs are globally unique; each category has a `kind` (`item` or `service`), order, active flag, icon, description and attribute list.
+- `listings` now carries `categoryId`, admin-controlled `boosted` / `boostExpiresAt`, denormalised `likeCount`, `viewCount` and category-specific `attributes` (`0025_marketplace_taxonomy.sql`).
+- `/marketplace` starts with main categories and Trending Posts ordered by live boost, likes, then newest. A dead boost is ignored.
+- `/marketplace/category/[...slug]` resolves any depth: parent categories show their subcategories first; leaf categories show compact listings with search, price range, attributes and sort.
+- Admin path: **Storefront & Config → Marketplace Categories** for the tree, and **Community & Services → Boost** for listing promotion.
+- All post forms read `/api/marketplace/categories` instead of hardcoded lists; only leaf categories accept posts.
+- Wishlist saves increment/decrement `listings.likeCount`, so liked posts rise in trending order.
+- Core helpers live in `src/lib/marketplace-taxonomy-core.ts`; server loading in `src/lib/marketplace-taxonomy.ts`; compact UI in `src/components/marketplace/`.
 
 ---
 
@@ -220,9 +233,7 @@ ssl: {
 - package.json postcss bump
 - RiderClient `use client"` syntax fix
 
-**Remaining pre-existing errors** (C2.3 refactored files, not blocking):
-- `SettingsPanel.tsx` - JSX structure
-- `Header.tsx` - JSX structure
+**Current verification:** `npm run typecheck` is clean and focused ESLint on all marketplace, taxonomy, sitemap and migration files is clean. Full `npm run lint` still reports 12 pre-existing `react-hooks` errors in older files, mostly `set-state-in-effect` in `county/[code]/page.tsx`, `CatalogTab.tsx`, `CountiesPage.tsx`, `ZonesPage.tsx` and `StoreSettings.tsx`, plus the conditional hook in `OperatingHours.tsx`. None are in the redesign files or on the launch path.
 
 ---
 
@@ -230,10 +241,14 @@ ssl: {
 
 | Item | Status |
 |------|--------|
-| `npx tsc --noEmit` | ✅ Clean (only pre-existing JSX errors) |
-| `npm test` | ✅ 109/109 passed |
-| `next start` + real Supabase DB | ✅ Homepage HTTP 200, real data rendered |
-| Vercel deploy from `main` | 🔜 Expected to succeed |
+| `npx tsc --noEmit` | ✅ Clean |
+| Focused ESLint on redesign files | ✅ Clean |
+| `npm test` | ✅ 132/132 passed |
+| `next build` with full pooler `DATABASE_URL` | ✅ Succeeds |
+| Vercel deploy from `main` | ✅ Auto-deploy on push (allow a few minutes for propagation) |
+| `0025_marketplace_taxonomy.sql` applied | ✅ 48 categories seeded, legacy listings backfilled |
+| Dynamic category sitemap URLs | ✅ Category pages included in `sitemap.xml` |
+| Exact-brand Google discovery | ✅ `PataKaribu` and `Pata Karibu` searches return PataKaribu pages |
 | CSP hash removed from `next.config.ts` | ✅ Done |
 | PostCSS v8.5.33 | ✅ Bumped |
 | `SUPABASE_POOLER_CA` added | ✅ Bundled |
@@ -271,11 +286,13 @@ npm run dev
 npx tsc --noEmit --skipLibCheck
 
 # Test suite
-npm test  # 100/100 passed
+npm test  # 132/132 passed
 
 # Database migrations
-npx drizzle-kit generate  # Generate new migrations
-npx drizzle-kit push      # Push to Supabase (requires Docker or use supabase CLI)
+npx drizzle-kit generate             # Generate new migrations
+npx drizzle-kit push                 # Push to Supabase (requires Docker or use supabase CLI)
+npm run db:migrate:marketplace        # Apply 0025_marketplace_taxonomy.sql to the configured pooler
+npm run db:verify:marketplace         # Check the seeded tree and listing backfill
 ```
 
 ---
@@ -294,14 +311,14 @@ npx drizzle-kit push      # Push to Supabase (requires Docker or use supabase CL
 | Issue | Resolution |
 |-------|------------|
 | Blank white screen on Vercel | Check latest build log; ensure all C1-C2.3 items done |
-| `npx tsc --noEmit` errors | Fix in touched files only (pre-existing JSX errors are cosmetic) |
+| `npx tsc --noEmit` errors | Typecheck is currently clean; fix any new errors in touched files first |
 | DB connection failed | Verify `SUPABASE_POOLER_CA` in `src/db/supabaseCa.ts` |
 | Zone/page not found | Ensure `0019_zone_county_link.sql` is applied (CLI history was out of sync; apply directly if needed) |
 | RiderClient build error | Check `use client";` → `"use client";` syntax |
 
 ---
 
-*Last updated: November 28, 2026*
+*Last updated: November 29, 2026*
 *Generated by AGENTS.md — keep this file current when adding new modules or refactoring.*
 
 <!-- BEGIN:nextjs-agent-rules -->

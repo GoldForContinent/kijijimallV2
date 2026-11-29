@@ -15,6 +15,7 @@
     "db:push": "drizzle-kit push",
     "db:migrate:pg": "node scripts/migrate-data.mjs",
     "db:migrate:marketplace": "tsx scripts/apply-marketplace-taxonomy.ts",
+    "db:verify:marketplace": "tsx scripts/verify-marketplace-taxonomy.ts",
     "db:seed:pg": "tsx src/db/seed.ts",
     "db:seed": "tsx src/db/seed.ts",
     "db:migrate-auth": "tsx scripts/migrate-users-to-supabase-auth.ts",
