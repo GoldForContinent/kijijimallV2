@@ -63,6 +63,19 @@ export function CommunityTab({ data, act }: { data: AData; act: (a: string, p?: 
 
             <div className="flex items-center gap-2">
               <button
+                onClick={() => void act("listingBoost", { id: l.id, boosted: !l.boosted, days: 3 })}
+                className={cn(
+                  "tap flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-extrabold transition",
+                  l.boosted
+                    ? "border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                    : "border-edge text-quiet hover:border-(--km-primary)/40 hover:text-body"
+                )}
+                title={l.boosted ? "Remove boost" : "Boost for 3 days"}
+              >
+                <TrendingUp className="h-3.5 w-3.5" />
+                {l.boosted ? "Boosted" : "Boost"}
+              </button>
+              <button
                 onClick={() => act("listingToggle", { id: l.id })}
                 className={cn(
                   "tap rounded-full px-3 py-1 text-xs font-extrabold transition",

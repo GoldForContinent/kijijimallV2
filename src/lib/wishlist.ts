@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { deals, housing, listings, products, wishlists, wishlistShares } from "@/db/schema";
 import { getSessionUser } from "@/lib/session";
@@ -14,6 +14,36 @@ export async function getMyWishlist() {
   return { ok: true as const, data: row?.items ?? [] };
 }
 
+function savedListingIds(items: unknown): Set<number> {
+  if (!Array.isArray(items)) return new Set();
+  const ids = items
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+    .filter((item) => item.kind === "listing")
+    .map((item) => Number(item.id))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  return new Set(ids);
+}
+
+async function syncListingLikes(before: unknown, after: unknown) {
+  const oldIds = savedListingIds(before);
+  const newIds = savedListingIds(after);
+  const added = [...newIds].filter((id) => !oldIds.has(id));
+  const removed = [...oldIds].filter((id) => !newIds.has(id));
+
+  for (const id of added) {
+    await db
+      .update(listings)
+      .set({ likeCount: sql`${listings.likeCount} + 1` })
+      .where(eq(listings.id, id));
+  }
+  for (const id of removed) {
+    await db
+      .update(listings)
+      .set({ likeCount: sql`greatest(0, ${listings.likeCount} - 1)` })
+      .where(eq(listings.id, id));
+  }
+}
+
 export async function putMyWishlist(items: unknown) {
   const user = await getSessionUser();
   if (!user) return { ok: true as const, synced: false };
@@ -21,6 +51,7 @@ export async function putMyWishlist(items: unknown) {
   const capped = items.slice(0, 300);
 
   const [existing] = await db.select().from(wishlists).where(eq(wishlists.userId, user.id));
+  await syncListingLikes(existing?.items ?? [], capped);
   if (existing) {
     await db.update(wishlists).set({ items: capped, updatedAt: new Date() }).where(eq(wishlists.id, existing.id));
   } else {

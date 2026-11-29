@@ -40,6 +40,12 @@ import {
   handleReviewModerate,
 } from "./moderation";
 import {
+  handleListingBoost,
+  handleMarketplaceCategoryAdd,
+  handleMarketplaceCategoryToggle,
+  handleMarketplaceCategoryUpdate,
+} from "./marketplace";
+import {
   handleOrderAssignRider,
   handleOrderOverrideOtp,
   handleOrderStatus,
@@ -85,6 +91,10 @@ const handlers: Record<string, AdminMutationHandler> = {
   consultStatus: handleConsultStatus,
   listingToggle: handleListingToggle,
   listingDelete: handleListingDelete,
+  listingBoost: handleListingBoost,
+  marketplaceCategoryAdd: handleMarketplaceCategoryAdd,
+  marketplaceCategoryUpdate: handleMarketplaceCategoryUpdate,
+  marketplaceCategoryToggle: handleMarketplaceCategoryToggle,
 
   verifyStore: handleVerifyStore,
   rejectStore: handleRejectStore,

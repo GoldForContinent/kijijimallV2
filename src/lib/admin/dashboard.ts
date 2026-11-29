@@ -13,6 +13,7 @@ import {
   housing,
   housingPhotos,
   listings,
+  marketplaceCategories,
   orders,
   payouts,
   products,
@@ -57,6 +58,7 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
     codRows,
     settlementRows,
     payoutRows,
+    marketplaceCategoryRows,
   ] = await Promise.all([
     db.select().from(stores).$dynamic(),
     db.select().from(orders).orderBy(desc(orders.createdAt)).$dynamic(),
@@ -87,6 +89,11 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
     db.select().from(codSettlements).$dynamic(),
     db.select().from(vendorFeeLedger).$dynamic(),
     db.select().from(payouts).orderBy(desc(payouts.id)).$dynamic(),
+    db
+      .select()
+      .from(marketplaceCategories)
+      .orderBy(asc(marketplaceCategories.sortOrder), asc(marketplaceCategories.name))
+      .$dynamic(),
   ]);
 
   let filteredOrderRows = orderRows;
@@ -447,6 +454,10 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
           isNegotiable: l.isNegotiable,
           isActive: l.isActive,
           isSold: l.isSold,
+          boosted: l.boosted,
+          boostExpiresAt: l.boostExpiresAt?.toISOString() ?? null,
+          likeCount: l.likeCount,
+          viewCount: l.viewCount,
           createdAt: l.createdAt.toISOString(),
         };
       }),
@@ -536,6 +547,18 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
         storeCount: storeRows.filter((x) => x.zoneId === z.id).length,
       })),
       counties: countyRows.map((c) => ({ id: c.id, name: c.name, code: c.code })),
+      marketplaceCategories: marketplaceCategoryRows.map((c) => ({
+        id: c.id,
+        parentId: c.parentId,
+        kind: c.kind,
+        name: c.name,
+        slug: c.slug,
+        description: c.description ?? "",
+        icon: c.icon ?? "",
+        sortOrder: c.sortOrder,
+        isActive: c.isActive,
+        attributes: c.attributes ?? [],
+      })),
     },
   });
 }

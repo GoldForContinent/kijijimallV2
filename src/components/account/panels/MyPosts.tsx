@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { User2, MapPin, Heart, Package, Bell, Settings, LogOut, ChevronRight, Phone, Mail, Star, X, Store, Building, Bike, ShieldCheck, Menu, Plus, Flag, CalendarDays, Check, Loader2, KeyRound, Trash2, Eye, EyeOff, Lock } from "lucide-react";
-import { Badge, Button, Card, Field, Notice, inputCls } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
+import { Img } from "@/components/Img";
 import { cn } from "@/lib/utils";
 import { formatDob, isAdultDob, isValidEmail, maxDobForAdult, SEX_OPTIONS } from "@/lib/identity";
 import { useCart } from "@/components/cart/CartContext";
 import { useWishlist } from "@/components/wishlist/WishlistContext";
 import type { ProfileUser } from "../accountTypes";
+import { PostForm } from "@/components/community/Community";
 
 
 interface Listing {
@@ -31,20 +33,7 @@ export function MyPosts({ userId, phone, name }: { userId: number; phone: string
   const [posts, setPosts] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [openForm, setOpenForm] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-
-  const [form, setForm] = useState({
-    title: "",
-    description: "",
-    price: "",
-    category: "Other",
-    condition: "Used",
-    image: "",
-    isNegotiable: false,
-    sellerPhone: phone,
-    sellerName: name,
-  });
 
   useEffect(() => {
     loadPosts();
@@ -71,32 +60,6 @@ export function MyPosts({ userId, phone, name }: { userId: number; phone: string
       setToast("Post deleted");
     } else {
       setToast("Failed to delete post");
-    }
-  }
-
-  async function createPost(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    setToast(null);
-    try {
-      const res = await fetch("/api/listings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setToast(data.error ?? "Could not create post");
-        return;
-      }
-      setOpenForm(false);
-      setForm({ title: "", description: "", price: "", category: "Other", condition: "Used", image: "", isNegotiable: false, sellerPhone: phone, sellerName: name });
-      await loadPosts();
-      setToast("Post listed. Neighbours can contact you");
-    } catch {
-      setToast("Network error. Check your connection");
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -128,7 +91,7 @@ export function MyPosts({ userId, phone, name }: { userId: number; phone: string
             <div key={p.id} className="rounded-(--radius-md) border border-edge p-4 bg-surface flex items-center gap-3 group hover:border-(--km-primary)/40">
               <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-(--radius-md) bg-mist overflow-hidden">
                 {p.image ? (
-                  <img src={p.image} alt={p.title} className="h-full w-full object-cover" />
+                  <Img src={p.image} alt={p.title} className="h-full w-full" imgClassName="object-cover" />
                 ) : (
                   <Flag className="h-8 w-8 text-faint" />
                 )}
@@ -163,123 +126,22 @@ export function MyPosts({ userId, phone, name }: { userId: number; phone: string
         </div>
       )}
 
-      {/* new-post form */}
+      {/* new-post form uses the same admin-managed categories as the marketplace */}
       {openForm && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 backdrop-blur-sm" onClick={() => setOpenForm(false)}>
-          <div className="relative z-[90] w-full max-w-md bg-surface rounded-(--radius-lg) p-5 shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
+          <div className="relative z-[90] w-full max-w-2xl bg-surface rounded-(--radius-lg) p-3 shadow-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-2 pt-1">
               <h3 className="font-display text-lg font-extrabold">New post</h3>
-              <Button size="sm" onClick={() => setOpenForm(false)} className="text-quiet transition hover:text-body">
+              <Button size="sm" variant="outline" onClick={() => setOpenForm(false)} aria-label="Close new post form">
                 <X className="h-4 w-4" />
               </Button>
             </div>
-            <p className="text-xs text-quiet mb-4">Neighbours can contact you by phone/WhatsApp. We are not party to the deal.</p>
-            <form onSubmit={createPost} className="space-y-3">
-              <Field label="Title">
-                <input
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  placeholder="e.g. Gas cooker, 2 burner"
-                  className={inputCls}
-                  required
-                />
-              </Field>
-              <Field label="Description">
-                <textarea
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="What condition is it in? Any details buyers should know?"
-                  rows={3}
-                  className={inputCls}
-                />
-              </Field>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Price (KSh)">
-                  <input
-                    type="number"
-                    value={form.price}
-                    onChange={(e) => setForm({ ...form, price: e.target.value })}
-                    placeholder="e.g. 2500"
-                    className={inputCls}
-                    required
-                  />
-                </Field>
-                <Field label="Category">
-                  <select
-                    value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className={inputCls}
-                  >
-                    <option value="Other">Other</option>
-                    <option value="Electronics">Electronics</option>
-                    <option value="Furniture">Furniture</option>
-                    <option value="Clothes">Clothes</option>
-                    <option value="Books">Books</option>
-                    <option value="Home &amp; Kitchen">Home &amp; Kitchen</option>
-                    <option value="Services">Services</option>
-                  </select>
-                </Field>
-              </div>
-              <Field label="Condition">
-                <select
-                  value={form.condition}
-                  onChange={(e) => setForm({ ...form, condition: e.target.value })}
-                  className={inputCls}
-                >
-                  <option value="Used">Used</option>
-                  <option value="Like new">Like new</option>
-                  <option value="New">New</option>
-                </select>
-              </Field>
-              <Field label="Image URL (optional)">
-                <input
-                  value={form.image}
-                  onChange={(e) => setForm({ ...form, image: e.target.value })}
-                  placeholder="https://example.com/photo.jpg"
-                  className={inputCls}
-                />
-              </Field>
-              <div className="flex items-center gap-2">
-                <input
-                  id="negotiable"
-                  type="checkbox"
-                  checked={form.isNegotiable}
-                  onChange={(e) => setForm({ ...form, isNegotiable: e.target.checked })}
-                  className="h-4 w-4"
-                />
-                <label htmlFor="negotiable" className="text-sm font-semibold">
-                  Price negotiable
-                </label>
-              </div>
-              <Field label="Contact phone">
-                <input
-                  value={form.sellerPhone}
-                  onChange={(e) => setForm({ ...form, sellerPhone: e.target.value })}
-                  placeholder="0722 123 456"
-                  className={inputCls}
-                  required
-                />
-              </Field>
-              <Field label="Your name">
-                <input
-                  value={form.sellerName}
-                  onChange={(e) => setForm({ ...form, sellerName: e.target.value })}
-                  placeholder="Achieng Omondi"
-                  className={inputCls}
-                  required
-                />
-              </Field>
-              <Button type="submit" size="lg" full disabled={submitting}>
-                {submitting ? (
-                  <span className="flex items-center gap-2">
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-transparent border-t-current" />
-                    Listing…
-                  </span>
-                ) : (
-                  "List item"
-                )}
-              </Button>
-            </form>
+            <PostForm
+              onPosted={() => {
+                setOpenForm(false);
+                void loadPosts();
+              }}
+            />
           </div>
         </div>
       )}

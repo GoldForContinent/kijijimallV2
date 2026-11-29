@@ -25,6 +25,7 @@ import { MonetizationTab } from "@/components/admin/MonetizationTab";
 import { VerifyTab } from "@/components/admin/VerifyTab";
 import { PharmacyTab } from "@/components/admin/PharmacyTab";
 import { CommunityTab } from "@/components/admin/CommunityTab";
+import { MarketplaceCategoriesTab } from "@/components/admin/MarketplaceCategoriesTab";
 import { DealsTabAdmin } from "@/components/admin/DealsTabAdmin";
 import { CatalogTab } from "@/components/admin/CatalogTab";
 import { BrandTab } from "@/components/admin/BrandTab";
@@ -148,6 +149,12 @@ const NAV: NavGroup[] = [
         label: "Hot Deals",
         icon: <Flame className="h-4 w-4" />,
         blurb: "Feature the strongest vendor discounts on the homepage banner carousel.",
+      },
+      {
+        key: "marketplaceCategories",
+        label: "Marketplace Categories",
+        icon: <Layers className="h-4 w-4" />,
+        blurb: "Add and arrange main categories, subcategories and deeper levels without a code change. Set the filters each category offers.",
       },
       {
         key: "catalog",
@@ -384,6 +391,7 @@ export function AdminClient({ adminName, adminId }: { adminName: string; adminId
               {tab === "verify" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Verify tab temporarily unavailable.</div>}><VerifyTab data={data} act={act} /></ErrorBoundary>}
               {tab === "pharmacy" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Pharmacy tab temporarily unavailable.</div>}><PharmacyTab data={data} act={act} /></ErrorBoundary>}
               {tab === "community" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Community tab temporarily unavailable.</div>}><CommunityTab data={data} act={act} /></ErrorBoundary>}
+              {tab === "marketplaceCategories" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Category manager temporarily unavailable.</div>}><MarketplaceCategoriesTab data={data} act={act} /></ErrorBoundary>}
               {tab === "audit" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Audit log temporarily unavailable.</div>}><AuditLogTab data={data} /></ErrorBoundary>}
               {tab === "deals" && <ErrorBoundary fallback={<div className="h-64 flex items-center justify-center text-quiet">Deals tab temporarily unavailable.</div>}><DealsTabAdmin data={data} act={act} /></ErrorBoundary>}
               {tab === "catalog" && <CatalogTab data={data} act={act} />}

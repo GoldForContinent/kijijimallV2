@@ -60,7 +60,7 @@ describe("SEO crawl foundation", () => {
   it("generates a cached sitemap with public discovery and live entity URLs", () => {
     const src = read("src/app/sitemap.ts");
     expect(src).toContain('export const revalidate = 3600');
-    for (const path of ["/", "/stores", "/deals", "/services", "/marketplace", "/housing", "/catalogue", "/about-patakaribu"]) {
+    for (const path of ["/", "/stores", "/deals", "/marketplace", "/housing", "/catalogue", "/about-patakaribu"]) {
       expect(src, `sitemap should include ${path}`).toContain(`page("${path}"`);
     }
     for (const segment of [
@@ -80,6 +80,8 @@ describe("SEO crawl foundation", () => {
     expect(src).toContain('eq(products.isActive, true)');
     expect(src).toContain('eq(listings.isActive, true)');
     expect(src).toContain('eq(housing.status, "verified")');
+    expect(src).toContain('eq(marketplaceCategories.isActive, true)');
+    expect(src).toContain("categoryHref(");
     expect(src).toContain("siteUrl(path)");
   });
 
@@ -177,8 +179,8 @@ describe("SEO crawl foundation", () => {
       "src/app/page.tsx",
       "src/app/stores/page.tsx",
       "src/app/deals/page.tsx",
-      "src/app/services/page.tsx",
       "src/app/marketplace/page.tsx",
+      "src/app/marketplace/category/[...slug]/page.tsx",
       "src/app/housing/page.tsx",
       "src/app/catalogue/page.tsx",
       "src/app/about-patakaribu/page.tsx",

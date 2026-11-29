@@ -63,7 +63,24 @@ export interface AListing {
   isNegotiable: boolean;
   isActive: boolean;
   isSold: boolean;
+  boosted: boolean;
+  boostExpiresAt: string | null;
+  likeCount: number;
+  viewCount: number;
   createdAt: string;
+}
+
+export interface AMarketplaceCategory {
+  id: number;
+  parentId: number | null;
+  kind: "item" | "service";
+  name: string;
+  slug: string;
+  description: string;
+  icon: string;
+  sortOrder: number;
+  isActive: boolean;
+  attributes: string[];
 }
 
 export interface ARider {
@@ -151,6 +168,7 @@ export interface AData {
   orders: AOrder[];
   consultations: AConsultation[];
   listings: AListing[];
+  marketplaceCategories: AMarketplaceCategory[];
   riders: ARider[];
   finance: AFinance;
   types: { id: number; name: string; slug: string; flowType: string; isActive: boolean; count: number; starters: string[] }[];

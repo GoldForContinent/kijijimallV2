@@ -1,54 +1,48 @@
-import { db } from "@/db";
-import { listings, zones } from "@/db/schema";
-import { and, desc, eq } from "drizzle-orm";
-import { MarketplaceClient } from "@/components/community/Community";
-import { pageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { MarketplaceHome } from "@/components/marketplace/MarketplaceHome";
+import { queryListings } from "@/lib/listings";
+import { getMarketplaceCategories } from "@/lib/marketplace-taxonomy";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
+import { getActiveZone } from "@/lib/zone";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = pageMetadata({
   title: "Marketplace near you",
   description:
-    "Browse active marketplace posts from neighbours in your PataKaribu zone, including farm produce, livestock and household finds.",
+    "Browse local marketplace posts, from household finds to farm produce. Compare prices and contact neighbours directly on PataKaribu.",
   path: "/marketplace",
 });
 
-export default async function MarketplacePage() {
-  const zone = (await db.select().from(zones).where(eq(zones.isActive, true)).limit(1))[0];
-  const PAGE_SIZE = 12;
-  const rows = await db
-    .select()
-    .from(listings)
-    .where(and(eq(listings.isActive, true), eq(listings.zoneId, zone?.id ?? 1), eq(listings.kind, "item")))
-    .orderBy(desc(listings.createdAt))
-    .limit(PAGE_SIZE + 1)
-    .$dynamic();
+const PAGE_SIZE = 20;
 
-  const hasMore = rows.length > PAGE_SIZE;
-  const visible = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-  const listingData = visible.map((r) => ({
-    id: r.id,
-    title: r.title,
-    description: r.description,
-    price: r.price,
-    category: r.category,
-    condition: r.condition,
-    image: r.image,
-    sellerName: r.sellerName,
-    sellerPhone: r.sellerPhone,
-    isNegotiable: r.isNegotiable,
-    kind: r.kind,
-    rateNote: r.rateNote,
-    createdAt: r.createdAt.toISOString(),
-  }));
+export default async function MarketplacePage() {
+  const [zone, categories] = await Promise.all([getActiveZone(), getMarketplaceCategories(true)]);
+  const zoneId = zone?.id ?? 1;
+  const result = await queryListings({
+    page: 1,
+    limit: PAGE_SIZE,
+    zoneId,
+    kind: "item",
+    sort: "trending",
+  });
 
   return (
-    <MarketplaceClient
-      initial={listingData}
-      zoneName={zone?.name ?? "Rafiki"}
-      zoneId={zone?.id ?? 1}
-      hasMore={hasMore}
-      pageSize={PAGE_SIZE}
-    />
+    <>
+      <JsonLd
+        value={breadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Marketplace", path: "/marketplace" },
+        ])}
+      />
+      <MarketplaceHome
+        categories={categories}
+        initial={result.data}
+        initialHasMore={result.hasMore}
+        zoneName={zone?.name ?? "Rafiki"}
+        zoneId={zoneId}
+        pageSize={PAGE_SIZE}
+      />
+    </>
   );
 }

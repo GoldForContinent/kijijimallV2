@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { ClipboardList, Home, ShoppingBag, User2, Wrench } from "lucide-react";
+import { ClipboardList, Home, ShoppingBag, Store, User2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function BottomNav({ user }: { user: { id: number; name: string; role: string } | null; adminView?: "admin" | "customer" | "rider" }) {
@@ -10,7 +10,7 @@ export function BottomNav({ user }: { user: { id: number; name: string; role: st
 
   const items = [
     { label: "Home", href: "/", icon: <Home className="h-5 w-5" />, active: pathname === "/" },
-    { label: "Services", href: "/services", icon: <Wrench className="h-5 w-5" />, active: pathname.startsWith("/services") },
+    { label: "Stores", href: "/stores", icon: <Store className="h-5 w-5" />, active: pathname.startsWith("/stores") },
     {
       label: "Marketplace",
       href: "/marketplace",

@@ -19,9 +19,11 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Img } from "../Img";
+import { MarketplaceListingCard } from "@/components/marketplace/MarketplaceListingCard";
 import { SaveButton } from "../wishlist/SaveButton";
 import { ksh, timeAgo, cn } from "@/lib/utils";
 import { HOUSE_PHOTO_LIBRARY, MAX_HOUSE_PHOTOS_ON_POST } from "@/lib/housingPhotos";
+import type { MarketplaceCategoryOption } from "@/lib/marketplace-taxonomy-core";
 import {
   Badge,
   Button,
@@ -48,6 +50,10 @@ export interface Listing {
   sellerName: string;
   sellerPhone: string;
   isNegotiable: boolean;
+  categoryId?: number | null;
+  attributes?: Record<string, string>;
+  boosted?: boolean;
+  likeCount?: number;
   /* services share this table but read as providers, not products */
   kind?: "item" | "service";
   rateNote?: string | null;
@@ -81,7 +87,6 @@ export const ITEM_PRESETS: { label: string; url: string }[] = [
   { label: "Bike 2", url: "/img/p4828814-800x600.jpeg" },
 ];
 
-const CATEGORIES = ["Bikes", "Phones", "Furniture", "Electronics", "Fashion", "Music", "Books", "Other"];
 const AMENITIES = ["Borehole water", "Parking", "Plot", "Wi-Fi ready", "Prepaid meter", "Security"];
 
 /* ---------------- marketplace ---------------- */
@@ -187,112 +192,26 @@ export function MarketplaceClient({
         />
       )}
 
-      <div className="mt-7 grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 lg:grid-cols-3">
-        {listings.map((l) => {
-          const isService = l.kind === "service";
-          const itemHref = isService ? `/services/${l.id}` : `/marketplace/${l.id}`;
-          return (
-          <Card key={l.id} as="article" hover className="anim-fade-up group flex flex-col overflow-hidden">
-            <div className="relative">
-              <Link href={itemHref} className="block tap" aria-label={`View ${l.title}`}>
-                <Img src={l.image} alt={l.title} className="h-44" zoom />
-              </Link>
-              <div className="absolute left-2 top-2">
-                <OverlayBadge tone="ink">
-                  {isService ? l.category : `${l.category} · ${l.condition}`}
-                </OverlayBadge>
-              </div>
-              {isService && (
-                <div className="absolute left-2 top-10">
-                  <OverlayBadge tone="brand">Service</OverlayBadge>
-                </div>
-              )}
-              {l.isNegotiable && (
-                <div className={cn("absolute left-2", isService ? "top-[3.75rem]" : "top-10")}>
-                  <OverlayBadge tone="accent">Negotiable</OverlayBadge>
-                </div>
-              )}
-              <div className="absolute right-2 top-2 z-10">
-                <SaveButton
-                  overlay
-                  size="sm"
-                  draft={{
-                    kind: "listing",
-                    id: l.id,
-                    title: l.title,
-                    image: l.image ?? undefined,
-                    price: l.price,
-                    subtitle: `${l.category} · Marketplace`,
-                    sellerName: l.sellerName,
-                    sellerPhone: l.sellerPhone,
-                  }}
-                />
-              </div>
-            </div>
-            <div className="flex flex-1 flex-col p-4">
-              <Link href={itemHref} className="tap">
-                <p className="truncate text-sm font-extrabold">{l.title}</p>
-              </Link>
-              {l.description && <p className="mt-1 line-clamp-2 text-xs text-quiet">{l.description}</p>}
-              <div className="mt-2.5 flex items-baseline justify-between gap-2">
-                <span className="price font-display text-lg font-extrabold">
-                  {isService ? l.rateNote ?? ksh(l.price) : ksh(l.price)}
-                </span>
-                {isService ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-quiet">
-                    View work <ArrowRight className="h-3 w-3" />
-                  </span>
-                ) : (
-                  <span className="truncate text-[11px] text-quiet">
-                    {l.sellerName} · {timeAgo(l.createdAt)}
-                  </span>
-                )}
-              </div>
-              {isService && (
-                <p className="mt-1 truncate text-[11px] text-quiet">
-                  {l.sellerName} · {timeAgo(l.createdAt)}
-                </p>
-              )}
-              <div className="relative z-10 mt-4 flex gap-2 pt-0.5">
-                <a
-                  href={`tel:${l.sellerPhone}`}
-                  className="tap flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-extrabold text-white transition hover:brightness-110"
-                  style={{ background: "var(--km-primary)" }}
-                >
-                  <Phone className="h-3.5 w-3.5" /> Call
-                </a>
-                <a
-                  href={`https://wa.me/${l.sellerPhone.replace(/^0/, "254")}?text=${encodeURIComponent(`Hi, is the ${l.title} still available?`)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="tap flex flex-1 items-center justify-center gap-1.5 rounded-full border border-edge py-2.5 text-xs font-extrabold transition hover:border-(--km-primary)/40"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-                </a>
-                <button
-                  onClick={() => flash("Report received. We'll review it within 24 hours.")}
-                  className="tap flex items-center justify-center rounded-full border border-edge px-3 text-quiet transition hover:border-danger/40 hover:text-danger"
-                  aria-label="Report listing"
-                >
-                  <Flag className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          </Card>
-          );
-        })}
+      <div className="mt-7 grid grid-cols-2 gap-2.5 pb-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        {listings.map((l) => (
+          <MarketplaceListingCard
+            key={l.id}
+            listing={l}
+            onMessage={(message) => flash(message)}
+          />
+        ))}
       </div>
 
       <div ref={sentinelRef} aria-hidden />
 
       {loadingMore && (
-        <div className="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading more items">
-          {Array.from({ length: 3 }).map((_, i) => (
+        <div className="grid grid-cols-2 gap-2.5 pb-6 sm:grid-cols-3 lg:grid-cols-4" aria-label="Loading more items">
+          {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="rounded-(--radius-md) border border-edge bg-surface p-3">
-              <Skeleton className="h-44 rounded-(--radius-sm)" />
+              <Skeleton className="h-36 rounded-(--radius-sm)" />
               <Skeleton className="mt-3 h-4 w-3/4" />
               <Skeleton className="mt-2 h-4 w-1/2" />
-              <Skeleton className="mt-3 h-10 w-full rounded-full" />
+              <Skeleton className="mt-3 h-8 w-full rounded-full" />
             </div>
           ))}
         </div>
@@ -318,11 +237,20 @@ export function MarketplaceClient({
   );
 }
 
-export function PostForm({ onPosted }: { onPosted: (l: Listing) => void }) {
+export function PostForm({
+  onPosted,
+  defaultCategoryId,
+}: {
+  onPosted: (l: Listing) => void;
+  defaultCategoryId?: number;
+}) {
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
-  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [categoryId, setCategoryId] = useState(defaultCategoryId ? String(defaultCategoryId) : "");
+  const [options, setOptions] = useState<MarketplaceCategoryOption[]>([]);
+  const [attributes, setAttributes] = useState<Record<string, string>>({});
   const [condition, setCondition] = useState("Used");
+  const [rateNote, setRateNote] = useState("");
   const [negotiable, setNegotiable] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -331,12 +259,35 @@ export function PostForm({ onPosted }: { onPosted: (l: Listing) => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/marketplace/categories", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.ok || !Array.isArray(json.options)) return;
+        const list = json.options as MarketplaceCategoryOption[];
+        setOptions(list);
+        setCategoryId((current) => {
+          if (current && list.some((option) => option.id === Number(current))) return current;
+          return String(list.find((option) => option.isLeaf)?.id ?? "");
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const selected = options.find((option) => option.id === Number(categoryId));
+  const leafOptions = options.filter((option) => option.isLeaf);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || title.trim().length < 3) return setErr("Give your item a name (3+ characters).");
+    if (!title.trim() || title.trim().length < 3) return setErr("Give your post a title (3+ characters).");
     const p = Number(price);
     if (!Number.isFinite(p) || p <= 0) return setErr("Enter a price in KSh.");
     if (phone.replace(/\D/g, "").length < 9) return setErr("Enter a valid phone so buyers can reach you.");
+    if (!selected) return setErr("Choose a category for your post.");
     setBusy(true);
     const res = await fetch("/api/listings", {
       method: "POST",
@@ -345,8 +296,11 @@ export function PostForm({ onPosted }: { onPosted: (l: Listing) => void }) {
         title: title.trim(),
         description: desc.trim(),
         price: p,
-        category,
+        category: selected.path[selected.path.length - 1],
+        categoryId: selected.id,
         condition,
+        rateNote,
+        attributes,
         image,
         sellerName: name.trim() || "Neighbour",
         sellerPhone: phone.trim(),
@@ -361,9 +315,15 @@ export function PostForm({ onPosted }: { onPosted: (l: Listing) => void }) {
       title: title.trim(),
       description: desc.trim() || null,
       price: p,
-      category,
+      category: selected.path[selected.path.length - 1],
+      categoryId: selected.id,
       condition,
+      attributes,
+      boosted: false,
+      likeCount: 0,
       image,
+      kind: selected.kind,
+      rateNote: selected.kind === "service" ? rateNote : null,
       sellerName: name.trim() || "Neighbour",
       sellerPhone: phone.trim(),
       isNegotiable: negotiable,
@@ -379,7 +339,7 @@ export function PostForm({ onPosted }: { onPosted: (l: Listing) => void }) {
       <h2 className="font-display text-lg font-extrabold">Post to the board</h2>
       <p className="mt-1 text-sm text-quiet">Free, instant, and visible to everyone in your zone.</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <Field label="What are you selling?">
+        <Field label="What are you posting?">
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -396,20 +356,57 @@ export function PostForm({ onPosted }: { onPosted: (l: Listing) => void }) {
             className={inputCls}
           />
         </Field>
-        <Field label="Category">
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls}>
-            {CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+        <Field label="Category" className="sm:col-span-2">
+          <select
+            value={categoryId}
+            onChange={(e) => {
+              setCategoryId(e.target.value);
+              setAttributes({});
+              setRateNote("");
+            }}
+            className={inputCls}
+            disabled={leafOptions.length === 0}
+          >
+            <option value="">
+              {leafOptions.length === 0 ? "Loading categories…" : "Choose a category"}
+            </option>
+            {leafOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
             ))}
           </select>
         </Field>
-        <Field label="Condition">
-          <select value={condition} onChange={(e) => setCondition(e.target.value)} className={inputCls}>
-            <option>New</option>
-            <option>Used</option>
-            <option>Like new</option>
-          </select>
-        </Field>
+        {(selected?.attributes ?? []).map((attribute) => (
+          <Field key={attribute} label={attribute}>
+            <input
+              value={attributes[attribute] ?? ""}
+              onChange={(e) =>
+                setAttributes((prev) => ({ ...prev, [attribute]: e.target.value }))
+              }
+              placeholder={attribute}
+              className={inputCls}
+            />
+          </Field>
+        ))}
+        {selected?.kind === "service" ? (
+          <Field label="Rate note" className="sm:col-span-2">
+            <input
+              value={rateNote}
+              onChange={(e) => setRateNote(e.target.value)}
+              placeholder="From KSh 500 per visit"
+              className={inputCls}
+            />
+          </Field>
+        ) : (
+          <Field label="Condition">
+            <select value={condition} onChange={(e) => setCondition(e.target.value)} className={inputCls}>
+              <option>New</option>
+              <option>Used</option>
+              <option>Like new</option>
+            </select>
+          </Field>
+        )}
         <Field label="Your name">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Kiprop" className={inputCls} />
         </Field>
@@ -426,7 +423,7 @@ export function PostForm({ onPosted }: { onPosted: (l: Listing) => void }) {
           <input
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
-            placeholder="A line or two about condition, pickup point…"
+            placeholder="A line or two about condition or pickup point"
             className={inputCls}
           />
         </Field>
@@ -466,7 +463,7 @@ export function PostForm({ onPosted }: { onPosted: (l: Listing) => void }) {
 
       {err && <p className="mt-3 text-sm font-semibold text-danger">{err}</p>}
 
-      <Button type="submit" size="lg" disabled={busy} className="mt-5">
+      <Button type="submit" size="lg" disabled={busy || options.length === 0} className="mt-5">
         {busy ? <Loader2 className="anim-spin h-4 w-4" /> : <Plus className="h-4 w-4" />} Post now for free
       </Button>
     </form>

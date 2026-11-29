@@ -1,7 +1,9 @@
-import { and, count, desc, eq, gte } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { clientIp } from "@/lib/clientIp";
 import { db } from "@/db";
 import { authEvents, listings } from "@/db/schema";
+import { descendantCategoryIds } from "@/lib/marketplace-taxonomy-core";
+import { getMarketplaceCategories } from "@/lib/marketplace-taxonomy";
 import { getSessionUser } from "@/lib/session";
 import { getActiveZone } from "@/lib/zone";
 
@@ -9,6 +11,24 @@ const LISTING_WINDOW_MS = 60 * 60 * 1000;
 const MAX_LISTINGS_PER_IP = 15;
 
 export { clientIp };
+
+export type ListingSort = "trending" | "newest" | "price-low" | "price-high";
+
+export interface ListingQuery {
+  page: number;
+  limit: number;
+  zoneId: number;
+  kind?: "item" | "service";
+  categoryId?: number;
+  minPrice?: number;
+  maxPrice?: number;
+  q?: string;
+  condition?: string;
+  sort?: ListingSort;
+  attributeFilters?: Record<string, string>;
+}
+
+type ListingRow = typeof listings.$inferSelect;
 
 async function tooManyListingSubmits(ip: string | null): Promise<boolean> {
   if (!ip) return false;
@@ -29,46 +49,147 @@ async function recordListingSubmit(ip: string | null, userId: number | null) {
   }
 }
 
-export async function listMarketplace(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const page = Math.max(1, Number(searchParams.get("page") ?? 1));
-  const limit = Math.min(24, Math.max(1, Number(searchParams.get("limit") ?? 12)));
-  const offset = (page - 1) * limit;
+export function serializeListing(r: ListingRow) {
+  return {
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    price: r.price,
+    category: r.category,
+    categoryId: r.categoryId,
+    condition: r.condition,
+    image: r.image,
+    sellerName: r.sellerName,
+    sellerPhone: r.sellerPhone,
+    isNegotiable: r.isNegotiable,
+    kind: r.kind,
+    rateNote: r.rateNote,
+    boosted: r.boosted,
+    likeCount: r.likeCount,
+    attributes: r.attributes ?? {},
+    createdAt: r.createdAt.toISOString(),
+  };
+}
 
-  const activeZone = await getActiveZone();
-  const zoneId = Number(searchParams.get("zoneId") ?? activeZone?.id ?? 1);
+function numberParam(value: string | null): number | undefined {
+  if (value === null || value.trim() === "") return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function parseSort(value: string | null): ListingSort {
+  return value === "newest" || value === "price-low" || value === "price-high"
+    ? value
+    : "trending";
+}
+
+export async function queryListings(query: ListingQuery) {
+  const page = Math.max(1, Math.floor(query.page) || 1);
+  const limit = Math.min(24, Math.max(1, Math.floor(query.limit) || 12));
+  const offset = (page - 1) * limit;
+  const kind = query.kind ?? "item";
+  const sort = query.sort ?? "trending";
+
+  const filters: SQL[] = [
+    eq(listings.isActive, true),
+    eq(listings.zoneId, query.zoneId),
+    eq(listings.kind, kind),
+  ];
+
+  if (query.categoryId && Number.isFinite(query.categoryId)) {
+    const allCategories = await getMarketplaceCategories(true);
+    const ids = descendantCategoryIds(allCategories, query.categoryId);
+    if (ids.length > 0) filters.push(inArray(listings.categoryId, ids));
+  }
+
+  if (query.minPrice !== undefined && query.minPrice >= 0) {
+    filters.push(sql`${listings.price} >= ${Math.round(query.minPrice)}`);
+  }
+  if (query.maxPrice !== undefined && query.maxPrice >= 0) {
+    filters.push(sql`${listings.price} <= ${Math.round(query.maxPrice)}`);
+  }
+  const q = query.q?.trim();
+  if (q) filters.push(or(ilike(listings.title, `%${q}%`), ilike(listings.description, `%${q}%`))!);
+  if (query.condition?.trim()) filters.push(eq(listings.condition, query.condition.trim()));
+  for (const [key, value] of Object.entries(query.attributeFilters ?? {})) {
+    const cleanKey = key.trim();
+    const cleanValue = value.trim();
+    if (!cleanKey || !cleanValue) continue;
+    filters.push(sql`${listings.attributes} ->> ${cleanKey} = ${cleanValue}`);
+  }
+
+  const now = new Date();
+  const order: SQL[] =
+    sort === "price-low"
+      ? [sql`${listings.price} asc`, desc(listings.likeCount), desc(listings.createdAt)]
+      : sort === "price-high"
+        ? [sql`${listings.price} desc`, desc(listings.likeCount), desc(listings.createdAt)]
+        : sort === "newest"
+          ? [desc(listings.createdAt)]
+          : [
+              sql`case when ${listings.boosted} and (${listings.boostExpiresAt} is null or ${listings.boostExpiresAt} > ${now}) then 1 else 0 end desc`,
+              desc(listings.likeCount),
+              desc(listings.createdAt),
+            ];
 
   const rows = await db
     .select()
     .from(listings)
-    .where(and(eq(listings.isActive, true), eq(listings.zoneId, zoneId), eq(listings.kind, "item")))
-    .orderBy(desc(listings.createdAt))
+    .where(and(...filters))
+    .orderBy(...order)
     .limit(limit + 1)
     .offset(offset);
 
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
-
   return {
     ok: true as const,
-    data: pageRows.map((r) => ({
-      id: r.id,
-      title: r.title,
-      description: r.description,
-      price: r.price,
-      category: r.category,
-      condition: r.condition,
-      image: r.image,
-      sellerName: r.sellerName,
-      sellerPhone: r.sellerPhone,
-      isNegotiable: r.isNegotiable,
-      kind: r.kind,
-      rateNote: r.rateNote,
-      createdAt: r.createdAt.toISOString(),
-    })),
+    data: pageRows.map(serializeListing),
     hasMore,
     page,
   };
+}
+
+export async function listMarketplace(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const activeZone = await getActiveZone();
+  const rawKind = searchParams.get("kind");
+  const categoryId = numberParam(searchParams.get("categoryId"));
+  const attributeFilters: Record<string, string> = {};
+  for (const [key, value] of searchParams.entries()) {
+    if (key.startsWith("attr_") && value.trim()) attributeFilters[key.slice(5)] = value.trim();
+  }
+
+  return queryListings({
+    page: Number(searchParams.get("page") ?? 1),
+    limit: Number(searchParams.get("limit") ?? 12),
+    zoneId: Number(searchParams.get("zoneId") ?? activeZone?.id ?? 1),
+    kind: rawKind === "service" || rawKind === "item" ? rawKind : undefined,
+    categoryId,
+    minPrice: numberParam(searchParams.get("minPrice")),
+    maxPrice: numberParam(searchParams.get("maxPrice")),
+    q: searchParams.get("q") ?? undefined,
+    condition: searchParams.get("condition") ?? undefined,
+    sort: parseSort(searchParams.get("sort")),
+    attributeFilters,
+  });
+}
+
+export async function getTrendingListings(options: {
+  zoneId: number;
+  kind?: "item" | "service";
+  categoryId?: number;
+  limit?: number;
+}) {
+  const result = await queryListings({
+    page: 1,
+    limit: options.limit ?? 8,
+    zoneId: options.zoneId,
+    kind: options.kind ?? "item",
+    categoryId: options.categoryId,
+    sort: "trending",
+  });
+  return result.data;
 }
 
 export async function createListing(body: Record<string, unknown>, ip: string | null) {
@@ -80,6 +201,7 @@ export async function createListing(body: Record<string, unknown>, ip: string | 
   const title = String(body.title ?? "").trim();
   const price = Number(body.price);
   const phone = String(body.sellerPhone ?? "").trim();
+  const categoryId = Number(body.categoryId);
 
   if (title.length < 3) return { ok: false as const, status: 400, error: "Title is too short." };
   if (title.length > 80) return { ok: false as const, status: 400, error: "Title is too long (80 chars max)." };
@@ -87,18 +209,43 @@ export async function createListing(body: Record<string, unknown>, ip: string | 
     return { ok: false as const, status: 400, error: "Enter a sensible price in KSh." };
   if (phone.replace(/\D/g, "").length < 9)
     return { ok: false as const, status: 400, error: "A valid phone number is required so buyers can reach you." };
+  if (!Number.isInteger(categoryId) || categoryId <= 0)
+    return { ok: false as const, status: 400, error: "Choose a category for your post." };
+
+  const categories = await getMarketplaceCategories(true);
+  const category = categories.find((item) => item.id === categoryId);
+  if (!category) return { ok: false as const, status: 400, error: "That category is not available." };
+  const hasChildren = categories.some((item) => item.parentId === category.id);
+  if (hasChildren)
+    return { ok: false as const, status: 400, error: "Choose a more specific category." };
+
+  const allowedAttributes = new Set(category.attributes);
+  const rawAttributes =
+    body.attributes && typeof body.attributes === "object" && !Array.isArray(body.attributes)
+      ? (body.attributes as Record<string, unknown>)
+      : {};
+  const attributes: Record<string, string> = {};
+  for (const [key, value] of Object.entries(rawAttributes)) {
+    if (!allowedAttributes.has(key) || typeof value !== "string" || !value.trim()) continue;
+    attributes[key] = value.trim().slice(0, 80);
+  }
 
   const activeZone = await getActiveZone();
-
   const [row] = await db
     .insert(listings)
     .values({
       title,
       description: String(body.description ?? "").trim().slice(0, 400) || null,
       price: Math.round(price),
-      category: String(body.category ?? "Other").slice(0, 40),
-      condition: String(body.condition ?? "Used").slice(0, 20),
+      category: category.name,
+      categoryId: category.id,
+      kind: category.kind,
+      condition: category.kind === "service" ? "Service" : String(body.condition ?? "Used").slice(0, 20),
       image: typeof body.image === "string" ? body.image : null,
+      rateNote:
+        category.kind === "service" && typeof body.rateNote === "string"
+          ? body.rateNote.slice(0, 120)
+          : null,
       zoneId: activeZone?.id ?? 1,
       sellerName: String(body.sellerName ?? "Neighbour").trim().slice(0, 60) || "Neighbour",
       sellerPhone: phone,
@@ -106,6 +253,10 @@ export async function createListing(body: Record<string, unknown>, ip: string | 
       isNegotiable: Boolean(body.isNegotiable),
       isActive: true,
       isSold: false,
+      boosted: false,
+      likeCount: 0,
+      viewCount: 0,
+      attributes,
     })
     .returning();
 

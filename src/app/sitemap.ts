@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { counties, housing, listings, products, stores, zones } from "@/db/schema";
+import { counties, housing, listings, marketplaceCategories, products, stores, zones } from "@/db/schema";
+import { categoryHref, categoryPathById, type MarketplaceCategoryRow } from "@/lib/marketplace-taxonomy-core";
 import { siteUrl } from "@/lib/seo";
 
 export const revalidate = 3600;
@@ -24,7 +25,6 @@ function staticPages(): MetadataRoute.Sitemap {
     page("/", STATIC_LASTMOD, "daily", 1),
     page("/stores", STATIC_LASTMOD, "daily", 0.8),
     page("/deals", STATIC_LASTMOD, "daily", 0.8),
-    page("/services", STATIC_LASTMOD, "daily", 0.8),
     page("/marketplace", STATIC_LASTMOD, "daily", 0.8),
     page("/housing", STATIC_LASTMOD, "daily", 0.8),
     page("/catalogue", STATIC_LASTMOD, "monthly", 0.6),
@@ -46,7 +46,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = staticPages();
 
   try {
-    const [zoneRows, storeRows, productRows, listingRows, houseRows] = await Promise.all([
+    const [zoneRows, storeRows, productRows, listingRows, houseRows, categoryRows] = await Promise.all([
       db
         .select({ slug: zones.slug, createdAt: zones.createdAt, countyCode: counties.code })
         .from(zones)
@@ -69,7 +69,35 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         .select({ id: housing.id, createdAt: housing.createdAt })
         .from(housing)
         .where(eq(housing.status, "verified")),
+      db.select().from(marketplaceCategories).where(eq(marketplaceCategories.isActive, true)),
     ]);
+
+    const categoryMap = new Map<number, MarketplaceCategoryRow>();
+    for (const row of categoryRows) {
+      categoryMap.set(row.id, {
+        id: row.id,
+        parentId: row.parentId,
+        kind: row.kind as "item" | "service",
+        name: row.name,
+        slug: row.slug,
+        description: row.description,
+        icon: row.icon,
+        sortOrder: row.sortOrder,
+        isActive: row.isActive,
+        attributes: row.attributes ?? [],
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      });
+    }
+    const categoryEntries = categoryRows.map((row) => {
+      const path = categoryPathById([...categoryMap.values()], row.id);
+      return page(
+        categoryHref(path.map((item) => item.slug)),
+        row.updatedAt ?? row.createdAt,
+        "weekly",
+        0.7,
+      );
+    });
 
     /* Only counties that actually have an active zone get a discovery page. */
     const countyDates = new Map<string, Date>();
@@ -82,6 +110,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     return unique([
       ...base,
+      ...categoryEntries,
       ...Array.from(countyDates, ([code, lastModified]) =>
         page(`/county/${encodeURIComponent(code)}`, lastModified, "weekly", 0.7),
       ),

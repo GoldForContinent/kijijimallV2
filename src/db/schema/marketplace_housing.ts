@@ -1,6 +1,50 @@
-﻿import { pgTable, serial, integer, text, boolean, jsonb, timestamp } from "drizzle-orm/pg-core";
+﻿import {
+  pgTable,
+  serial,
+  integer,
+  text,
+  boolean,
+  jsonb,
+  timestamp,
+  index,
+  uniqueIndex,
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core";
 import { createdAt } from "./shared";
 import { stores, users, zones } from "./core";
+
+/**
+ * Admin-managed marketplace taxonomy. A category may have a parent, so the
+ * admin can add any depth (Property › Houses for rent › Bedsitter) without a
+ * code change. Slugs are globally unique to keep generated URLs predictable.
+ */
+export const marketplaceCategories = pgTable(
+  "marketplace_categories",
+  {
+    id: serial("id").primaryKey(),
+    parentId: integer("parent_id").references((): AnyPgColumn => marketplaceCategories.id, {
+      onDelete: "set null",
+    }),
+    kind: text("kind", { enum: ["item", "service"] }).notNull().default("item"),
+    name: text("name").notNull(),
+    slug: text("slug").notNull(),
+    description: text("description"),
+    icon: text("icon"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    attributes: jsonb("attributes").$type<string[]>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    marketplaceCategoriesSlugIdx: uniqueIndex("marketplace_categories_slug_idx").on(t.slug),
+    marketplaceCategoriesParentIdx: index("marketplace_categories_parent_idx").on(
+      t.parentId,
+      t.sortOrder,
+    ),
+    marketplaceCategoriesKindIdx: index("marketplace_categories_kind_idx").on(t.kind, t.isActive),
+  }),
+);
 
 export const listings = pgTable("listings", {
   id: serial("id").primaryKey(),
@@ -11,7 +55,12 @@ export const listings = pgTable("listings", {
      salon, tutoring…). Services get their own homepage section and their
      cards read differently — a rate and a coverage area, not a price tag. */
   kind: text("kind", { enum: ["item", "service"] }).notNull().default("item"),
+  /* Legacy free-text label kept for old posts and quick display. New posts
+     use categoryId so the admin-managed taxonomy drives browsing and filters. */
   category: text("category").notNull(),
+  categoryId: integer("category_id").references(() => marketplaceCategories.id, {
+    onDelete: "set null",
+  }),
   condition: text("condition").notNull().default("Used"),
   image: text("image"),
   /* services only: e.g. "From KSh 500/hr · Rafiki + 3km" */
@@ -25,6 +74,14 @@ export const listings = pgTable("listings", {
   isNegotiable: boolean("is_negotiable").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
   isSold: boolean("is_sold").notNull().default(false),
+  /* Trending ranking: admin-controlled boost, denormalised wishlist count.
+     A paid boost product can later set boostExpiresAt without a schema change. */
+  boosted: boolean("boosted").notNull().default(false),
+  boostExpiresAt: timestamp("boost_expires_at", { withTimezone: true }),
+  likeCount: integer("like_count").notNull().default(0),
+  viewCount: integer("view_count").notNull().default(0),
+  /* Category-specific fields defined in the admin panel, e.g. Brand/Storage. */
+  attributes: jsonb("attributes").$type<Record<string, string>>().notNull().default({}),
   createdAt: createdAt(),
 });
 
