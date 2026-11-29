@@ -70,6 +70,19 @@ describe("marketplace redesign contracts", () => {
     expect(home).toContain("xl:grid-cols-5");
   });
 
+  it("keeps refinement controls on one horizontal rail on small screens", () => {
+    const browser = read("src/components/marketplace/CategoryBrowser.tsx");
+    const home = read("src/components/marketplace/MarketplaceHome.tsx");
+    const ui = read("src/components/ui.tsx");
+    const rail = "no-scrollbar -mx-2.5 mt-2 flex gap-2 overflow-x-auto px-2.5 pb-1";
+
+    expect(ui).toContain("export const chipInputCls");
+    expect(browser).toContain(rail);
+    expect(home).toContain(rail);
+    expect(browser).not.toContain('className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4"');
+    expect(home).not.toContain('className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5"');
+  });
+
   it("moves Services into the marketplace and puts Stores in the bottom nav", () => {
     const nav = read("src/components/header/BottomNav.tsx");
     const services = read("src/app/services/page.tsx");

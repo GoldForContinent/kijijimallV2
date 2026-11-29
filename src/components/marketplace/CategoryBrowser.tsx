@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Filter, Plus, SlidersHorizontal, X } from "lucide-react";
 import { PostForm } from "@/components/community/Community";
-import { Button, Card, EmptyState, Notice, Toast, inputCls } from "@/components/ui";
+import { Button, Card, EmptyState, Notice, Toast, chipInputCls } from "@/components/ui";
 import { MarketplaceListingCard, type MarketplaceListingCardData } from "./MarketplaceListingCard";
 import { categoryHref } from "@/lib/marketplace-taxonomy-core";
 import type { MarketplaceCategoryRow } from "@/lib/marketplace-taxonomy-core";
@@ -215,40 +215,57 @@ export function CategoryBrowser({
         details come directly from the poster.
       </Notice>
 
-      <Card className="mt-4 p-3.5">
-        <div className="flex items-center gap-2 text-xs font-extrabold">
-          <SlidersHorizontal className="h-4 w-4" /> Refine results
+      <Card className="mt-4 p-2.5">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold">
+            <SlidersHorizontal className="h-3.5 w-3.5" /> Refine results
+          </div>
+          {activeCategoryFilters && (
+            <button
+              type="button"
+              className="tap text-[11px] font-bold text-quiet hover:text-body"
+              onClick={() => {
+                setCategoryFilters(EMPTY_FILTERS);
+                void load(1, true, EMPTY_FILTERS);
+              }}
+            >
+              Clear
+            </button>
+          )}
         </div>
         <form
           onSubmit={(event) => {
             event.preventDefault();
             void load(1, true);
           }}
-          className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4"
+          className="no-scrollbar -mx-2.5 mt-2 flex gap-2 overflow-x-auto px-2.5 pb-1"
         >
           <input
             value={filters.q}
             onChange={(event) => updateFilter("q", event.target.value)}
             placeholder="Search posts"
             aria-label="Search posts"
-            className={inputCls}
+            className={cn(chipInputCls, "w-40")}
           />
-          <input
-            value={filters.minPrice}
-            onChange={(event) => updateFilter("minPrice", event.target.value)}
-            inputMode="numeric"
-            placeholder="Min price"
-            aria-label="Minimum price"
-            className={inputCls}
-          />
-          <input
-            value={filters.maxPrice}
-            onChange={(event) => updateFilter("maxPrice", event.target.value)}
-            inputMode="numeric"
-            placeholder="Max price"
-            aria-label="Maximum price"
-            className={inputCls}
-          />
+          <div className="flex shrink-0 items-center gap-1.5">
+            <input
+              value={filters.minPrice}
+              onChange={(event) => updateFilter("minPrice", event.target.value)}
+              inputMode="numeric"
+              placeholder="Min"
+              aria-label="Minimum price"
+              className={cn(chipInputCls, "w-20")}
+            />
+            <span className="text-xs font-bold text-quiet">-</span>
+            <input
+              value={filters.maxPrice}
+              onChange={(event) => updateFilter("maxPrice", event.target.value)}
+              inputMode="numeric"
+              placeholder="Max"
+              aria-label="Maximum price"
+              className={cn(chipInputCls, "w-20")}
+            />
+          </div>
           <select
             value={filters.sort}
             onChange={(event) => {
@@ -256,7 +273,7 @@ export function CategoryBrowser({
               setCategoryFilters(next);
               void load(1, true, next);
             }}
-            className={inputCls}
+            className={cn(chipInputCls, "w-40")}
             aria-label="Sort posts"
           >
             <option value="trending">Recommended first</option>
@@ -272,28 +289,13 @@ export function CategoryBrowser({
               onChange={(event) => updateAttribute(attribute, event.target.value)}
               placeholder={attribute}
               aria-label={attribute}
-              className={inputCls}
+              className={cn(chipInputCls, "w-32")}
             />
           ))}
 
-          <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-4">
-            <Button type="submit" size="sm">
-              Apply filters
-            </Button>
-            {activeCategoryFilters && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setCategoryFilters(EMPTY_FILTERS);
-                  void load(1, true, EMPTY_FILTERS);
-                }}
-              >
-                Clear
-              </Button>
-            )}
-          </div>
+          <Button type="submit" size="sm" className="shrink-0">
+            Apply
+          </Button>
         </form>
       </Card>
 

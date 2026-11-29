@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Filter, Flame, Plus, SlidersHorizontal, X } from "lucide-react";
 import { PostForm } from "@/components/community/Community";
-import { Button, Card, EmptyState, Toast, inputCls } from "@/components/ui";
+import { Button, Card, EmptyState, Toast, chipInputCls } from "@/components/ui";
 import { MarketplaceListingCard, type MarketplaceListingCardData } from "./MarketplaceListingCard";
 import { categoryHref } from "@/lib/marketplace-taxonomy-core";
 import type { MarketplaceCategoryRow } from "@/lib/marketplace-taxonomy-core";
@@ -172,24 +172,60 @@ export function MarketplaceHome({
       )}
 
       {showFilters && (
-        <Card className="mt-4 p-3.5">
-          <div className="flex items-center gap-2 text-xs font-extrabold">
-            <SlidersHorizontal className="h-4 w-4" /> Refine results
+        <Card className="mt-4 p-2.5">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold">
+              <SlidersHorizontal className="h-3.5 w-3.5" /> Refine results
+            </div>
+            <button
+              type="button"
+              className="tap text-[11px] font-bold text-quiet hover:text-body"
+              onClick={() => {
+                const next = { q: "", minPrice: "", maxPrice: "", sort: "trending" as Sort, condition: "" };
+                setFilters(next);
+                void load(1, true, next);
+              }}
+            >
+              Clear
+            </button>
           </div>
           <form
             onSubmit={(event) => {
               event.preventDefault();
               void load(1, true);
             }}
-            className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5"
+            className="no-scrollbar -mx-2.5 mt-2 flex gap-2 overflow-x-auto px-2.5 pb-1"
           >
-            <input value={filters.q} onChange={(e) => update("q", e.target.value)} placeholder="Search posts" aria-label="Search posts" className={inputCls} />
-            <input value={filters.minPrice} onChange={(e) => update("minPrice", e.target.value)} inputMode="numeric" placeholder="Min price" aria-label="Minimum price" className={inputCls} />
-            <input value={filters.maxPrice} onChange={(e) => update("maxPrice", e.target.value)} inputMode="numeric" placeholder="Max price" aria-label="Maximum price" className={inputCls} />
+            <input
+              value={filters.q}
+              onChange={(e) => update("q", e.target.value)}
+              placeholder="Search posts"
+              aria-label="Search posts"
+              className={cn(chipInputCls, "w-40")}
+            />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <input
+                value={filters.minPrice}
+                onChange={(e) => update("minPrice", e.target.value)}
+                inputMode="numeric"
+                placeholder="Min"
+                aria-label="Minimum price"
+                className={cn(chipInputCls, "w-20")}
+              />
+              <span className="text-xs font-bold text-quiet">-</span>
+              <input
+                value={filters.maxPrice}
+                onChange={(e) => update("maxPrice", e.target.value)}
+                inputMode="numeric"
+                placeholder="Max"
+                aria-label="Maximum price"
+                className={cn(chipInputCls, "w-20")}
+              />
+            </div>
             <select
               value={filters.condition}
               onChange={(e) => update("condition", e.target.value)}
-              className={inputCls}
+              className={cn(chipInputCls, "w-36")}
               aria-label="Condition"
             >
               <option value="">Any condition</option>
@@ -204,7 +240,7 @@ export function MarketplaceHome({
                 setFilters(next);
                 void load(1, true, next);
               }}
-              className={inputCls}
+              className={cn(chipInputCls, "w-40")}
               aria-label="Sort posts"
             >
               <option value="trending">Recommended first</option>
@@ -212,21 +248,9 @@ export function MarketplaceHome({
               <option value="price-low">Lowest price first</option>
               <option value="price-high">Highest price first</option>
             </select>
-            <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-5">
-              <Button type="submit" size="sm"><Flame className="h-3.5 w-3.5" /> Apply filters</Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  const next = { q: "", minPrice: "", maxPrice: "", sort: "trending" as Sort, condition: "" };
-                  setFilters(next);
-                  void load(1, true, next);
-                }}
-              >
-                Clear
-              </Button>
-            </div>
+            <Button type="submit" size="sm" className="shrink-0">
+              <Flame className="h-3.5 w-3.5" /> Apply
+            </Button>
           </form>
         </Card>
       )}

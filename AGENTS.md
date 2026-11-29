@@ -198,6 +198,7 @@ ssl: {
 - `listings` now carries `categoryId`, admin-controlled `boosted` / `boostExpiresAt`, denormalised `likeCount`, `viewCount` and category-specific `attributes` (`0025_marketplace_taxonomy.sql`).
 - `/marketplace` starts with main categories and Trending Posts ordered by live boost, likes, then newest. A dead boost is ignored.
 - `/marketplace/category/[...slug]` resolves any depth: parent categories show their subcategories first; leaf categories show compact listings with search, price range, attributes and sort.
+- Refinement controls sit in one horizontally scrollable pill rail on small screens, so the filter area stays one row instead of a long vertical stack.
 - Admin path: **Storefront & Config → Marketplace Categories** for the tree, and **Community & Services → Boost** for listing promotion.
 - All post forms read `/api/marketplace/categories` instead of hardcoded lists; only leaf categories accept posts.
 - Wishlist saves increment/decrement `listings.likeCount`, so liked posts rise in trending order.
@@ -243,7 +244,7 @@ ssl: {
 |------|--------|
 | `npx tsc --noEmit` | ✅ Clean |
 | Focused ESLint on redesign files | ✅ Clean |
-| `npm test` | ✅ 132/132 passed |
+| `npm test` | ✅ 133/133 passed |
 | `next build` with full pooler `DATABASE_URL` | ✅ Succeeds |
 | Vercel deploy from `main` | ✅ Auto-deploy on push (allow a few minutes for propagation) |
 | `0025_marketplace_taxonomy.sql` applied | ✅ 48 categories seeded, legacy listings backfilled |
@@ -286,7 +287,7 @@ npm run dev
 npx tsc --noEmit --skipLibCheck
 
 # Test suite
-npm test  # 132/132 passed
+npm test  # 133/133 passed
 
 # Database migrations
 npx drizzle-kit generate             # Generate new migrations

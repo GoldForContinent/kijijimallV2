@@ -344,6 +344,10 @@ export function Notice({
 export const inputCls =
   "mt-1.5 w-full rounded-(--radius-sm) border border-edge bg-surface2 px-4 py-3 text-sm text-body outline-none transition placeholder:text-faint focus:border-(--km-primary) focus:bg-surface";
 
+/* Compact pill input for the horizontally scrollable marketplace filter rail. */
+export const chipInputCls =
+  "h-9 shrink-0 rounded-full border border-edge bg-surface2 px-3 text-xs text-body outline-none transition placeholder:text-faint focus:border-(--km-primary) focus:bg-surface";
+
 export function Field({
   label,
   children,
