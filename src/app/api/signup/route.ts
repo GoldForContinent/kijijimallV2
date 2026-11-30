@@ -8,7 +8,7 @@ import { CATALOGUE_BY_SLUG } from "@/lib/catalogue";
 import { slugify } from "@/lib/utils";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp } from "@/lib/clientIp";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { recordEmailSent, tooManyEmails } from "@/lib/auth-core/email-throttle";
 import { safeNextPath } from "@/lib/auth-core/redirect";
 import { appOrigin } from "@/lib/auth-core/origin";
@@ -37,8 +37,10 @@ interface Body {
   next?: string;
 }
 
+const noStore = { "Cache-Control": "no-store, max-age=0" };
+
 const bad = (error: string, status = 400) =>
-  NextResponse.json({ ok: false, error }, { status });
+  NextResponse.json({ ok: false, error }, { status, headers: noStore });
 
 
 
@@ -96,7 +98,11 @@ async function recordSignupEvent(identifier: string, ip: string | null, success:
 }
 
 /** Undo local rows when Supabase Auth cannot complete the signup. */
-async function rollbackSignup(userId: number, storeId?: number): Promise<void> {
+async function rollbackSignup(
+  userId: number,
+  storeId?: number,
+  authUserId?: string
+): Promise<void> {
   try {
     if (storeId) {
       await db.delete(storeCategories).where(eq(storeCategories.storeId, storeId));
@@ -105,6 +111,17 @@ async function rollbackSignup(userId: number, storeId?: number): Promise<void> {
     await db.delete(users).where(eq(users.id, userId));
   } catch (e) {
     console.warn("[signup] rollback failed:", (e as Error).message);
+  }
+
+  /* If we created the Auth identity but could not link it, remove the orphan
+     so the same email can be used again after the fault is fixed. */
+  if (authUserId) {
+    try {
+      const admin = createSupabaseAdminClient();
+      await admin.auth.admin.deleteUser(authUserId);
+    } catch (e) {
+      console.warn("[signup] auth rollback failed:", (e as Error).message);
+    }
   }
 }
 
@@ -286,6 +303,15 @@ export async function POST(req: Request) {
     });
     if (error) throw error;
     if (!data.user) throw new Error("Supabase Auth did not return a user");
+    /* Supabase returns an obfuscated user with no identities when the email is
+       already registered. Never link a new local account to that identity. */
+    if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      await rollbackSignup(user.id, createdStore?.id);
+      return bad(
+        "We couldn't create an account with those details. Try signing in or use different details.",
+        409
+      );
+    }
     authUserId = data.user.id;
   } catch (e) {
     console.warn("[signup] Supabase Auth signup failed:", (e as Error).message);
@@ -300,32 +326,35 @@ export async function POST(req: Request) {
       .where(eq(users.id, user.id));
   } catch (e) {
     console.warn("[signup] could not link Auth user:", (e as Error).message);
-    await rollbackSignup(user.id, createdStore?.id);
+    await rollbackSignup(user.id, createdStore?.id, authUserId);
     return bad("Signup is temporarily unavailable. Try again shortly.", 503);
   }
   user.authUserId = authUserId;
   await recordEmailSent();
 
-  const res = NextResponse.json({
-    ok: true,
-    data: {
-      user: { id: user.id, name: user.name, role: user.role },
-      store: createdStore
-        ? {
-            id: createdStore.id,
-            slug: createdStore.slug,
-            name: createdStore.name,
-            status: createdStore.status,
-            flowType: businessType!.flowType,
-          }
-        : null,
-      /** the client waits for the confirmation link before signing in */
-      redirect: null,
-      requiresVerification: true,
-      email,
-      next: nextPath,
+  const res = NextResponse.json(
+    {
+      ok: true,
+      data: {
+        user: { id: user.id, name: user.name, role: user.role },
+        store: createdStore
+          ? {
+              id: createdStore.id,
+              slug: createdStore.slug,
+              name: createdStore.name,
+              status: createdStore.status,
+              flowType: businessType!.flowType,
+            }
+          : null,
+        /** the client waits for the confirmation link before signing in */
+        redirect: null,
+        requiresVerification: true,
+        email,
+        next: nextPath,
+      },
     },
-  });
+    { headers: noStore }
+  );
 
   await recordSignupEvent(identifier, ip, true, user.id);
   return res;

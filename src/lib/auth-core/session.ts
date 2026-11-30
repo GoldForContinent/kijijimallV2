@@ -42,13 +42,30 @@ export interface SessionData {
   legacy: boolean;
 }
 
+function databaseUrlPassword(): string | null {
+  const raw = process.env.DATABASE_URL?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return url.password || null;
+  } catch {
+    return null;
+  }
+}
+
 function sessionSecret(): string {
   const explicit = process.env.SESSION_SECRET?.trim();
   if (explicit) return explicit;
   /* Fall back to the DB password so production still signs with a secret that
      never lives in the repo. */
-  const fromDb = process.env.DATABASE_PASSWORD?.trim();
+  const fromDb = process.env.DATABASE_PASSWORD?.trim() || databaseUrlPassword();
   if (fromDb) return fromDb;
+  /* Never let a production deployment silently use the public dev secret. */
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SESSION_SECRET is not set. Refusing to sign sessions with the development secret."
+    );
+  }
   /* Local dev only. */
   return "patakaribu-local-dev-secret";
 }

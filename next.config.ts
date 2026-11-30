@@ -26,11 +26,27 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" },
   { key: "X-DNS-Prefetch-Control", value: "off" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+  { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
   { key: "Content-Security-Policy", value: csp },
   ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
 ];
 
+/* Sign-in, signup and session responses must never be cached by a shared
+   proxy. The session cookie is HttpOnly, but the JSON body can still contain
+   account details. */
+const authPaths = [
+  "/api/login",
+  "/api/signup",
+  "/api/resend-verification",
+  "/api/session",
+  "/api/password",
+  "/auth/callback",
+];
+
 const nextConfig: NextConfig = {
+  // Do not advertise the framework version in response headers.
+  poweredByHeader: false,
   // Product photos live in Supabase Storage (CDN) or local /img - allow the optimizer.
   images: {
     remotePatterns: [
@@ -45,6 +61,13 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: securityHeaders,
       },
+      ...authPaths.map((source) => ({
+        source,
+        headers: [
+          { key: "Cache-Control", value: "no-store, max-age=0" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      })),
     ];
   },
 };

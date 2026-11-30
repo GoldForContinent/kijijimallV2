@@ -19,11 +19,13 @@ export const dynamic = "force-dynamic";
 const RESEND_WINDOW_MS = 60 * 60 * 1000;
 const MAX_RESENDS_PER_EMAIL = 3;
 
-const ok = () => NextResponse.json({ ok: true });
+const noStore = { "Cache-Control": "no-store, max-age=0" };
+
+const ok = () => NextResponse.json({ ok: true }, { headers: noStore });
 const limited = () =>
   NextResponse.json(
     { ok: false, error: "Too many requests. Try again in an hour." },
-    { status: 429, headers: { "Retry-After": "3600" } }
+    { status: 429, headers: { ...noStore, "Retry-After": "3600" } }
   );
 
 async function countEvents(identifier: string, since: Date): Promise<number> {
@@ -69,7 +71,10 @@ export async function POST(req: Request) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ ok: false, error: "Bad request" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "Bad request" },
+      { status: 400, headers: noStore }
+    );
   }
 
   const email = normaliseEmail(body.email ?? "");

@@ -33,8 +33,15 @@ interface Body {
   remember?: boolean;
 }
 
+/* A fixed scrypt hash so an unknown account costs the same password check as
+   a real one. Without it, response timing can reveal which accounts exist. */
+const DUMMY_PASSWORD_HASH =
+  "d2a02401285ad3930488e60670ce363e:711d0badd68c7d82974ee9e02143dcd5f4d3a1e12804ff72fdf1deddf6032e9aa8279d826ba8476213be1d5ab54666dd39ab3008b3c22f509154dfd786601b22";
+
+const noStore = { "Cache-Control": "no-store, max-age=0" };
+
 const bad = (error: string, status = 400) =>
-  NextResponse.json({ ok: false, error }, { status });
+  NextResponse.json({ ok: false, error }, { status, headers: noStore });
 
 
 
@@ -109,7 +116,7 @@ export async function POST(req: Request) {
     } catch {
       /* no Supabase session — the legacy cookie is cleared below */
     }
-    const res = NextResponse.json({ ok: true });
+    const res = NextResponse.json({ ok: true }, { headers: noStore });
     const cookie = sessionCookie("", 0);
     res.cookies.set(cookie.name, cookie.value, cookie.options);
     return res;
@@ -141,7 +148,10 @@ export async function POST(req: Request) {
     if (await tooManyAttempts(throttleKey, ip)) {
       return NextResponse.json(
         { ok: false, error: "Too many attempts. Please try again in 15 minutes." },
-        { status: 429, headers: { "Retry-After": String(WINDOW_MS / 1000) } }
+        {
+          status: 429,
+          headers: { ...noStore, "Retry-After": String(WINDOW_MS / 1000) },
+        }
       );
     }
 
@@ -154,8 +164,10 @@ export async function POST(req: Request) {
           .limit(1);
 
     const user = rows[0];
-    /* Same message whether the account exists or not — stops account enumeration. */
+    /* Same message and the same scrypt work whether the account exists or not
+       — stops both message-based and timing-based account enumeration. */
     if (!user) {
+      verifyPassword(body.password ?? "", DUMMY_PASSWORD_HASH);
       await recordAuthEvent(throttleKey, ip, false, null);
       return bad("Those details don't match an account.", 401);
     }
@@ -204,6 +216,7 @@ export async function POST(req: Request) {
        otherwise answer exactly like "no such account" so the response can't
        be used to enumerate users. */
     if (!user.passwordHash) {
+      verifyPassword(body.password ?? "", DUMMY_PASSWORD_HASH);
       await recordAuthEvent(throttleKey, ip, false, user.id);
       if (demoLoginEnabled()) {
         return bad("This account uses quick sign in. Select it from the list below.", 403);
@@ -236,17 +249,20 @@ export async function POST(req: Request) {
 }
 
 function withSession(user: typeof users.$inferSelect, remember: boolean) {
-  const res = NextResponse.json({
-    ok: true,
-    data: {
-      user: {
-        id: user.id,
-        name: user.name,
-        role: user.role,
-        mustChangePassword: user.mustChangePassword,
+  const res = NextResponse.json(
+    {
+      ok: true,
+      data: {
+        user: {
+          id: user.id,
+          name: user.name,
+          role: user.role,
+          mustChangePassword: user.mustChangePassword,
+        },
       },
     },
-  });
+    { headers: noStore }
+  );
   const cookie = sessionCookie(
     encodeSession(user.id, user.sessionVersion, remember),
     sessionMaxAge(user.role, remember)
