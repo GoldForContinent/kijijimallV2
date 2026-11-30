@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { users } from "@/db/schema";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { accessTokenAal, hasVerifiedMfaFactor } from "./mfa";
 
 /* Importing @/db validates DATABASE_URL at module load. Keep it lazy so the
    pure session helpers in this module can be unit-tested without a DB. */
@@ -183,6 +184,30 @@ function isInactive(session: SessionData, user: { role: string }): boolean {
   return Date.now() - session.lastActivity > inactivityLimitMs(user.role, session.remember);
 }
 
+type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
+
+/** Assurance level of the current Supabase session, read from its access token. */
+async function currentAal(supabase: SupabaseServerClient): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return accessTokenAal(data.session?.access_token);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * An admin with a verified factor must present it before the session counts.
+ * An AAL1 session is a password-only sign-in, so it never reaches admin data.
+ */
+async function adminMfaBlocks(
+  authUser: { factors?: { status?: string | null }[] | null },
+  supabase: SupabaseServerClient
+): Promise<boolean> {
+  if (!hasVerifiedMfaFactor(authUser)) return false;
+  return (await currentAal(supabase)) !== "aal2";
+}
+
 /** A Supabase SSR session cookie exists only for linked (migrated) accounts. */
 async function hasSupabaseSessionCookie(): Promise<boolean> {
   const store = await cookies();
@@ -211,6 +236,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
           .limit(1);
         const user = rows[0];
         if (!user || (await isAccountBlocked(user))) return null;
+        if (user.role === "admin" && (await adminMfaBlocks(authUser, supabase))) return null;
         return user;
       }
     } catch {
@@ -252,6 +278,7 @@ export async function getSessionWithData(): Promise<{ user: SessionUser; session
           .limit(1);
         const user = rows[0];
         if (!user || (await isAccountBlocked(user))) return null;
+        if (user.role === "admin" && (await adminMfaBlocks(authUser, supabase))) return null;
         /* Supabase owns the inactivity policy for linked accounts. */
         return {
           user,
@@ -282,4 +309,32 @@ export async function getSessionWithData(): Promise<{ user: SessionUser; session
   if (await isAccountBlocked(user)) return null;
   if (isInactive(session, user)) return null;
   return { user, session };
+}
+
+/**
+ * A linked admin who proved their password but has not yet passed MFA.
+ * The login screen uses this to show the code step instead of asking for the
+ * password again. It deliberately does not grant a session.
+ */
+export async function getPendingMfaUser(): Promise<{ name: string; email: string } | null> {
+  if (!(await hasSupabaseSessionCookie())) return null;
+  try {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    if (!authUser || !hasVerifiedMfaFactor(authUser)) return null;
+    if ((await currentAal(supabase)) === "aal2") return null;
+
+    const rows = await (await getDb())
+      .select()
+      .from(users)
+      .where(eq(users.authUserId, authUser.id))
+      .limit(1);
+    const user = rows[0];
+    if (!user || user.role !== "admin") return null;
+    return { name: user.name, email: user.email ?? authUser.email ?? "" };
+  } catch {
+    return null;
+  }
 }

@@ -125,6 +125,17 @@ Payment flow remains: **customer pays vendor directly**; platform fee accrual/re
 
 ---
 
+## 🔐 Admin MFA and password reset
+
+- Admins enrol TOTP from **Account → Security**; factors live in Supabase Auth and only hashed single-use recovery codes are stored in `mfa_recovery_codes` (`0026_mfa_recovery_codes.sql`).
+- A linked admin with a verified factor does not count as signed in at AAL1. `/api/login` returns a code challenge, `getSessionUser` refuses AAL1 admin sessions, and `/api/mfa` handles enrol, verify, recovery codes and disable.
+- Recovery-code sign-in removes the factor and sends the admin back to Security to enrol again.
+- `/forgot-password` + `/api/forgot-password` send a Supabase recovery email with the same answer for every address and `auth_events` throttling.
+- Recovery links arrive either as a PKCE `code` through `/auth/callback` or as implicit-flow tokens through `/auth/recovery`; `/reset-password` sets the new password, links legacy accounts and clears the old scrypt hash.
+- Reset and MFA routes are `no-store`, `noindex` and covered by the same-origin CSRF guard. See `SECURITY_AUDIT.md`.
+
+---
+
 ## 🗄️ Database SSL/CA Verification (C2.2)
 
 **Issue:** TLS certificate verification for Supabase pooler connection.
@@ -248,6 +259,7 @@ ssl: {
 | `next build` with full pooler `DATABASE_URL` | ✅ Succeeds |
 | Vercel deploy from `main` | ✅ Auto-deploy on push (allow a few minutes for propagation) |
 | `0025_marketplace_taxonomy.sql` applied | ✅ 48 categories seeded, legacy listings backfilled |
+| `0026_mfa_recovery_codes.sql` applied | ✅ Admin MFA recovery codes table live |
 | Dynamic category sitemap URLs | ✅ Category pages included in `sitemap.xml` |
 | Exact-brand Google discovery | ✅ `PataKaribu` and `Pata Karibu` searches return PataKaribu pages |
 | CSP hash removed from `next.config.ts` | ✅ Done |

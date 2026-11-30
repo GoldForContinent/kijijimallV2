@@ -41,7 +41,15 @@ const authPaths = [
   "/api/resend-verification",
   "/api/session",
   "/api/password",
+  "/api/mfa",
+  "/api/forgot-password",
+  "/api/reset-password",
   "/auth/callback",
+  "/auth/recovery",
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
 ];
 
 const nextConfig: NextConfig = {

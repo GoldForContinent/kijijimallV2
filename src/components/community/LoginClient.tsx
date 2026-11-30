@@ -50,19 +50,28 @@ const ROLE_INFO: Record<string, { title: string; sub: string; icon: React.ReactN
 export function LoginClient({
   accounts,
   initialError = null,
+  initialNotice = null,
+  mfaPending = null,
 }: {
   accounts: Account[];
   initialError?: string | null;
+  initialNotice?: string | null;
+  mfaPending?: { name: string; email: string } | null;
 }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [showPw, setShowPw] = useState(false);
-  const [identifier, setIdentifier] = useState("");
+  const [identifier, setIdentifier] = useState(mfaPending?.email ?? "");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
   const [success, setSuccess] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
+  const [mfaStep, setMfaStep] = useState(Boolean(mfaPending));
+  const [mfaName, setMfaName] = useState(mfaPending?.name ?? "");
+  const [mfaCode, setMfaCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
 
   const getNext = () => {
     try {
@@ -74,17 +83,64 @@ export function LoginClient({
     return null;
   };
 
-  const finish = (role: string, name?: string) => {
+  const finish = (role: string, name?: string, targetOverride?: string) => {
     if (name) setSuccess(name);
-    const target = getNext() ?? ROLE_INFO[role]?.go ?? "/";
+    const target = targetOverride ?? getNext() ?? ROLE_INFO[role]?.go ?? "/";
     window.setTimeout(() => {
       router.push(target);
       router.refresh();
     }, name ? 900 : 0);
   };
 
+  const submitMfa = async () => {
+    if (!mfaCode.trim()) {
+      setError(
+        useRecovery
+          ? "Enter one of your recovery codes."
+          : "Enter the 6-digit code from your authenticator app."
+      );
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "mfa",
+          code: mfaCode.trim(),
+          recoveryCode: useRecovery,
+          remember,
+        }),
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        setError(json.error ?? "That code didn't work.");
+        setBusy(false);
+        return;
+      }
+      if (json.data?.mfaReset) {
+        finish(
+          json.data.user.role,
+          json.data.user.name,
+          "/account?tab=security&mfa=required"
+        );
+        return;
+      }
+      finish(json.data.user.role, json.data.user.name);
+    } catch {
+      setError("Network problem. Check your connection and try again.");
+      setBusy(false);
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mfaStep) {
+      await submitMfa();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -99,11 +155,41 @@ export function LoginClient({
         setBusy(false);
         return;
       }
+      if (json.data?.mfaRequired) {
+        setMfaStep(true);
+        setMfaName(json.data.name ?? "");
+        setMfaCode("");
+        setUseRecovery(false);
+        setPassword("");
+        setError(null);
+        setNotice("Enter the code from your authenticator app to finish signing in.");
+        setBusy(false);
+        return;
+      }
       finish(json.data.user.role, json.data.user.name);
     } catch {
       setError("Network problem. Check your connection and try again.");
       setBusy(false);
     }
+  };
+
+  const useDifferentAccount = async () => {
+    try {
+      await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "logout" }),
+      });
+    } catch {
+      /* Clearing the screen still lets them try another account. */
+    }
+    setMfaStep(false);
+    setMfaCode("");
+    setUseRecovery(false);
+    setPassword("");
+    setError(null);
+    setNotice(null);
+    setMfaName("");
   };
 
   const enter = async (a: Account) => {
@@ -188,87 +274,179 @@ export function LoginClient({
           <div className="mx-auto w-full max-w-sm">
             <div className="mb-6 flex flex-col items-center text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-full text-white shadow-sm" style={{ background: "var(--km-primary)" }}>
-                <Store className="h-6 w-6" />
+                {mfaStep ? <ShieldCheck className="h-6 w-6" /> : <Store className="h-6 w-6" />}
               </div>
-              <h2 className="font-display mt-4 text-2xl font-extrabold tracking-tight">Welcome back</h2>
-              <p className="mt-1 text-sm text-quiet">Sign in to your PataKaribu account</p>
+              <h2 className="font-display mt-4 text-2xl font-extrabold tracking-tight">
+                {mfaStep ? "Two-step verification" : "Welcome back"}
+              </h2>
+              <p className="mt-1 text-sm text-quiet">
+                {mfaStep
+                  ? mfaName
+                    ? `Enter the code for ${mfaName}`
+                    : "Enter the code from your authenticator app"
+                  : "Sign in to your PataKaribu account"}
+              </p>
             </div>
 
             <form className="space-y-4" onSubmit={submit}>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-quiet">Phone or email</span>
-                <div className="relative">
-                  <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-                  <input
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    className="w-full rounded-(--radius-md) border border-edge bg-surface py-2.5 pl-10 pr-3 text-sm outline-none focus:border-(--km-primary)"
-                    placeholder="0722 123 456 or you@example.com"
-                    autoComplete="username"
-                    required
-                  />
-                </div>
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-bold text-quiet">Password</span>
-                <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-                  <input
-                    type={showPw ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-(--radius-md) border border-edge bg-surface py-2.5 pl-10 pr-10 text-sm outline-none focus:border-(--km-primary)"
-                    placeholder="••••••••"
-                    autoComplete="current-password"
-                    required
-                  />
-                  <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-faint">
-                    {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {mfaStep ? (
+                <>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-bold text-quiet">
+                      {useRecovery ? "Recovery code" : "Authenticator code"}
+                    </span>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+                      <input
+                        value={mfaCode}
+                        onChange={(e) => setMfaCode(e.target.value)}
+                        className="w-full rounded-(--radius-md) border border-edge bg-surface py-2.5 pl-10 pr-3 text-sm tracking-[0.2em] outline-none focus:border-(--km-primary)"
+                        placeholder={useRecovery ? "ABCDE-FGHJK" : "123456"}
+                        inputMode={useRecovery ? "text" : "numeric"}
+                        autoComplete="one-time-code"
+                        autoFocus
+                        required
+                      />
+                    </div>
+                  </label>
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <label className="flex items-center gap-2 font-semibold text-quiet">
+                      <input
+                        type="checkbox"
+                        checked={remember}
+                        onChange={(e) => setRemember(e.target.checked)}
+                        style={{ accentColor: "var(--km-primary)" }}
+                      />{" "}
+                      Remember me
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUseRecovery((v) => !v);
+                        setMfaCode("");
+                        setError(null);
+                      }}
+                      className="font-bold"
+                      style={{ color: "var(--km-accent)" }}
+                    >
+                      {useRecovery ? "Use authenticator app" : "Use a recovery code"}
+                    </button>
+                  </div>
+                  {notice && (
+                    <Notice tone="brand" icon={<ShieldCheck className="h-4 w-4" />}>
+                      {notice}
+                    </Notice>
+                  )}
+                  {error && <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>}
+                  <Button type="submit" size="lg" full disabled={busy}>
+                    {busy ? (
+                      <>
+                        <Loader2 className="anim-spin h-4 w-4" /> Verifying…
+                      </>
+                    ) : (
+                      "Verify and sign in"
+                    )}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={useDifferentAccount}
+                    className="w-full text-center text-xs font-bold text-quiet transition hover:text-body"
+                  >
+                    Use a different account
                   </button>
-                </div>
-              </label>
-              <div className="flex items-center justify-between text-xs">
-                <label className="flex items-center gap-2 font-semibold text-quiet">
-                  <input
-                    type="checkbox"
-                    checked={remember}
-                    onChange={(e) => setRemember(e.target.checked)}
-                    style={{ accentColor: "var(--km-primary)" }}
-                  />{" "}
-                  Remember me
-                </label>
-              </div>
-              {error && <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>}
-              <Button type="submit" size="lg" full disabled={busy}>
-                {busy ? (
-                  <>
-                    <Loader2 className="anim-spin h-4 w-4" /> Signing in…
-                  </>
-                ) : (
-                  "Sign in"
-                )}
-              </Button>
-              <p className="text-center text-[11px] text-faint">
-                Use your phone number or email address with the same password.
-              </p>
+                </>
+              ) : (
+                <>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-bold text-quiet">Phone or email</span>
+                    <div className="relative">
+                      <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+                      <input
+                        value={identifier}
+                        onChange={(e) => setIdentifier(e.target.value)}
+                        className="w-full rounded-(--radius-md) border border-edge bg-surface py-2.5 pl-10 pr-3 text-sm outline-none focus:border-(--km-primary)"
+                        placeholder="0722 123 456 or you@example.com"
+                        autoComplete="username"
+                        required
+                      />
+                    </div>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-bold text-quiet">Password</span>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+                      <input
+                        type={showPw ? "text" : "password"}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="w-full rounded-(--radius-md) border border-edge bg-surface py-2.5 pl-10 pr-10 text-sm outline-none focus:border-(--km-primary)"
+                        placeholder="••••••••"
+                        autoComplete="current-password"
+                        required
+                      />
+                      <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-faint">
+                        {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </label>
+                  <div className="flex items-center justify-between text-xs">
+                    <label className="flex items-center gap-2 font-semibold text-quiet">
+                      <input
+                        type="checkbox"
+                        checked={remember}
+                        onChange={(e) => setRemember(e.target.checked)}
+                        style={{ accentColor: "var(--km-primary)" }}
+                      />{" "}
+                      Remember me
+                    </label>
+                    <Link
+                      href="/forgot-password"
+                      className="font-bold"
+                      style={{ color: "var(--km-accent)" }}
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
+                  {notice && (
+                    <Notice tone="brand" icon={<CheckCircle2 className="h-4 w-4" />}>
+                      {notice}
+                    </Notice>
+                  )}
+                  {error && <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>}
+                  <Button type="submit" size="lg" full disabled={busy}>
+                    {busy ? (
+                      <>
+                        <Loader2 className="anim-spin h-4 w-4" /> Signing in…
+                      </>
+                    ) : (
+                      "Sign in"
+                    )}
+                  </Button>
+                  <p className="text-center text-[11px] text-faint">
+                    Use your phone number or email address with the same password.
+                  </p>
+                </>
+              )}
             </form>
 
-            <p className="mt-5 text-center text-xs text-quiet">
-              No account?{" "}
-              <Link
-                href="/signup"
-                onClick={(e) => {
-                  const target = getNext();
-                  if (!target) return;
-                  e.preventDefault();
-                  router.push(`/signup?next=${encodeURIComponent(target)}`);
-                }}
-                className="font-bold"
-                style={{ color: "var(--km-accent)" }}
-              >
-                Create one
-              </Link>
-            </p>
+            {!mfaStep && (
+              <p className="mt-5 text-center text-xs text-quiet">
+                No account?{" "}
+                <Link
+                  href="/signup"
+                  onClick={(e) => {
+                    const target = getNext();
+                    if (!target) return;
+                    e.preventDefault();
+                    router.push(`/signup?next=${encodeURIComponent(target)}`);
+                  }}
+                  className="font-bold"
+                  style={{ color: "var(--km-accent)" }}
+                >
+                  Create one
+                </Link>
+              </p>
+            )}
 
             {/* demo users — only rendered when DEMO_LOGIN=true on the server */}
             {accounts.length > 0 && (

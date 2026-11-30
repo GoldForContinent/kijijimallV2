@@ -10,9 +10,16 @@ import { formatDob, isAdultDob, isValidEmail, maxDobForAdult, SEX_OPTIONS } from
 import { useCart } from "@/components/cart/CartContext";
 import { useWishlist } from "@/components/wishlist/WishlistContext";
 import type { ProfileUser } from "../accountTypes";
+import { AdminMfaCard } from "./AdminMfaCard";
 
 
-export function SecurityPanel({ user }: { user: ProfileUser }) {
+export function SecurityPanel({
+  user,
+  mfaRequired = false,
+}: {
+  user: ProfileUser;
+  mfaRequired?: boolean;
+}) {
   /* ---- change password ---- */
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -87,6 +94,8 @@ export function SecurityPanel({ user }: { user: ProfileUser }) {
 
   return (
     <div className="space-y-5">
+      {user.role === "admin" && <AdminMfaCard required={mfaRequired} />}
+
       {/* change password */}
       <Card className="p-6">
         <div className="flex items-start gap-3">

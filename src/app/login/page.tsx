@@ -3,6 +3,7 @@ import { privatePageMetadata } from "@/lib/seo";
 import { users, stores } from "@/db/schema";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { LoginClient } from "@/components/community/LoginClient";
+import { getPendingMfaUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,10 @@ const demoLoginEnabled = process.env.DEMO_LOGIN === "true";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string | string[] }>;
+  searchParams: Promise<{ error?: string | string[]; reset?: string | string[] }>;
 }) {
   const query = await searchParams;
+  const pendingMfa = await getPendingMfaUser();
   const rows = demoLoginEnabled
     ? await db
         .select()
@@ -42,6 +44,12 @@ export default async function LoginPage({
           ? "That link did not work. Ask for a new verification email and try again."
           : null
       }
+      initialNotice={
+        query.reset === "1"
+          ? "Your password was updated. Sign in with the new one."
+          : null
+      }
+      mfaPending={pendingMfa}
       accounts={rows.map((u) => ({
         id: u.id,
         name: u.name,

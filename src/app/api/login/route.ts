@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { authEvents, users } from "@/db/schema";
-import { and, count, eq, gte, lt, or } from "drizzle-orm";
+import { authEvents, mfaRecoveryCodes, users } from "@/db/schema";
+import { and, count, eq, gte, isNull, lt, or } from "drizzle-orm";
 import { normalisePhone, verifyPassword } from "@/lib/auth";
 import { normaliseEmail } from "@/lib/identity";
 import { encodeSession, isAccountBlocked, sessionCookie, sessionMaxAge } from "@/lib/session";
+import { hashRecoveryCode, hasVerifiedMfaFactor } from "@/lib/auth-core/mfa";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp } from "@/lib/clientIp";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,9 @@ interface Body {
   password?: string;
   /** keep the session across browser restarts (still subject to inactivity rules) */
   remember?: boolean;
+  /** second factor: 6-digit TOTP code or a one-time recovery code */
+  code?: string;
+  recoveryCode?: boolean;
 }
 
 /* A fixed scrypt hash so an unknown account costs the same password check as
@@ -124,6 +128,135 @@ export async function POST(req: Request) {
 
   const ip = clientIp(req);
 
+  /* ---------- second factor for a linked admin ----------
+     The password step already created a Supabase AAL1 session. AAL1 never
+     counts as signed in for an admin with a verified factor, so this branch
+     must pass the TOTP challenge (or a recovery code) before the app cookie
+     is issued. */
+  if (body.action === "mfa") {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    if (!authUser) {
+      return bad("Your sign-in expired. Enter your password again.", 401);
+    }
+
+    const rows = await db
+      .select()
+      .from(users)
+      .where(eq(users.authUserId, authUser.id))
+      .limit(1);
+    const user = rows[0];
+    if (!user) return bad("Those details don't match an account.", 401);
+    if (await isAccountBlocked(user)) {
+      return bad("This account is disabled. Contact support.", 403);
+    }
+
+    const throttleKey = `mfa:${user.id}`;
+    if (await tooManyAttempts(throttleKey, ip)) {
+      return NextResponse.json(
+        { ok: false, error: "Too many attempts. Please try again in 15 minutes." },
+        {
+          status: 429,
+          headers: { ...noStore, "Retry-After": String(WINDOW_MS / 1000) },
+        }
+      );
+    }
+
+    const code = (body.code ?? "").trim();
+    if (!code) return bad("Enter the 6-digit code from your authenticator app.");
+    const remember = body.remember === true;
+
+    if (body.recoveryCode === true) {
+      const [recovery] = await db
+        .select()
+        .from(mfaRecoveryCodes)
+        .where(
+          and(
+            eq(mfaRecoveryCodes.userId, user.id),
+            eq(mfaRecoveryCodes.codeHash, hashRecoveryCode(code)),
+            isNull(mfaRecoveryCodes.usedAt)
+          )
+        )
+        .limit(1);
+
+      if (!recovery) {
+        await recordAuthEvent(throttleKey, ip, false, user.id);
+        return bad("That recovery code didn't work.", 401);
+      }
+
+      /* A recovery code is a break-glass path: remove the factors so the
+         AAL1 session is usable again, then make the admin enrol afresh. */
+      try {
+        const factors = await supabase.auth.mfa.listFactors();
+        const admin = createSupabaseAdminClient();
+        for (const factor of factors.data?.all ?? []) {
+          if (factor.status !== "verified") continue;
+          const { error } = await admin.auth.admin.mfa.deleteFactor({
+            id: factor.id,
+            userId: authUser.id,
+          });
+          if (error) throw error;
+        }
+      } catch (e) {
+        console.error("[auth] recovery factor removal failed:", (e as Error).message);
+        return bad("Recovery is temporarily unavailable. Try again shortly.", 503);
+      }
+
+      /* Burn the code only after the factor is gone, so a failed attempt
+         leaves the same code usable for a retry. */
+      await db
+        .update(mfaRecoveryCodes)
+        .set({ usedAt: new Date() })
+        .where(eq(mfaRecoveryCodes.id, recovery.id));
+
+      await db.delete(mfaRecoveryCodes).where(eq(mfaRecoveryCodes.userId, user.id));
+      const nextVersion = (user.sessionVersion ?? 0) + 1;
+      await db
+        .update(users)
+        .set({ sessionVersion: nextVersion, lastLoginAt: new Date(), failedLoginCount: 0 })
+        .where(eq(users.id, user.id));
+      await recordAuthEvent(throttleKey, ip, true, user.id);
+      return withSession({ ...user, sessionVersion: nextVersion }, remember, {
+        mfaReset: true,
+      });
+    }
+
+    const factors = await supabase.auth.mfa.listFactors();
+    const verified =
+      factors.data?.all?.find(
+        (factor) => factor.status === "verified" && factor.factor_type === "totp"
+      ) ?? factors.data?.totp?.[0];
+
+    /* The factor disappeared (for example after recovery in another tab), so
+       the password-only session is safe to finish. */
+    if (!verified) {
+      await recordAuthEvent(throttleKey, ip, true, user.id);
+      await db
+        .update(users)
+        .set({ lastLoginAt: new Date(), failedLoginCount: 0 })
+        .where(eq(users.id, user.id));
+      return withSession(user, remember);
+    }
+
+    const { error } = await supabase.auth.mfa.challengeAndVerify({
+      factorId: verified.id,
+      code,
+    });
+    if (error) {
+      await recordAuthEvent(throttleKey, ip, false, user.id);
+      return bad("That code didn't work. Use the newest code from your app.", 401);
+    }
+
+    await recordAuthEvent(throttleKey, ip, true, user.id);
+    await db
+      .update(users)
+      .set({ lastLoginAt: new Date(), failedLoginCount: 0 })
+      .where(eq(users.id, user.id));
+    return withSession(user, remember);
+  }
+
   /* ---------- demo one-tap (seeded accounts, no password) ----------
      Opt-in only, and admins are explicitly excluded: demo mode must never be
      a route to the admin console. */
@@ -184,9 +317,10 @@ export async function POST(req: Request) {
         await recordAuthEvent(throttleKey, ip, false, user.id);
         return bad("Those details don't match an account.", 401);
       }
+      let authUser: { factors?: { status?: string | null }[] | null } | null = null;
       try {
         const supabase = await createSupabaseServerClient();
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data: signIn, error } = await supabase.auth.signInWithPassword({
           email: user.email,
           password: body.password ?? "",
         });
@@ -201,9 +335,25 @@ export async function POST(req: Request) {
             .where(eq(users.id, user.id));
           return bad("Those details don't match an account.", 401);
         }
+        authUser = signIn.user;
+        if (user.role === "admin" && !authUser?.factors) {
+          const { data } = await supabase.auth.getUser();
+          authUser = data.user ?? authUser;
+        }
       } catch {
         return bad("Login is temporarily unavailable. Try again shortly.", 503);
       }
+
+      /* An admin with a verified factor stops here at AAL1. The Supabase
+         session exists, but getSessionUser refuses it until AAL2. */
+      if (user.role === "admin" && hasVerifiedMfaFactor(authUser)) {
+        await recordAuthEvent(throttleKey, ip, true, user.id);
+        return NextResponse.json(
+          { ok: true, data: { mfaRequired: true, name: user.name } },
+          { headers: noStore }
+        );
+      }
+
       await recordAuthEvent(throttleKey, ip, true, user.id);
       await db
         .update(users)
@@ -248,7 +398,11 @@ export async function POST(req: Request) {
   return bad("Unknown action");
 }
 
-function withSession(user: typeof users.$inferSelect, remember: boolean) {
+function withSession(
+  user: typeof users.$inferSelect,
+  remember: boolean,
+  extra?: Record<string, unknown>
+) {
   const res = NextResponse.json(
     {
       ok: true,
@@ -259,6 +413,7 @@ function withSession(user: typeof users.$inferSelect, remember: boolean) {
           role: user.role,
           mustChangePassword: user.mustChangePassword,
         },
+        ...extra,
       },
     },
     { headers: noStore }

@@ -77,11 +77,28 @@ Verified against `https://patakaribu.co.ke` on 30 November 2026.
 - Demo sign-in is disabled unless `DEMO_LOGIN=true`; production does not render the demo account list.
 - Production refuses to sign sessions with the public development secret. It uses `SESSION_SECRET`, falls back to the database password, and fails closed if neither exists.
 
+### Admin two-step verification
+
+- Admins can enrol a TOTP authenticator from **Account → Security**. Factors live in Supabase Auth; the app stores only hashed, single-use recovery codes (`mfa_recovery_codes`).
+- A linked admin with a verified factor stays at AAL1 after the password step. `/api/login` returns a code challenge and does not issue the signed session cookie until the TOTP code or a recovery code passes.
+- `getSessionUser` and `getSessionWithData` refuse an AAL1 admin session, so `/admin` and every admin API fail closed instead of trusting the password-only Supabase cookie.
+- Enrolling, disabling and regenerating codes bump `sessionVersion` and reissue the app cookie, which invalidates older cookies. A recovery code removes the factor and asks the admin to enrol again.
+- There is no custom MFA secret store and no plaintext recovery code in the database.
+
+### Self-service password reset
+
+- `/forgot-password` always returns the same response, whether or not the address has an account.
+- Reset requests are limited per address, per IP and by the shared email-send budget in `auth_events`; the response is `no-store`.
+- Linked accounts use a Supabase Auth recovery email. Legacy accounts get an unlinked Supabase identity so the email can be delivered; `users.auth_user_id` is linked only after the emailed link is completed and a new password is saved.
+- Recovery links are handled in two ways: a PKCE `code` through `/auth/callback`, or implicit-flow tokens in the URL fragment through `/auth/recovery`, which stores a cookie session before `/reset-password` loads.
+- Completing a reset clears any legacy scrypt hash, bumps `sessionVersion`, signs out the recovery session and sends the person to `/login?reset=1`.
+
 ### Recommended follow-up
 
-1. Enable TOTP MFA for admin accounts in Supabase Auth and require it for `/admin`.
+1. Enrol the production admin in two-step verification from **Account → Security** and store the recovery codes offline.
 2. Turn on Supabase Auth's leaked-password protection and raise the password minimum above 8 characters.
-3. Add Vercel Firewall rules that rate-limit `/api/login`, `/api/signup` and `/api/resend-verification` at the edge, and enable Attack Mode during abuse.
+3. Add Vercel Firewall rules that rate-limit `/api/login`, `/api/signup`, `/api/forgot-password` and `/api/resend-verification` at the edge, and enable Attack Mode during abuse.
 4. Add a CAA record that allows only the certificate authorities in use.
 5. Move DMARC from `p=none` to `p=quarantine`, then `p=reject`, after reviewing reports.
 6. Consider Cloudflare Turnstile or Vercel BotID on signup and login if automated signups become a problem.
+7. Re-test the full MFA and reset flows against production after the next deploy, including a recovery-code sign-in.

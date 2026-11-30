@@ -64,6 +64,20 @@ export function createSupabaseCallbackClient(req: NextRequest, response: NextRes
   );
 }
 
+/**
+ * Stateless anon client for public auth actions such as sending a recovery
+ * email. It never reads or writes the signed-in browser session.
+ */
+export function createSupabaseAnonClient() {
+  return createClient(env("NEXT_PUBLIC_SUPABASE_URL"), env("NEXT_PUBLIC_SUPABASE_ANON_KEY"), {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
 /** Service-role client. SERVER ONLY — never import from a client component. */
 export function createSupabaseAdminClient() {
   return createClient(

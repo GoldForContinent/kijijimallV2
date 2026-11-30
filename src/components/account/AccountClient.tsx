@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -115,11 +115,15 @@ function roleLabel(role: string) {
 export function AccountClient({
   user,
   adminView,
+  initialTab = "profile",
+  mfaRequired = false,
 }: {
   user: ProfileUser;
   adminView?: "admin" | "customer" | "rider";
+  initialTab?: Tab;
+  mfaRequired?: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>("profile");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
@@ -135,11 +139,8 @@ export function AccountClient({
       : CUSTOMER_NAV;
 
   /* If the active tab is hidden in this view (e.g. switched to admin view while
-     on Orders), fall back to Profile. */
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => {
-    if (!navItems.some((t) => t.key === tab)) setTab("profile");
-  }, [navItems, tab]);
+     on Orders), the visible tab falls back to Profile. */
+  const activeTab: Tab = navItems.some((t) => t.key === tab) ? tab : "profile";
 
   const closeDrawer = () => setDrawerOpen(false);
 
@@ -149,7 +150,7 @@ export function AccountClient({
     try {
       await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
     } catch {
-      /* still show success — the cookie may already be expired */
+      /* still show success � the cookie may already be expired */
     }
     setSignedOut(true);
     window.setTimeout(() => {
@@ -173,7 +174,7 @@ export function AccountClient({
             ) : (
               <>
                 <Loader2 className="anim-spin h-10 w-10" style={{ color: "var(--km-primary)" }} />
-                <p className="font-display mt-4 text-lg font-extrabold">Signing you out…</p>
+                <p className="font-display mt-4 text-lg font-extrabold">Signing you out�</p>
               </>
             )}
           </div>
@@ -226,8 +227,8 @@ export function AccountClient({
                 <button
                   key={t.key}
                   onClick={() => { setTab(t.key); closeDrawer(); }}
-                  className={`tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold transition ${tab === t.key ? "text-white" : "text-quiet hover:bg-surface"}`}
-                  style={tab === t.key ? { background: "var(--km-primary)" } : undefined}
+                  className={`tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold transition ${activeTab === t.key ? "text-white" : "text-quiet hover:bg-surface"}`}
+                  style={activeTab === t.key ? { background: "var(--km-primary)" } : undefined}
                 >
                   {t.icon} {t.label}
                 </button>
@@ -279,7 +280,7 @@ export function AccountClient({
                 className="tap mt-3 flex w-full items-center gap-2.5 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold text-destructive transition hover:bg-rose-50 dark:hover:bg-rose-500/10 disabled:opacity-60"
               >
                 {signingOut ? <Loader2 className="anim-spin h-4 w-4" /> : <LogOut className="h-4 w-4" />}
-                {signingOut ? "Signing out…" : "Sign out"}
+                {signingOut ? "Signing out�" : "Sign out"}
               </button>
             </nav>
           </aside>
@@ -288,12 +289,12 @@ export function AccountClient({
 
       {/* content */}
       <div>
-        {tab === "profile" && <ProfilePanel user={user} />}
-        {tab === "addresses" && <AddressesPanel />}
-        {tab === "orders" && <OrdersPanel phone={user.phone} />}
-        {tab === "favourites" && <FavouritesPanel />}
-        {tab === "notifications" && <NotificationsPanel />}
-        {tab === "reviews" && (
+        {activeTab === "profile" && <ProfilePanel user={user} />}
+        {activeTab === "addresses" && <AddressesPanel />}
+        {activeTab === "orders" && <OrdersPanel phone={user.phone} />}
+        {activeTab === "favourites" && <FavouritesPanel />}
+        {activeTab === "notifications" && <NotificationsPanel />}
+        {activeTab === "reviews" && (
           <Card className="p-6">
             <h2 className="font-display text-lg font-extrabold">My reviews</h2>
             <p className="mt-2 text-sm text-quiet">View and manage your past reviews, and leave reviews for recent orders.</p>
@@ -302,9 +303,9 @@ export function AccountClient({
             </Link>
           </Card>
         )}
-        {tab === "posts" && <MyPosts userId={user.id} phone={user.phone} name={user.name} />}
-        {tab === "security" && <SecurityPanel user={user} />}
-        {tab === "settings" && <SettingsPanel user={user} />}
+        {activeTab === "posts" && <MyPosts userId={user.id} phone={user.phone} name={user.name} />}
+        {activeTab === "security" && <SecurityPanel user={user} mfaRequired={mfaRequired} />}
+        {activeTab === "settings" && <SettingsPanel user={user} />}
       </div>
     </div>
   );

@@ -87,6 +87,19 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
 });
 
+/* One-time recovery codes for admin MFA. Codes are stored hashed and marked
+   used, never in plain text. A code lets an admin who lost their authenticator
+   remove MFA factors and sign in again, then re-enrol. */
+export const mfaRecoveryCodes = pgTable("mfa_recovery_codes", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id, { onDelete: "cascade" })
+    .notNull(),
+  codeHash: text("code_hash").notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true, mode: "date" }),
+  createdAt: createdAt(),
+});
+
 export const stores = pgTable("stores", {
   id: serial("id").primaryKey(),
   zoneId: integer("zone_id").references(() => zones.id).notNull(),
