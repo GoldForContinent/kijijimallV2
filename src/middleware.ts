@@ -18,6 +18,7 @@ export async function middleware(request: NextRequest) {
     maxAge: 60 * 60 * 24 * 365,
     sameSite: "lax" as const,
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
   };
   let visitorCookie: { name: string; value: string } | null = null;
   if (!request.cookies.get("km_visitor")?.value) {
