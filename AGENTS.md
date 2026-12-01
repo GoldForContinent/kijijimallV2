@@ -203,6 +203,15 @@ ssl: {
 
 ---
 
+## 🎨 Shared page hero & category icons
+
+- `src/components/PageHero.tsx` renders the ink hero (orange/green radial wash + `hero-grain` texture) reused by Stores, Deals, Housing, Marketplace, Orders, Account, search, catalogue and county/zone pages. The homepage stays the design reference: paper grain on `body::before`, cream surfaces, ink bands and the `font-display` heading voice.
+- `src/lib/category-icons.ts` is the single icon registry: admin-selectable keys mapped to Lucide icons, `resolveCategoryIcon()` for rendering and `suggestCategoryIcon()` for new or unset categories.
+- `src/components/marketplace/CategoryGrid.tsx` shows every main category at once in a wrapped icon grid (no horizontal scroller), and is reused for subcategory pages plus `CategoryIcon` in the admin tree and picker.
+- Admins choose a category icon in **Storefront & Config → Marketplace Categories**; the icon field auto-suggests while typing a new name. Migration `supabase/migrations/0027_marketplace_category_icons.sql` backfills the 48 seeded categories, and an unset icon falls back to the tag icon so a category is never blank.
+
+---
+
 ## 🧱 Marketplace Taxonomy & Trending
 
 - `marketplace_categories` is an admin-managed, arbitrary-depth tree. Slugs are globally unique; each category has a `kind` (`item` or `service`), order, active flag, icon, description and attribute list.

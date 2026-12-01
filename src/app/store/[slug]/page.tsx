@@ -315,6 +315,7 @@ export default async function StorePage({
       <div className="relative mt-4 overflow-hidden rounded-(--radius-xl)">
         <Img src={store.cover} alt={store.name} className="h-48 md:h-60" eager />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/5" />
+        <div aria-hidden className="hero-grain pointer-events-none absolute inset-0" />
         <div className="absolute bottom-0 left-0 right-0 p-5 md:p-7">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">

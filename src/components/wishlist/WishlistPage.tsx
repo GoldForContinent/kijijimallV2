@@ -22,7 +22,8 @@ import {
 import { useCart } from "@/components/cart/CartContext";
 import { useWishlist, type WishItem } from "./WishlistContext";
 import { SaveButton } from "./SaveButton";
-import { Badge, Button, Card, EmptyState, PageHead } from "@/components/ui";
+import { Badge, Button, Card, EmptyState } from "@/components/ui";
+import { PageHero } from "@/components/PageHero";
 import { Img } from "@/components/Img";
 import { ksh } from "@/lib/utils";
 
@@ -105,11 +106,13 @@ export function WishlistPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4">
-      <PageHead
-        className="mt-8"
+      <PageHero
+        className="mt-5"
         eyebrow="Saved for later"
+        icon={<Heart className="h-3 w-3" />}
         title="My wishlist"
         sub="Everything you've saved, ready to buy, call, or book a viewing."
+        meta={[{ icon: <Heart className="h-3.5 w-3.5" />, label: `${items.length} saved` }]}
         action={
           items.length > 0 ? (
             <Button onClick={clear} variant="outline" size="sm">

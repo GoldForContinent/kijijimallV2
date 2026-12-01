@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronRight, Layers, Pencil, Plus, Power, Save, X } from "lucide-react";
+import { ChevronRight, Pencil, Plus, Power, Save, X } from "lucide-react";
 import { Button, Card, Chip, EmptyState, Field, Notice, inputCls } from "@/components/ui";
 import type { AData } from "./adminTypes";
 import { PanelHead } from "./adminShared";
+import { CATEGORY_ICON_KEYS, CATEGORY_ICONS, suggestCategoryIcon } from "@/lib/category-icons";
+import { CategoryIcon } from "@/components/marketplace/CategoryGrid";
 import {
   buildCategoryTree,
   categoryHref,
@@ -128,7 +130,17 @@ export function MarketplaceCategoriesTab({ data, act }: { data: AData; act: Act 
 
         <form onSubmit={save} className="mt-4 grid gap-3 sm:grid-cols-2">
           <Field label="Category name">
-            <input value={form.name} onChange={(e) => set("name", e.target.value)} className={inputCls} placeholder="e.g. Garden tools" />
+            <input
+              value={form.name}
+              onChange={(e) => {
+                const name = e.target.value;
+                /* Give a brand-new category a sensible icon as the admin types,
+                   without overwriting an icon they already picked. */
+                setForm((prev) => ({ ...prev, name, icon: prev.icon || suggestCategoryIcon(name) }));
+              }}
+              className={inputCls}
+              placeholder="e.g. Garden tools"
+            />
           </Field>
           <Field label="URL name (optional)">
             <input value={form.slug} onChange={(e) => set("slug", e.target.value)} className={inputCls} placeholder="garden-tools" />
@@ -155,8 +167,68 @@ export function MarketplaceCategoriesTab({ data, act }: { data: AData; act: Act 
           <Field label="Order">
             <input value={form.sortOrder} onChange={(e) => set("sortOrder", e.target.value)} inputMode="numeric" className={inputCls} />
           </Field>
-          <Field label="Icon or emoji (optional)">
-            <input value={form.icon} onChange={(e) => set("icon", e.target.value)} className={inputCls} placeholder="🏠" />
+          <Field label="Category icon" className="sm:col-span-2">
+            <div className="mt-1.5 flex flex-col gap-2.5 rounded-(--radius-md) border border-edge bg-surface2 p-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="flex h-10 w-10 items-center justify-center rounded-[0.9rem]"
+                  style={{
+                    background: "color-mix(in srgb, var(--km-primary) 13%, var(--km-surface))",
+                    color: "color-mix(in srgb, var(--km-primary) 88%, var(--km-body))",
+                  }}
+                >
+                  <CategoryIcon value={form.icon} className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-quiet">
+                    {form.icon ? "Selected" : "Default tag"}
+                  </p>
+                  <p className="truncate text-xs font-bold">
+                    {form.icon || "Pick an icon below, or type an emoji"}
+                  </p>
+                </div>
+                {form.icon && (
+                  <button
+                    type="button"
+                    onClick={() => set("icon", "")}
+                    className="tap ml-auto rounded-full border border-edge px-3 py-1.5 text-[11px] font-bold text-quiet transition hover:text-body"
+                  >
+                    Clear
+                  </button>
+                )}
+                <input
+                  value={form.icon}
+                  onChange={(e) => set("icon", e.target.value)}
+                  className="h-9 w-28 rounded-(--radius-sm) border border-edge bg-surface px-3 text-xs outline-none focus:border-(--km-primary)"
+                  placeholder="Or emoji"
+                  aria-label="Custom icon or emoji"
+                />
+              </div>
+              <div className="no-scrollbar grid max-h-44 grid-cols-8 gap-1 overflow-y-auto sm:grid-cols-12">
+                {CATEGORY_ICON_KEYS.map((key) => {
+                  const definition = CATEGORY_ICONS[key];
+                  const Icon = definition.Icon;
+                  const selected = form.icon === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => set("icon", key)}
+                      aria-label={definition.label}
+                      aria-pressed={selected}
+                      title={definition.label}
+                      className={`tap flex h-8 items-center justify-center rounded-(--radius-sm) border transition ${
+                        selected
+                          ? "border-(--km-primary) bg-(--km-primary)/10 text-(--km-primary)"
+                          : "border-edge bg-surface text-quiet hover:border-(--km-primary)/40 hover:text-body"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" strokeWidth={1.9} aria-hidden />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </Field>
           <Field label="Attributes (comma separated)" className="sm:col-span-2">
             <input
@@ -224,6 +296,9 @@ function CategoryNodeRow({
       >
         <div className="flex min-w-0 items-center gap-2">
           {depth > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-faint" />}
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-(--radius-sm) bg-mist text-body">
+            <CategoryIcon value={node.icon} className="h-3.5 w-3.5" />
+          </span>
           <span className="truncate text-xs font-extrabold">{node.name}</span>
           <Chip>{node.kind}</Chip>
           {node.attributes.length > 0 && <span className="text-[10px] text-quiet">{node.attributes.length} filters</span>}

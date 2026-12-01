@@ -5,7 +5,8 @@ import { businessTypes, stores } from "@/db/schema";
 import { asc, eq } from "drizzle-orm";
 import { GROUPS, isStoreFlow, DASHBOARD_LABEL, type BusinessGroup } from "@/lib/catalogue";
 import { BizIcon } from "@/components/BizIcon";
-import { PageHead, Badge } from "@/components/ui";
+import { Badge } from "@/components/ui";
+import { PageHero } from "@/components/PageHero";
 import { type FlowType } from "@/lib/utils";
 import { pageMetadata } from "@/lib/seo";
 
@@ -49,8 +50,9 @@ export default async function CataloguePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <PageHead
+      <PageHero
         eyebrow={`${types.length} kinds of business`}
+        icon={<StoreIcon className="h-3 w-3" />}
         title="Everything you can buy, eat, book or rent"
         sub="Each kind runs its own way of ordering. Groceries go in a cart, meals come off a menu, refills take seconds, and medicine always starts with a consultation."
       />

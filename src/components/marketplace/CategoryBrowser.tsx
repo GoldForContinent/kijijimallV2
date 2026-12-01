@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { ChevronRight, Filter, Plus, SlidersHorizontal, X } from "lucide-react";
+import { Filter, Plus, SlidersHorizontal, X } from "lucide-react";
 import { PostForm } from "@/components/community/Community";
 import { Button, Card, EmptyState, Notice, Toast, chipInputCls } from "@/components/ui";
+import { PageHero } from "@/components/PageHero";
+import { CategoryGrid } from "./CategoryGrid";
 import { MarketplaceListingCard, type MarketplaceListingCardData } from "./MarketplaceListingCard";
 import { categoryHref } from "@/lib/marketplace-taxonomy-core";
 import type { MarketplaceCategoryRow } from "@/lib/marketplace-taxonomy-core";
@@ -145,57 +146,51 @@ export function CategoryBrowser({
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-8">
-      <nav aria-label="Breadcrumb" className="mt-5 flex flex-wrap items-center gap-1 text-[11px] font-bold text-quiet">
-        <Link href="/marketplace" className="tap hover:text-body">
-          Marketplace
-        </Link>
-        {path.map((item, index) => {
-          const href = categoryHref(path.slice(0, index + 1).map((entry) => entry.slug));
-          const last = index === path.length - 1;
-          return (
-            <span key={item.id} className="flex items-center gap-1">
-              <ChevronRight className="h-3 w-3" />
-              {last ? (
-                <span className="text-body">{item.name}</span>
-              ) : (
-                <Link href={href} className="tap hover:text-body">
-                  {item.name}
-                </Link>
-              )}
-            </span>
-          );
-        })}
-      </nav>
-
-      <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="eyebrow">{zoneName} · {category.kind === "service" ? "Services" : "Marketplace"}</p>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight">{category.name}</h1>
-          {category.description && <p className="mt-1 max-w-2xl text-sm text-quiet">{category.description}</p>}
-        </div>
-        <Button onClick={() => setShowForm((open) => !open)} variant={showForm ? "outline" : "primary"}>
-          {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-          {showForm ? "Close" : category.kind === "service" ? "Offer a service" : "Post here"}
-        </Button>
-      </div>
+      <PageHero
+        className="mt-4"
+        size="sm"
+        crumbs={[
+          { label: "Marketplace", href: "/marketplace" },
+          ...path.map((item, index) => ({
+            label: item.name,
+            href:
+              index === path.length - 1
+                ? undefined
+                : categoryHref(path.slice(0, index + 1).map((entry) => entry.slug)),
+          })),
+        ]}
+        eyebrow={`${zoneName} · ${category.kind === "service" ? "Services" : "Marketplace"}`}
+        title={category.name}
+        sub={category.description ?? undefined}
+        action={
+          <Button
+            onClick={() => setShowForm((open) => !open)}
+            variant={showForm ? "outline" : "accent"}
+          >
+            {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+            {showForm ? "Close" : category.kind === "service" ? "Offer a service" : "Post here"}
+          </Button>
+        }
+      />
 
       {childCategories.length > 0 && (
-        <section className="mt-6" aria-labelledby="subcategories-heading">
-          <h2 id="subcategories-heading" className="font-display text-base font-extrabold">
-            Choose a category
-          </h2>
-          <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-            {childCategories.map((child) => (
-              <Link
-                key={child.id}
-                href={categoryHref([...path.map((item) => item.slug), child.slug])}
-                className="tap flex items-center justify-between gap-2 rounded-(--radius-md) border border-edge bg-surface/70 p-3 transition hover:border-(--km-primary)/40 hover:bg-surface"
-              >
-                <span className="min-w-0 truncate text-[13px] font-extrabold">{child.name}</span>
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-quiet" />
-              </Link>
-            ))}
+        <section className="mt-5" aria-labelledby="subcategories-heading">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="eyebrow">Keep browsing</p>
+              <h2 id="subcategories-heading" className="font-display text-lg font-extrabold md:text-xl">
+                Choose a category
+              </h2>
+            </div>
+            <span className="pb-1 text-[11px] font-bold text-quiet">
+              {childCategories.length} categories
+            </span>
           </div>
+          <CategoryGrid
+            categories={childCategories}
+            parentPath={path.map((item) => item.slug)}
+            className="mt-3"
+          />
         </section>
       )}
 

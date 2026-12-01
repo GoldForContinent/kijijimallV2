@@ -7,6 +7,7 @@ import { orders, stores, riders } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { OrderTracker } from "@/components/OrderTracker";
+import { PageHero } from "@/components/PageHero";
 import { Notice } from "@/components/ui";
 import { ksh, STATUS_META } from "@/lib/utils";
 import { canSeeOrder } from "@/lib/orderAccess";
@@ -94,30 +95,26 @@ export default async function OrderPage({
 
   return (
     <div className="mx-auto max-w-2xl px-4">
-      <Link
-        href="/orders"
-        className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-quiet transition hover:text-body"
-      >
-        <ArrowLeft className="h-4 w-4" /> All orders
-      </Link>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-extrabold uppercase tracking-wider text-quiet">
-            {data.store.name} ·{" "}
-            {new Date(data.createdAt).toLocaleString("en-KE", {
-              day: "numeric",
-              month: "short",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </p>
-          <h1 className="font-display price mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">
-            {order.orderNo}
-          </h1>
-        </div>
-        <span className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold ${meta.tone}`}>{meta.label}</span>
-      </div>
+      <PageHero
+        className="mt-5"
+        size="sm"
+        crumbs={[
+          { label: "My orders", href: "/orders" },
+          { label: order.orderNo },
+        ]}
+        eyebrow={`${data.store.name} · ${new Date(data.createdAt).toLocaleString("en-KE", {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        })}`}
+        title={order.orderNo}
+        action={
+          <span className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold ${meta.tone}`}>
+            {meta.label}
+          </span>
+        }
+      />
 
       <OrderTimeline initial={data} isNew={isNew === "1"} token={token} />
 

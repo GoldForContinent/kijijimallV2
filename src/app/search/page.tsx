@@ -5,7 +5,8 @@ import { stores, businessTypes, products, listings, housing, zones } from "@/db/
 import { and, asc, desc, eq, like, or } from "drizzle-orm";
 import { StoreGrid, type StoreCard } from "@/components/StoreGrid";
 import { Img } from "@/components/Img";
-import { Button, EmptyState, PageHead } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
+import { PageHero } from "@/components/PageHero";
 import { ksh, stars, timeAgo } from "@/lib/utils";
 import { getActiveZone } from "@/lib/zone";
 import { privatePageMetadata } from "@/lib/seo";
@@ -58,9 +59,10 @@ export default async function SearchPage({
 
     return (
       <div className="mx-auto max-w-6xl px-4">
-        <PageHead
-          className="mt-8"
+        <PageHero
+          className="mt-5"
           eyebrow={zoneName}
+          icon={<StoreIcon className="h-3 w-3" />}
           title={`${typeName}`}
           sub={`${rows.length} ${rows.length === 1 ? "store" : "stores"} · all PataKaribu-partnered`}
         />
@@ -147,9 +149,10 @@ export default async function SearchPage({
 
   return (
     <div className="mx-auto max-w-6xl px-4">
-      <PageHead
-        className="mt-8"
+      <PageHero
+        className="mt-5"
         eyebrow={zoneName}
+        icon={<Tag className="h-3 w-3" />}
         title={`Results for “${term}”`}
         sub={`${total} ${total === 1 ? "match" : "matches"} across stores, products, the board and rentals`}
       />

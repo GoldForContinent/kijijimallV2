@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { MapPin } from "lucide-react";
+import { PageHero } from "@/components/PageHero";
 
 interface County {
   id: number;
@@ -104,10 +106,14 @@ export default function CountyPage() {
 
   return (
     <div className="p-6">
-      <div className="mb-6">
-        <h1 className="font-display text-2xl font-extrabold">{county.name} County</h1>
-        <p className="mt-1 text-sm text-quiet">One of Kenya&apos;s 47 counties on PataKaribu.</p>
-      </div>
+      <PageHero
+        className="mb-6"
+        size="sm"
+        eyebrow="County"
+        icon={<MapPin className="h-3 w-3" />}
+        title={`${county.name} County`}
+        sub="One of Kenya's 47 counties on PataKaribu."
+      />
 
       <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3">
         {zonesList.map((zone) => (

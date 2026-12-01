@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowRight, Filter, Flame, Plus, SlidersHorizontal, X } from "lucide-react";
+import { Filter, Flame, MapPin, Plus, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { PostForm } from "@/components/community/Community";
 import { Button, Card, EmptyState, Toast, chipInputCls } from "@/components/ui";
+import { PageHero } from "@/components/PageHero";
+import { CategoryGrid } from "./CategoryGrid";
 import { MarketplaceListingCard, type MarketplaceListingCardData } from "./MarketplaceListingCard";
-import { categoryHref } from "@/lib/marketplace-taxonomy-core";
 import type { MarketplaceCategoryRow } from "@/lib/marketplace-taxonomy-core";
 import { cn } from "@/lib/utils";
 
@@ -113,38 +113,47 @@ export function MarketplaceHome({
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-10">
-      <section className="mt-6" aria-labelledby="marketplace-main-categories">
+      <PageHero
+        className="mt-4"
+        eyebrow={`${zoneName} marketplace`}
+        icon={<Sparkles className="h-3 w-3" />}
+        title="Buy and sell with neighbours"
+        sub="Fresh finds, fair prices and direct deals from people and shops around you. Every post is posted by someone in your area."
+        meta={[
+          { icon: <MapPin className="h-3.5 w-3.5" />, label: zoneName },
+          { icon: <Flame className="h-3.5 w-3.5" />, label: "Boosted posts first" },
+          { icon: <ShieldCheck className="h-3.5 w-3.5" />, label: "Deal direct" },
+        ]}
+        action={
+          <Button
+            variant={showForm ? "outline" : "accent"}
+            onClick={() => setShowForm((value) => !value)}
+          >
+            {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+            {showForm ? "Close" : "Post an item"}
+          </Button>
+        }
+      />
+
+      <section className="mt-5" aria-labelledby="marketplace-main-categories">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="eyebrow">Browse PataKaribu</p>
-            <h2 id="marketplace-main-categories" className="font-display text-lg font-extrabold">
-              Shop by category
+            <p className="eyebrow">Browse everything</p>
+            <h2 id="marketplace-main-categories" className="font-display text-lg font-extrabold md:text-xl">
+              All categories
             </h2>
           </div>
-          <Link href="/stores" className="tap flex items-center gap-1 text-xs font-bold text-quiet hover:text-body">
-            Browse stores <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          <span className="pb-1 text-[11px] font-bold text-quiet">
+            {roots.length} categories
+          </span>
         </div>
-        <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0 lg:grid-cols-8">
-          {roots.map((root) => (
-            <Link
-              key={root.id}
-              href={categoryHref([root.slug])}
-              className="tap flex min-w-[100px] flex-1 flex-col items-center gap-1.5 rounded-(--radius-md) border border-edge bg-surface/70 px-2 py-3 text-center transition hover:border-(--km-primary)/40 hover:bg-surface"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface2 text-[11px] font-extrabold text-(--km-primary)">
-                {root.name.slice(0, 2).toUpperCase()}
-              </span>
-              <span className="line-clamp-2 text-[11px] font-extrabold leading-tight">{root.name}</span>
-            </Link>
-          ))}
-        </div>
+        <CategoryGrid categories={roots} className="mt-3" />
       </section>
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="eyebrow">{zoneName} marketplace</p>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight">Trending posts</h1>
+          <h2 className="font-display text-2xl font-extrabold tracking-tight">Trending posts</h2>
           <p className="mt-1 text-sm text-quiet">
             Boosted posts first, then the most liked and newest posts in your zone.
           </p>
@@ -153,10 +162,6 @@ export function MarketplaceHome({
           <Button variant={showFilters ? "primary" : "outline"} onClick={() => setShowFilters((v) => !v)}>
             {showFilters ? <X className="h-4 w-4" /> : <Filter className="h-4 w-4" />}
             Filters
-          </Button>
-          <Button onClick={() => setShowForm((v) => !v)}>
-            {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {showForm ? "Close" : "Post an item"}
           </Button>
         </div>
       </div>

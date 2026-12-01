@@ -181,25 +181,32 @@ export function AccountClient({
         </div>
       )}
       {/* top bar */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between gap-3 px-1">
+      <div className="relative mb-6 overflow-hidden rounded-(--radius-xl) bg-ink px-4 py-5 text-white md:px-6">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(80% 140% at 0% 0%, color-mix(in srgb, var(--km-accent) 28%, transparent), transparent 58%), radial-gradient(70% 120% at 100% 100%, color-mix(in srgb, var(--km-primary) 24%, transparent), transparent 55%)",
+          }}
+        />
+        <div aria-hidden className="hero-grain pointer-events-none absolute inset-0" />
+        <div className="relative flex items-center gap-3">
           <button
             onClick={() => setDrawerOpen((o) => !o)}
-            className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-edge bg-surface transition hover:bg-mist"
+            className="tap flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-inset ring-white/15 backdrop-blur-sm transition hover:bg-white/20"
             aria-label="Open account menu"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full tint-brand text-sm font-extrabold">
-              {user.name.trim().charAt(0).toUpperCase() || <User2 className="h-5 w-5" />}
-            </span>
-            <div className="min-w-0">
-              <h1 className="font-display truncate text-lg font-extrabold tracking-tight">{user.name}</h1>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-quiet">
-                {roleLabel(user.role)}
-              </p>
-            </div>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/12 text-sm font-extrabold text-white ring-1 ring-inset ring-white/20">
+            {user.name.trim().charAt(0).toUpperCase() || <User2 className="h-5 w-5" />}
+          </span>
+          <div className="min-w-0">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/55">
+              {roleLabel(user.role)}
+            </p>
+            <h1 className="font-display truncate text-lg font-extrabold tracking-tight">{user.name}</h1>
           </div>
         </div>
       </div>

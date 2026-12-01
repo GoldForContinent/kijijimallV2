@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Img } from "../Img";
 import { MarketplaceListingCard } from "@/components/marketplace/MarketplaceListingCard";
+import { PageHero } from "@/components/PageHero";
 import { SaveButton } from "../wishlist/SaveButton";
 import { ksh, timeAgo, cn } from "@/lib/utils";
 import { HOUSE_PHOTO_LIBRARY, MAX_HOUSE_PHOTOS_ON_POST } from "@/lib/housingPhotos";
@@ -574,13 +575,18 @@ export function HousingClient({ initial }: { initial: House[] }) {
 
   return (
     <div className="mx-auto max-w-6xl px-4">
-      <PageHead
-        className="mt-8"
+      <PageHero
+        className="mt-6"
         eyebrow="Verified rentals"
+        icon={<ShieldCheck className="h-3 w-3" />}
         title="Houses in your zone"
         sub="Every listing is physically checked by PataKaribu before it goes live. No agent fees, no surprises."
+        meta={[
+          { icon: <BadgeCheck className="h-3.5 w-3.5" />, label: "Physically verified" },
+          { icon: <MapPin className="h-3.5 w-3.5" />, label: "Your zone" },
+        ]}
         action={
-          <Button onClick={() => setShowForm(!showForm)} size="lg" variant={showForm ? "outline" : "primary"}>
+          <Button onClick={() => setShowForm(!showForm)} size="lg" variant={showForm ? "outline" : "accent"}>
             {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             {showForm ? "Close" : "List a property"}
           </Button>

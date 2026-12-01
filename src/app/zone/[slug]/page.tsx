@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { MapPin } from "lucide-react";
+import { PageHero } from "@/components/PageHero";
 
 interface ZoneRow {
   id: number;
@@ -89,14 +91,14 @@ export default function ZonePage() {
 
   return (
     <div className="p-6">
-      <div className="mb-6">
-        <h1 className="font-display text-2xl font-extrabold">
-          {zone.name} {county ? `, ${county.name} County` : ""}
-        </h1>
-        <p className="mt-1 text-sm text-quiet">
-          {county?.name ? `${county.name} County` : "Browse shops and listings in this zone"}
-        </p>
-      </div>
+      <PageHero
+        className="mb-6"
+        size="sm"
+        eyebrow={county?.name ? `${county.name} County` : "Zone"}
+        icon={<MapPin className="h-3 w-3" />}
+        title={`${zone.name}${county ? `, ${county.name} County` : ""}`}
+        sub={county?.name ? `${county.name} County` : "Browse shops and listings in this zone"}
+      />
 
       <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
         <div className="rounded-(--radius-md) border border-edge p-4">

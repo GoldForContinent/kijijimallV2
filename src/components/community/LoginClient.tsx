@@ -228,8 +228,17 @@ export function LoginClient({
       )}
       <div className="grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-(--radius-xl) border border-edge bg-surface shadow-2xl md:grid-cols-2">
         {/* left: intro */}
-        <div className="hidden flex-col justify-between bg-ink p-10 text-white md:flex">
-          <div>
+        <div className="relative hidden flex-col justify-between overflow-hidden bg-ink p-10 text-white md:flex">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, var(--km-accent) 26%, transparent), transparent 55%), radial-gradient(70% 90% at 100% 100%, color-mix(in srgb, var(--km-primary) 22%, transparent), transparent 52%)",
+            }}
+          />
+          <div aria-hidden className="hero-grain pointer-events-none absolute inset-0" />
+          <div className="relative">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/80 ring-1 ring-inset ring-white/15">
               <Sparkles className="h-3 w-3" style={{ color: "var(--km-accent)" }} /> Karibu PataKaribu
             </span>
@@ -254,7 +263,6 @@ export function LoginClient({
                 </li>
               ))}
             </ul>
-          </div>
           <div className="grid grid-cols-3 gap-3">
             {[
               { value: "60+", label: "verified stores" },
@@ -266,6 +274,7 @@ export function LoginClient({
                 <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">{s.label}</div>
               </div>
             ))}
+          </div>
           </div>
         </div>
 

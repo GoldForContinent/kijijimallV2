@@ -36,6 +36,7 @@ export default async function DealsPage() {
               "radial-gradient(65% 110% at 0% 0%, color-mix(in srgb, var(--km-accent) 42%, transparent), transparent 55%), radial-gradient(60% 90% at 100% 100%, color-mix(in srgb, var(--km-primary) 42%, transparent), transparent 52%)",
           }}
         />
+        <div aria-hidden className="hero-grain pointer-events-none absolute inset-0" />
         <div className="relative">
           <p className="eyebrow mb-2 flex items-center gap-1.5 text-white/70">
             <Flame className="h-3.5 w-3.5" style={{ color: "var(--km-accent)" }} />

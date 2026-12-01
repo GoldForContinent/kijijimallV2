@@ -8,7 +8,8 @@ import { getSessionUser } from "@/lib/session";
 import { normalisePhone } from "@/lib/auth";
 import { ksh, STATUS_META, timeAgo } from "@/lib/utils";
 import { PhoneLookup } from "@/components/PhoneLookup";
-import { Button, EmptyState, PageHead } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
+import { PageHero } from "@/components/PageHero";
 
 export const dynamic = "force-dynamic";
 
@@ -52,14 +53,20 @@ export default async function OrdersPage({
 
   return (
     <div className="mx-auto max-w-2xl px-4">
-      <PageHead
-        className="mt-8"
+      <PageHero
+        className="mt-5"
         eyebrow="Your history"
+        icon={<ClipboardList className="h-3 w-3" />}
         title="My orders"
         sub={
           user?.role === "customer"
             ? "Everything you've ordered, live from the mtaani."
             : "Find your orders by the phone number you ordered with."
+        }
+        meta={
+          rows.length > 0
+            ? [{ icon: <ClipboardList className="h-3.5 w-3.5" />, label: `${rows.length} recent` }]
+            : undefined
         }
       />
 
