@@ -21,6 +21,17 @@ export function RecoverySessionClient({ next }: { next: string }) {
       const accessToken = params.get("access_token");
       const refreshToken = params.get("refresh_token");
       const type = params.get("type");
+      const failedLink = Boolean(params.get("error") || params.get("error_code"));
+
+      /* No fragment at all means this is a plain confirmation or reset link
+         that arrived without tokens. Send it to the sign-in page, which
+         explains a broken verification link, instead of pretending it is a
+         password reset. An expired recovery link does carry an error in the
+         fragment, so it stays here. */
+      if (!accessToken && !refreshToken && !failedLink) {
+        if (!cancelled) window.location.replace("/login?error=verification-failed");
+        return;
+      }
 
       if (!accessToken || !refreshToken || (type && type !== "recovery")) {
         if (!cancelled) setFailed(true);
