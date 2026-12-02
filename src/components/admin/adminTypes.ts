@@ -171,7 +171,19 @@ export interface AData {
   marketplaceCategories: AMarketplaceCategory[];
   riders: ARider[];
   finance: AFinance;
-  types: { id: number; name: string; slug: string; flowType: string; isActive: boolean; count: number; starters: string[] }[];
+  types: {
+    id: number;
+    name: string;
+    slug: string;
+    icon: string;
+    group: string;
+    flowType: string;
+    blurb: string;
+    sortOrder: number;
+    isActive: boolean;
+    count: number;
+    starters: string[];
+  }[];
   zones: {
     id: number;
     name: string;

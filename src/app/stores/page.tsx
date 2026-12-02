@@ -6,6 +6,7 @@ import { businessTypes, stores, zones } from "@/db/schema";
 import { Button } from "@/components/ui";
 import { PageHero } from "@/components/PageHero";
 import { StoreGrid, type StoreCard } from "@/components/StoreGrid";
+import { getActiveBusinessTypes } from "@/lib/business-types";
 import { getActiveZone } from "@/lib/zone";
 import { pageMetadata } from "@/lib/seo";
 
@@ -21,39 +22,56 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-export default async function StoresPage() {
+export default async function StoresPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ type?: string | string[]; group?: string | string[] }>;
+}) {
   const zone = await getActiveZone();
   const zoneId = zone?.id ?? 0;
   const zoneName = zone?.name ?? "Rafiki";
 
-  const rows = await db
-    .select({
-      id: stores.id,
-      slug: stores.slug,
-      name: stores.name,
-      tagline: stores.tagline,
-      cover: stores.cover,
-      rating: stores.rating,
-      reviewCount: stores.reviewCount,
-      deliveryFee: stores.deliveryFee,
-      prepMinutes: stores.prepMinutes,
-      isOpen: stores.isOpen,
-      isVerified: stores.isVerified,
-      badge: stores.badge,
-      typeSlug: businessTypes.slug,
-      typeName: businessTypes.name,
-      typeGroup: businessTypes.group,
-      zoneSlug: zones.slug,
-    })
-    .from(stores)
-    .innerJoin(businessTypes, eq(stores.businessTypeId, businessTypes.id))
-    .innerJoin(zones, eq(stores.zoneId, zones.id))
-    .where(and(eq(stores.isVerified, true), eq(stores.zoneId, zoneId)))
-    .orderBy(desc(stores.rating), desc(stores.reviewCount));
+  const [types, rows] = await Promise.all([
+    getActiveBusinessTypes(),
+    db
+      .select({
+        id: stores.id,
+        slug: stores.slug,
+        name: stores.name,
+        tagline: stores.tagline,
+        cover: stores.cover,
+        rating: stores.rating,
+        reviewCount: stores.reviewCount,
+        deliveryFee: stores.deliveryFee,
+        prepMinutes: stores.prepMinutes,
+        isOpen: stores.isOpen,
+        isVerified: stores.isVerified,
+        badge: stores.badge,
+        typeSlug: businessTypes.slug,
+        typeName: businessTypes.name,
+        typeGroup: businessTypes.group,
+        zoneSlug: zones.slug,
+      })
+      .from(stores)
+      .innerJoin(businessTypes, eq(stores.businessTypeId, businessTypes.id))
+      .innerJoin(zones, eq(stores.zoneId, zones.id))
+      .where(
+        and(
+          eq(stores.isVerified, true),
+          eq(stores.zoneId, zoneId),
+          eq(businessTypes.isActive, true)
+        )
+      )
+      .orderBy(desc(stores.rating), desc(stores.reviewCount)),
+  ]);
 
-  const cards: StoreCard[] = rows
-    .filter((s) => s.typeGroup !== "services")
-    .map(({ typeGroup: _typeGroup, ...s }) => s);
+  const query = await searchParams;
+  const rawType = Array.isArray(query.type) ? query.type[0] : query.type;
+  const rawGroup = Array.isArray(query.group) ? query.group[0] : query.group;
+  const activeType = rawType && types.some((t) => t.slug === rawType) ? rawType : null;
+  const activeGroup = rawGroup && types.some((t) => t.group === rawGroup) ? rawGroup : null;
+
+  const cards: StoreCard[] = rows.filter((s) => s.typeGroup !== "services");
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-28 pt-4 md:pb-16 md:pt-6">
@@ -73,7 +91,16 @@ export default async function StoresPage() {
         }
       />
       <div className="mt-6">
-        <StoreGrid stores={cards} zoneName={zoneName} zoneSlug={zone?.slug ?? "rafiki"} />
+        <StoreGrid
+          key={`${activeType ?? "all"}-${activeGroup ?? "all"}`}
+          stores={cards}
+          zoneName={zoneName}
+          zoneSlug={zone?.slug ?? "rafiki"}
+          types={types}
+          initialType={activeType}
+          initialGroup={activeGroup}
+          showTypeBrowser
+        />
       </div>
     </main>
   );

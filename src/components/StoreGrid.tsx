@@ -1,41 +1,38 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { BadgeCheck, Bike, Clock, Star, Store } from "lucide-react";
-import { cn, ksh, stars } from "@/lib/utils";
+import { MapPin, Star, Store } from "lucide-react";
+import { BusinessTypeBrowser } from "@/components/business/BusinessTypeBrowser";
+import type { BusinessTypeView } from "@/lib/business-types";
 import { ZONE_CHANGE_EVENT, type ZoneChangeDetail } from "@/lib/zone-client";
-import { Img } from "./Img";
-import { Chip, EmptyState, OverlayBadge } from "./ui";
+import { StoreCard as StorePreviewCard, type StoreCardData } from "./store/StoreCard";
+import { Chip, EmptyState } from "./ui";
 
-export interface StoreCard {
-  id: number;
-  slug: string;
-  name: string;
-  tagline: string | null;
-  cover: string | null;
-  rating: number;
-  reviewCount: number;
-  deliveryFee: number;
-  prepMinutes: number;
-  isOpen: boolean;
-  isVerified: boolean;
-  badge: string | null;
-  typeSlug: string;
-  typeName: string;
-  zoneSlug: string;
-}
+/** Re-exported for the existing Stores and search pages. */
+export type StoreCard = StoreCardData;
+
+type QuickFilter = "all" | "open" | "rating" | "top";
 
 export function StoreGrid({
   stores,
   zoneName,
   zoneSlug: initialZoneSlug,
+  types = [],
+  initialType = null,
+  initialGroup = null,
+  showTypeBrowser = false,
 }: {
-  stores: StoreCard[];
+  stores: StoreCardData[];
   zoneName: string;
   zoneSlug: string;
+  types?: BusinessTypeView[];
+  initialType?: string | null;
+  initialGroup?: string | null;
+  showTypeBrowser?: boolean;
 }) {
-  const [filter, setFilter] = useState<string>("all");
+  const [filter, setFilter] = useState<QuickFilter>("all");
+  const [type, setType] = useState<string | null>(initialType);
+  const [group, setGroup] = useState<string | null>(initialGroup);
   const [zoneSlug, setZoneSlug] = useState<string>(initialZoneSlug);
 
   useEffect(() => {
@@ -43,6 +40,8 @@ export function StoreGrid({
       const detail = (event as CustomEvent<ZoneChangeDetail>).detail;
       if (!detail?.slug) return;
       setZoneSlug(detail.slug);
+      setType(null);
+      setGroup(null);
       setFilter("all");
     };
     window.addEventListener(ZONE_CHANGE_EVENT, onZoneChange);
@@ -51,32 +50,60 @@ export function StoreGrid({
 
   const inZone = useMemo(() => stores.filter((s) => s.zoneSlug === zoneSlug), [stores, zoneSlug]);
 
-  const typeChips = useMemo(
-    () => ["all", ...Array.from(new Set(inZone.map((s) => s.typeSlug)))],
-    [inZone]
-  );
+  const counts = useMemo(() => {
+    const result: Record<string, number> = {};
+    for (const store of inZone) result[store.typeSlug] = (result[store.typeSlug] ?? 0) + 1;
+    return result;
+  }, [inZone]);
 
   const visible = useMemo(() => {
     let list = inZone;
+    if (type) list = list.filter((s) => s.typeSlug === type);
+    else if (group) list = list.filter((s) => s.typeGroup === group);
+
     if (filter === "open") list = list.filter((s) => s.isOpen);
+    else if (filter === "rating") list = list.filter((s) => s.rating >= 4);
     else if (filter === "top") list = [...list].sort((a, b) => b.rating - a.rating);
-    else if (filter !== "all") list = list.filter((s) => s.typeSlug === filter);
     return list;
-  }, [inZone, filter]);
+  }, [inZone, type, group, filter]);
+
+  const selectedTypeName = type ? types.find((t) => t.slug === type)?.name ?? type : null;
 
   return (
     <div>
+      {showTypeBrowser && types.length > 0 && (
+        <div className="mb-5">
+          <div className="mb-2.5 flex items-center justify-between gap-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-quiet">
+              Shop by business type
+            </p>
+            <span className="flex items-center gap-1 text-[11px] font-bold text-quiet">
+              <MapPin className="h-3.5 w-3.5" /> {zoneName}
+            </span>
+          </div>
+          <BusinessTypeBrowser
+            types={types}
+            variant="stores"
+            activeSlug={type}
+            activeGroup={group}
+            counts={counts}
+            totalStores={inZone.length}
+          />
+        </div>
+      )}
+
       <div className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4">
+        <span className="tap inline-flex shrink-0 items-center gap-1.5 rounded-full border border-edge bg-mist/50 px-4 py-2 text-xs font-bold text-body/60">
+          <MapPin className="h-3.5 w-3.5" /> {zoneName}
+        </span>
         <Chip active={filter === "all"} onClick={() => setFilter("all")}>
-          All
+          Any
         </Chip>
-        {typeChips.slice(1).map((t) => (
-          <Chip key={t} active={filter === t} onClick={() => setFilter(t)}>
-            {labelFor(t)}
-          </Chip>
-        ))}
         <Chip active={filter === "open"} onClick={() => setFilter("open")}>
           Open now
+        </Chip>
+        <Chip active={filter === "rating"} onClick={() => setFilter("rating")}>
+          <Star className="mr-1 h-3 w-3 fill-gold text-gold" /> 4★+
         </Chip>
         <Chip active={filter === "top"} onClick={() => setFilter("top")}>
           Top rated
@@ -90,67 +117,18 @@ export function StoreGrid({
           sub={
             inZone.length === 0
               ? `We're onboarding partners in ${zoneName}. Check back soon, or switch zones to browse nearby shops.`
-              : `Nothing in ${zoneName} fits that combination yet. Try another filter.`
+              : selectedTypeName
+                ? `No ${selectedTypeName} stores in ${zoneName} match these filters yet. Try another business type or clear the filters.`
+                : `Nothing in ${zoneName} fits that combination yet. Try another filter.`
           }
         />
       ) : (
         <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-4">
           {visible.map((s) => (
-            <Link
-              key={s.id}
-              href={`/store/${s.slug}`}
-              className="card card-hover tap group block overflow-hidden"
-            >
-              <div className="relative">
-                <Img src={s.cover} alt={s.name} className="h-28 md:h-32" zoom />
-                <div className="absolute left-2 top-2">
-                  <OverlayBadge tone={s.isOpen ? "brand" : "ink"}>
-                    {s.isOpen ? "Open" : "Closed"}
-                  </OverlayBadge>
-                </div>
-                {s.isVerified && (
-                  <span
-                    className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[10px] font-extrabold shadow-sm backdrop-blur-sm"
-                    style={{ color: "var(--km-primary)" }}
-                  >
-                    <BadgeCheck className="h-3 w-3" />
-                    {s.badge === "licensed" ? "Licensed" : "Verified"}
-                  </span>
-                )}
-              </div>
-              <div className="p-3">
-                <p className="font-display truncate text-sm font-bold">{s.name}</p>
-                <p className="mt-1 flex items-center gap-1 text-xs text-quiet">
-                  <Star className="h-3 w-3 fill-gold text-gold" />
-                  <span className="font-bold text-body/70">{stars(s.rating)}</span>
-                  <span>({s.reviewCount})</span>
-                  <span className="text-faint">·</span>
-                  <span className="truncate">{s.typeName}</span>
-                </p>
-                <p className="mt-2 flex items-center gap-2.5 text-[11px] font-semibold text-quiet">
-                  <span className="flex items-center gap-1">
-                    <Bike className="h-3.5 w-3.5" /> {ksh(s.deliveryFee)}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5" /> ~{s.prepMinutes} min
-                  </span>
-                </p>
-              </div>
-            </Link>
+            <StorePreviewCard key={s.id} store={s} />
           ))}
         </div>
       )}
     </div>
   );
-}
-
-function labelFor(slug: string): string {
-  const map: Record<string, string> = {
-    minimart: "Minimarts",
-    restaurant: "Food",
-    bakery: "Bakery",
-    water: "Water",
-    pharmacy: "Pharmacy",
-  };
-  return map[slug] ?? slug;
 }

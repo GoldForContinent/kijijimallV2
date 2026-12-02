@@ -4,7 +4,6 @@ import { authEvents, businessTypes, storeCategories, stores, users, zones } from
 import { and, asc, count, eq, gte, lt, sql } from "drizzle-orm";
 import { hashPassword, isPasswordStrong, normalisePhone } from "@/lib/auth";
 import { ageFromDob, isSex, isValidEmail, MIN_AGE, normaliseEmail } from "@/lib/identity";
-import { CATALOGUE_BY_SLUG } from "@/lib/catalogue";
 import { slugify } from "@/lib/utils";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp } from "@/lib/clientIp";
@@ -192,11 +191,14 @@ export async function POST(req: Request) {
   const storeName = (body.storeName ?? "").trim();
 
   if (accountType === "business") {
-    const entry = body.businessTypeSlug ? CATALOGUE_BY_SLUG[body.businessTypeSlug] : undefined;
-    if (!entry) return bad("Pick what kind of business you run.");
+    const slug = (body.businessTypeSlug ?? "").trim().toLowerCase();
+    if (!slug) return bad("Pick what kind of business you run.");
     if (storeName.length < 2) return bad("Give your business a name.");
 
-    const [bt] = await db.select().from(businessTypes).where(eq(businessTypes.slug, entry.slug));
+    const [bt] = await db
+      .select()
+      .from(businessTypes)
+      .where(and(eq(businessTypes.slug, slug), eq(businessTypes.isActive, true)));
     if (!bt) return bad("That business type isn't available right now.", 409);
     businessType = bt;
 
@@ -265,12 +267,12 @@ export async function POST(req: Request) {
       })
       .returning();
 
-    /* seed the store with the trade's starter categories so the dashboard
-       is never an empty shell on first login */
-    const entry = CATALOGUE_BY_SLUG[businessType.slug];
-    if (entry && entry.starterCategories.length > 0) {
+    /* Seed the store with the admin-configured starter categories so the
+       dashboard is never an empty shell on first login. */
+    const starterCategories = businessType.starterCategories ?? [];
+    if (starterCategories.length > 0) {
       await db.insert(storeCategories).values(
-        entry.starterCategories.map((cat, i) => ({
+        starterCategories.map((cat, i) => ({
           storeId: createdStore!.id,
           name: cat,
           sortOrder: i + 1,

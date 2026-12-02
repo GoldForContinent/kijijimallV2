@@ -44,12 +44,13 @@ export default async function SearchPage({
         badge: stores.badge,
         typeSlug: businessTypes.slug,
         typeName: businessTypes.name,
+        typeGroup: businessTypes.group,
         zoneSlug: zones.slug,
       })
       .from(stores)
       .innerJoin(businessTypes, eq(stores.businessTypeId, businessTypes.id))
       .innerJoin(zones, eq(stores.zoneId, zones.id))
-      .where(and(eq(stores.zoneId, zoneId), eq(businessTypes.slug, type)))
+      .where(and(eq(stores.zoneId, zoneId), eq(businessTypes.slug, type), eq(businessTypes.isActive, true)))
       .$dynamic();
 
     const typeName =

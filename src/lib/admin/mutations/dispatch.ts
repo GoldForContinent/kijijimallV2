@@ -17,7 +17,9 @@ import {
   handleResetStore,
   handleStorePrepMinutes,
   handleStoreToggleOpen,
+  handleTypeAdd,
   handleTypeToggle,
+  handleTypeUpdate,
   handleVerifyHouse,
   handleVerifyStore,
   handleViewingStatus,
@@ -107,6 +109,8 @@ const handlers: Record<string, AdminMutationHandler> = {
   storePrepMinutes: handleStorePrepMinutes,
   storeDealWeight: handleStoreDealWeight,
   dealFeature: handleDealFeature,
+  typeAdd: handleTypeAdd,
+  typeUpdate: handleTypeUpdate,
   typeToggle: handleTypeToggle,
   zoneAdd: handleZoneAdd,
 

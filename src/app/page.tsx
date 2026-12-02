@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { Flame, Bike, BadgeCheck, Plus, ArrowRight, Sparkles, Home, MessageCircle, Wrench } from "lucide-react";
+import { Flame, Bike, BadgeCheck, Plus, ArrowRight, Sparkles, Home, MessageCircle, Wrench, Store as StoreIcon } from "lucide-react";
 import { db } from "@/db";
 import {
   zones,
@@ -24,17 +23,15 @@ import { getActiveZone } from "@/lib/zone";
 import { rotateHomepageDeals } from "@/lib/deal-rotation";
 import { ZoneEmptyState } from "@/components/zone/ZoneEmptyState";
 import { BannerCarousel } from "@/components/BannerCarousel";
-import { BusinessTypes } from "@/components/BusinessTypes";
+import { BusinessTypeBrowser } from "@/components/business/BusinessTypeBrowser";
 import { ServiceGrid, type ServiceCard } from "@/components/ServiceGrid";
 import { HotDeals } from "@/components/HotDeals";
-import { StoreGrid } from "@/components/StoreGrid";
+import { StoreCard } from "@/components/store/StoreCard";
 import { OrderAgain, type PastOrder } from "@/components/OrderAgain";
-import { SaveButton } from "@/components/wishlist/SaveButton";
 import { HouseCard, type House } from "@/components/community/Community";
-import { Img } from "@/components/Img";
-import { Button, SectionHead, OverlayBadge } from "@/components/ui";
-import { ksh, timeAgo } from "@/lib/utils";
-import { GROUPS } from "@/lib/catalogue";
+import { MarketplaceListingCard } from "@/components/marketplace/MarketplaceListingCard";
+import { Button, SectionHead } from "@/components/ui";
+import { buildBusinessGroupCounts, getActiveBusinessTypes } from "@/lib/business-types";
 import { pageMetadata, SITE_NAME } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +66,7 @@ export default async function HomePage() {
       getSessionUser(),
       db.select().from(homepageSections).orderBy(asc(homepageSections.sortOrder)).$dynamic(),
       db.select().from(banners).$dynamic(),
-      db.select().from(businessTypes).where(eq(businessTypes.isActive, true)).orderBy(asc(businessTypes.sortOrder)).$dynamic(),
+      getActiveBusinessTypes(),
       db
         .select({
           id: stores.id,
@@ -129,7 +126,7 @@ export default async function HomePage() {
           )
         )
         .orderBy(desc(listings.createdAt))
-        .limit(5)
+        .limit(12)
         .$dynamic(),
       db
         .select()
@@ -188,17 +185,16 @@ export default async function HomePage() {
      Filter them out so the Stores section only shows shop/menu/reorder/pharmacy partners. */
   const shopStoreRows = storeRows.filter((s) => s.typeGroup !== "services");
 
-  /* Group counts for the homepage's "What are you looking for?" row — the row
-     shows the six flow groups, not all 40+ trades. */
-  const groupCounts = GROUPS.map((g) => {
-    const inGroup = typeRows.filter((t) => t.group === g.key);
-    const slugs = new Set(inGroup.map((t) => t.slug));
-    return {
-      key: g.key,
-      types: inGroup.length,
-      stores: shopStoreRows.filter((s) => slugs.has(s.typeSlug)).length,
-    };
-  });
+  /* Business types and their group counts both come from the same DB rows the
+     Stores page uses, so an admin edit appears on both pages at once. */
+  const groupCounts = buildBusinessGroupCounts(typeRows, shopStoreRows);
+  const typeCounts = shopStoreRows.reduce<Record<string, number>>((acc, store) => {
+    acc[store.typeSlug] = (acc[store.typeSlug] ?? 0) + 1;
+    return acc;
+  }, {});
+  const trendingStores = [...shopStoreRows]
+    .sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount)
+    .slice(0, 4);
 
   const servicesForClient = serviceRows.map((s) => ({
     id: s.id,
@@ -239,6 +235,32 @@ export default async function HomePage() {
     landlordPhone: h.landlordPhone,
     isVerified: true,
     photoCount: housePhotoRows.find((p) => p.housingId === h.id)?.count ?? 0,
+  }));
+
+  /* Homepage top posts follow the marketplace's own trending rule: a live
+     boost first, then saves, then newest. An expired boost never wins. */
+  const topListingRows = [...listingRows]
+    .sort((a, b) => {
+      const aBoosted = a.boosted && Boolean(a.boostExpiresAt && a.boostExpiresAt > now) ? 1 : 0;
+      const bBoosted = b.boosted && Boolean(b.boostExpiresAt && b.boostExpiresAt > now) ? 1 : 0;
+      return bBoosted - aBoosted || b.likeCount - a.likeCount || b.createdAt.getTime() - a.createdAt.getTime();
+    })
+    .slice(0, 3);
+  const topListingsForClient = topListingRows.map((l) => ({
+    id: l.id,
+    title: l.title,
+    description: l.description,
+    price: l.price,
+    category: l.category,
+    condition: l.condition,
+    image: l.image,
+    sellerName: l.sellerName,
+    sellerPhone: l.sellerPhone,
+    isNegotiable: l.isNegotiable,
+    kind: "item" as const,
+    boosted: l.boosted && Boolean(l.boostExpiresAt && l.boostExpiresAt > now),
+    likeCount: l.likeCount,
+    createdAt: l.createdAt.toISOString(),
   }));
 
   let pastOrders: PastOrder[] = [];
@@ -317,7 +339,7 @@ export default async function HomePage() {
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2 md:mt-3.5 md:flex md:flex-wrap">
               <Button
-                href="#stores"
+                href="/stores"
                 variant="accent"
                 className="w-full gap-1.5 px-3 py-2 text-xs md:w-auto md:gap-2 md:px-4.5 md:py-2.5 md:text-sm"
               >
@@ -350,19 +372,24 @@ export default async function HomePage() {
         )}
 
         {has("types") && (
-          <section aria-label="Browse by business group">
+          <section aria-label="Browse by business type">
             <SectionHead
               eyebrow="Start here"
               title="What are you looking for?"
-              sub="Every kind of business orders its own way. Pick a group to see them all."
+              sub="Pick a group or a specific trade to see the stores that serve it."
               action={
-                <Button href="/catalogue" variant="outline" size="sm">
-                  All business types <ArrowRight className="h-3.5 w-3.5" />
+                <Button href="/stores" variant="outline" size="sm">
+                  Browse all stores <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
               }
             />
             <div className="mt-5">
-              <BusinessTypes groups={groupCounts} />
+              <BusinessTypeBrowser
+                types={typeRows}
+                groups={groupCounts}
+                counts={typeCounts}
+                variant="home"
+              />
             </div>
           </section>
         )}
@@ -391,18 +418,37 @@ export default async function HomePage() {
         )}
 
         {has("stores") && (
-          <section id="stores" className="scroll-mt-28" aria-label="Stores">
+          <section id="stores" className="scroll-mt-28" aria-label="Trending stores">
             <SectionHead
               eyebrow={`${shopStoreRows.length} partners`}
-              title={`Stores in ${zoneName}`}
+              title="Trending stores near you"
               sub="Verified, rated and ready to deliver to your gate."
+              action={
+                <Button href="/stores" variant="outline" size="sm">
+                  All stores <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              }
             />
             <div className="mt-5">
-              <StoreGrid
-                stores={shopStoreRows}
-                zoneName={zoneName}
-                zoneSlug={zone?.slug ?? "rafiki"}
-              />
+              {trendingStores.length > 0 ? (
+                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {trendingStores.map((store) => (
+                    <StoreCard key={store.id} store={store} />
+                  ))}
+                </div>
+              ) : (
+                <ZoneEmptyState
+                  zoneName={zoneName}
+                  icon={<StoreIcon className="h-6 w-6" />}
+                  title="No stores here yet"
+                  sub={`Traders in ${zoneName} will appear here as soon as they're verified.`}
+                  action={
+                    <Button href="/stores" variant="outline" size="sm">
+                      Browse stores <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  }
+                />
+              )}
             </div>
           </section>
         )}
@@ -476,11 +522,11 @@ export default async function HomePage() {
         )}
 
         {has("community") && (
-          <section id="community" className="scroll-mt-28" aria-label="Community board">
+          <section id="community" className="scroll-mt-28" aria-label="Top marketplace posts">
             <SectionHead
               eyebrow="Neighbours"
-              title="Community board"
-              sub="Deal directly, no middleman. PataKaribu stays out of it."
+              title="Top marketplace posts"
+              sub="Boosted first, then most saved. Deal directly with the person posting."
               action={
                 <Button href="/marketplace" variant="outline" size="sm">
                   <Plus className="h-3.5 w-3.5" /> Post yours free
@@ -488,7 +534,7 @@ export default async function HomePage() {
               }
             />
 
-            {listingRows.length === 0 ? (
+            {topListingsForClient.length === 0 ? (
               <ZoneEmptyState
                 zoneName={zoneName}
                 icon={<MessageCircle className="h-6 w-6" />}
@@ -503,77 +549,56 @@ export default async function HomePage() {
             ) : (
               <>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {listingRows.map((l) => (
-                <div key={l.id} className="relative h-full">
-                  <div className="absolute right-2 top-2 z-10">
-                    <SaveButton
-                      overlay
-                      size="sm"
-                      draft={{
-                        kind: "listing",
-                        id: l.id,
-                        title: l.title,
-                        image: l.image ?? undefined,
-                        price: l.price,
-                        subtitle: `${l.category} · Marketplace`,
-                        sellerName: l.sellerName,
-                        sellerPhone: l.sellerPhone,
-                      }}
-                    />
-                  </div>
-                  <Link
-                    href="/marketplace"
-                    className="card card-hover tap group flex h-full flex-col overflow-hidden"
-                  >
-                    <div className="relative">
-                      <Img src={l.image} alt={l.title} className="h-44" zoom />
-                      <div className="absolute left-2 top-2 flex flex-wrap items-center gap-2 pr-10">
-                        <OverlayBadge tone="ink">
-                          {l.category} · {l.condition}
-                        </OverlayBadge>
-                        {l.isNegotiable && <OverlayBadge tone="accent">Negotiable</OverlayBadge>}
-                      </div>
-                    </div>
-                    <div className="flex flex-1 flex-col p-4">
-                      <p className="truncate text-sm font-extrabold">{l.title}</p>
-                      {l.description && <p className="mt-1 line-clamp-2 text-xs text-quiet">{l.description}</p>}
-                      <div className="mt-2.5 flex items-baseline justify-between gap-2">
-                        <span className="price font-display text-lg font-extrabold">
-                          {ksh(l.price)}
-                        </span>
-                        <span className="truncate text-[11px] text-quiet">
-                          {l.sellerName} · {timeAgo(l.createdAt)}
-                        </span>
-                      </div>
-                      <div className="mt-auto flex items-center justify-between pt-4">
-                        <span className="flex items-center gap-1 text-xs font-extrabold text-quiet">
-                          <MessageCircle className="h-3.5 w-3.5" /> Deal direct
-                        </span>
-                        <span
-                          className="flex items-center gap-1 text-xs font-extrabold"
-                          style={{ color: "var(--km-accent)" }}
-                        >
-                          View details
-                          <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                </div>
-              ))}
+                  {topListingsForClient.map((listing) => (
+                    <MarketplaceListingCard key={listing.id} listing={listing} />
+                  ))}
                 </div>
 
-                <Link
-                  href="/marketplace"
-                  className="tap mt-4 flex items-center justify-center gap-2 rounded-(--radius-lg) border border-dashed border-line2 p-5 text-sm font-bold text-quiet transition hover:border-(--km-primary)/50 hover:text-body"
-                >
-                  See everything on the board <ArrowRight className="h-4 w-4" />
-                </Link>
+                <Button href="/marketplace" variant="outline" full className="mt-4 border-dashed">
+                  See everything on the marketplace <ArrowRight className="h-4 w-4" />
+                </Button>
               </>
             )}
           </section>
         )}
       </div>
+
+      <section className="hero-grain relative mb-10 mt-12 overflow-hidden rounded-(--radius-xl) bg-ink px-5 py-6 text-white md:mb-16 md:mt-16 md:px-8 md:py-7">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(75% 140% at 0% 0%, color-mix(in srgb, var(--km-accent) 26%, transparent), transparent 60%), radial-gradient(65% 130% at 100% 100%, color-mix(in srgb, var(--km-primary) 22%, transparent), transparent 55%)",
+          }}
+        />
+        <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-8">
+          <div>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/60">
+              Your mtaani, your move
+            </p>
+            <h2 className="font-display mt-1 text-xl font-extrabold tracking-tight md:text-2xl">
+              Got something to sell, or a shop to open?
+            </h2>
+            <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-white/65">
+              Post an item free on the marketplace, or open a store and reach neighbours across your zone.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button href="/marketplace" variant="accent" size="sm">
+              Post an item <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              href="/signup"
+              variant="outline"
+              size="sm"
+              className="border-white/20 bg-white/10 text-white hover:bg-white/20"
+            >
+              Open a store
+            </Button>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

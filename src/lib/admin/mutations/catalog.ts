@@ -1,15 +1,98 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { businessTypes, counties, deals, housing, stores, viewingRequests, zones } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import {
+  businessTypes,
+  counties,
+  deals,
+  housing,
+  stores,
+  viewingRequests,
+  zones,
+  BUSINESS_GROUPS,
+  FLOW_TYPES,
+  type BusinessGroup,
+  type FlowType,
+} from "@/db/schema";
+import { and, eq, ne } from "drizzle-orm";
 import { slugify } from "@/lib/utils";
 import { adminOk, auditAdminAction, type AdminUser } from "@/lib/adminApi";
-import { getInt, getNumber, getString, getTrimmedString } from "./validate";
+import {
+  bad,
+  getBoolean,
+  getInt,
+  getNumber,
+  getString,
+  getTrimmedString,
+  optionalString,
+  requireString,
+} from "./validate";
 
 type IdInput = { id: number };
 type StoreBadge = "licensed" | "verified";
 
 const ok = () => adminOk();
+
+interface BusinessTypeInput {
+  name: string;
+  slug: string;
+  icon: string;
+  group: BusinessGroup;
+  flowType: FlowType;
+  blurb: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  starterCategories: string[];
+}
+
+function parseBusinessTypeInput(
+  body: Record<string, unknown>
+): { ok: true; value: BusinessTypeInput } | { ok: false; response: NextResponse } {
+  const name = requireString(body, "name", { minLen: 2, maxLen: 60, message: "Business type name too short" });
+  if (!name.ok) return name;
+
+  const requestedSlug = requireString(body, "slug", { maxLen: 80, fallback: slugify(name.value) });
+  if (!requestedSlug.ok) return requestedSlug;
+  const slug = slugify(requestedSlug.value) || slugify(name.value) || `type-${Date.now()}`;
+
+  const requestedGroup = requireString(body, "group", { fallback: "shop" });
+  if (!requestedGroup.ok) return requestedGroup;
+  if (!BUSINESS_GROUPS.includes(requestedGroup.value as BusinessGroup)) {
+    return bad("Choose a valid business group.");
+  }
+
+  const requestedFlow = requireString(body, "flowType", { fallback: "shop" });
+  if (!requestedFlow.ok) return requestedFlow;
+  if (!FLOW_TYPES.includes(requestedFlow.value as FlowType)) {
+    return bad("Choose a valid dashboard flow.");
+  }
+
+  const icon = requireString(body, "icon", { maxLen: 40, fallback: "store" });
+  if (!icon.ok) return icon;
+
+  const sortOrder = getInt(body, "sortOrder", 0);
+  const starterCategories = Array.isArray(body.starterCategories)
+    ? body.starterCategories
+        .filter((value): value is string => typeof value === "string")
+        .map((value) => value.trim())
+        .filter(Boolean)
+        .slice(0, 16)
+    : [];
+
+  return {
+    ok: true as const,
+    value: {
+      name: name.value,
+      slug,
+      icon: icon.value || "store",
+      group: requestedGroup.value as BusinessGroup,
+      flowType: requestedFlow.value as FlowType,
+      blurb: optionalString(body, "blurb", { maxLen: 180 }),
+      sortOrder: Number.isFinite(sortOrder) ? Math.min(9999, Math.max(0, sortOrder)) : 0,
+      isActive: getBoolean(body, "isActive", true),
+      starterCategories,
+    } satisfies BusinessTypeInput,
+  };
+}
 
 export async function handleVerifyStore(admin: AdminUser, body: Record<string, unknown>) {
   const input: IdInput & { badge: StoreBadge } = {
@@ -105,6 +188,55 @@ export async function handleDealFeature(admin: AdminUser, body: Record<string, u
   if (!d) return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
   await db.update(deals).set({ isFeatured: !d.isFeatured }).where(eq(deals.id, d.id));
   await auditAdminAction(admin, "dealFeature", "deal", d.id, { isFeatured: !d.isFeatured });
+  return ok();
+}
+
+export async function handleTypeAdd(admin: AdminUser, body: Record<string, unknown>) {
+  const parsed = parseBusinessTypeInput(body);
+  if (!parsed.ok) return parsed.response;
+  const input = parsed.value;
+
+  const existing = await db.select({ id: businessTypes.id }).from(businessTypes).where(eq(businessTypes.slug, input.slug));
+  if (existing[0]) return NextResponse.json({ ok: false, error: "That URL name is already in use." }, { status: 409 });
+
+  const [created] = await db.insert(businessTypes).values(input).returning();
+  await auditAdminAction(admin, "typeAdd", "business_type", created.id, {
+    name: input.name,
+    slug: input.slug,
+    icon: input.icon,
+    group: input.group,
+    flowType: input.flowType,
+    sortOrder: input.sortOrder,
+    isActive: input.isActive,
+  });
+  return ok();
+}
+
+export async function handleTypeUpdate(admin: AdminUser, body: Record<string, unknown>) {
+  const id = getInt(body, "id");
+  if (!Number.isInteger(id) || id <= 0) return bad("Invalid business type").response;
+  const parsed = parseBusinessTypeInput(body);
+  if (!parsed.ok) return parsed.response;
+  const input = parsed.value;
+
+  const [existing] = await db.select().from(businessTypes).where(eq(businessTypes.id, id));
+  if (!existing) return NextResponse.json({ ok: false, error: "Business type not found" }, { status: 404 });
+  const clash = await db
+    .select({ id: businessTypes.id })
+    .from(businessTypes)
+    .where(and(ne(businessTypes.id, id), eq(businessTypes.slug, input.slug)));
+  if (clash[0]) return NextResponse.json({ ok: false, error: "That URL name is already in use." }, { status: 409 });
+
+  await db.update(businessTypes).set(input).where(eq(businessTypes.id, id));
+  await auditAdminAction(admin, "typeUpdate", "business_type", id, {
+    name: input.name,
+    slug: input.slug,
+    icon: input.icon,
+    group: input.group,
+    flowType: input.flowType,
+    sortOrder: input.sortOrder,
+    isActive: input.isActive,
+  });
   return ok();
 }
 
