@@ -26,55 +26,55 @@ export interface ServiceCard {
  */
 export function ServiceGrid({ services }: { services: ServiceCard[] }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
       {services.map((s) => (
         <div key={s.id} className="card card-hover group relative flex flex-col overflow-hidden">
           <div className="relative">
-            <Img src={s.image} alt={s.title} className="h-40" zoom />
-            <div className="absolute left-2 top-2">
+            <Img src={s.image} alt={s.title} className="h-28 md:h-32" zoom />
+            <div className="absolute left-2 top-2 max-w-[80%]">
               <OverlayBadge tone="ink">
-                <Wrench className="h-3 w-3" /> {s.category}
+                <Wrench className="h-3 w-3" /> <span className="truncate">{s.category}</span>
               </OverlayBadge>
             </div>
             {s.photoCount > 0 && (
               <div className="absolute bottom-2 left-2">
                 <OverlayBadge tone="ink">
-                  <Camera className="h-3 w-3" /> {s.photoCount} photos of work
+                  <Camera className="h-3 w-3" /> {s.photoCount} photos
                 </OverlayBadge>
               </div>
             )}
           </div>
-          <div className="flex flex-1 flex-col p-4">
+          <div className="flex flex-1 flex-col p-3">
             <Link
               href={`/services/${s.id}`}
-              className="text-sm font-extrabold leading-snug after:absolute after:inset-0 after:z-0"
+              className="line-clamp-2 text-[13px] font-extrabold leading-snug after:absolute after:inset-0 after:z-0"
             >
               {s.title}
             </Link>
             {s.description && (
-              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-quiet">{s.description}</p>
+              <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-quiet">{s.description}</p>
             )}
 
-            <div className="mt-2.5 flex items-center justify-between gap-2">
-              <p className="text-sm font-extrabold" style={{ color: "var(--km-accent)" }}>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
+              <p className="text-xs font-extrabold" style={{ color: "var(--km-accent)" }}>
                 {s.rateNote ?? "Ask for a quote"}
               </p>
-              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-quiet transition group-hover:text-body">
+              <span className="hidden shrink-0 items-center gap-1 text-[10px] font-bold text-quiet transition group-hover:text-body sm:inline-flex">
                 View work
                 <ArrowRight className="h-3 w-3 transition-transform duration-300 group-hover:translate-x-0.5" />
               </span>
             </div>
 
-            <div className="relative z-10 mt-auto flex items-center justify-between gap-3 pt-4">
-              <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-quiet">
-                <BadgeCheck className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--km-primary)" }} />
+            <div className="relative z-10 mt-auto flex items-center justify-between gap-2 pt-3">
+              <span className="flex min-w-0 items-center gap-1 text-[10px] font-bold text-quiet">
+                <BadgeCheck className="h-3 w-3 shrink-0" style={{ color: "var(--km-primary)" }} />
                 <span className="truncate">{s.sellerName}</span>
               </span>
               <a
                 href={`tel:${s.sellerPhone}`}
-                className="tap inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[11px] font-extrabold text-white transition hover:bg-ink2"
+                className="tap inline-flex shrink-0 items-center gap-1 rounded-full bg-ink px-2.5 py-1.5 text-[10px] font-extrabold text-white transition hover:bg-ink2 sm:px-3.5 sm:py-2 sm:text-[11px]"
               >
-                <Phone className="h-3.5 w-3.5" /> Call
+                <Phone className="h-3 w-3" /> Call
               </a>
             </div>
           </div>
@@ -83,13 +83,13 @@ export function ServiceGrid({ services }: { services: ServiceCard[] }) {
 
       <Link
         href="/services"
-        className="card card-hover tap flex h-full min-h-40 flex-col items-center justify-center gap-2 border border-dashed border-line2 bg-transparent p-6 text-center"
+        className="card card-hover tap flex h-full min-h-32 flex-col items-center justify-center gap-2 border border-dashed border-line2 bg-transparent p-4 text-center"
       >
-        <span className="tint flex h-11 w-11 items-center justify-center rounded-full">
+        <span className="tint flex h-10 w-10 items-center justify-center rounded-full">
           <ArrowRight className="h-5 w-5" />
         </span>
-        <span className="text-sm font-extrabold">Offer a service</span>
-        <span className="text-[11px] text-quiet">
+        <span className="text-[13px] font-extrabold">Offer a service</span>
+        <span className="text-[10px] text-quiet">
           List your trade for free. Customers call you directly.
         </span>
       </Link>

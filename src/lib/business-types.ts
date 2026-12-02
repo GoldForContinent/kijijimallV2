@@ -29,6 +29,14 @@ export interface BusinessGroupCount {
   stores: number;
 }
 
+/** Groups that actually run storefronts; marketplace, services and housing
+    trades have their own surfaces and are not part of the Stores directory. */
+export const STOREFRONT_GROUPS: readonly BusinessGroup[] = ["shop", "food", "reorder", "pharmacy"];
+
+export function isStorefrontGroup(group: string): boolean {
+  return (STOREFRONT_GROUPS as readonly string[]).includes(group);
+}
+
 export async function getActiveBusinessTypes(): Promise<BusinessTypeView[]> {
   const rows = await db
     .select()

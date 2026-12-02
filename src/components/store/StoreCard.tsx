@@ -32,7 +32,7 @@ export function StoreCard({ store, className }: { store: StoreCardData; classNam
       className={cn("card card-hover tap group block overflow-hidden", className)}
     >
       <div className="relative">
-        <Img src={store.cover} alt={store.name} className="h-28 md:h-32" zoom />
+        <Img src={store.cover} alt={store.name} className="h-24 sm:h-28" zoom />
         <div className="absolute left-2 top-2">
           <OverlayBadge tone={store.isOpen ? "brand" : "ink"}>
             {store.isOpen ? "Open" : "Closed"}
@@ -40,29 +40,29 @@ export function StoreCard({ store, className }: { store: StoreCardData; classNam
         </div>
         {store.isVerified && (
           <span
-            className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[10px] font-extrabold shadow-sm backdrop-blur-sm"
+            className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-surface/95 px-1.5 py-0.5 text-[10px] font-extrabold shadow-sm backdrop-blur-sm"
             style={{ color: "var(--km-primary)" }}
           >
             <BadgeCheck className="h-3 w-3" />
-            {store.badge === "licensed" ? "Licensed" : "Verified"}
+            <span className="hidden sm:inline">{store.badge === "licensed" ? "Licensed" : "Verified"}</span>
           </span>
         )}
       </div>
-      <div className="p-3">
-        <p className="font-display truncate text-sm font-bold">{store.name}</p>
-        <p className="mt-1 flex items-center gap-1 text-xs text-quiet">
-          <Star className="h-3 w-3 fill-gold text-gold" />
+      <div className="p-2.5">
+        <p className="font-display truncate text-[13px] font-bold">{store.name}</p>
+        <p className="mt-1 flex items-center gap-1 text-[11px] text-quiet">
+          <Star className="h-3 w-3 shrink-0 fill-gold text-gold" />
           <span className="font-bold text-body/70">{stars(store.rating)}</span>
-          <span>({store.reviewCount})</span>
-          <span className="text-faint">·</span>
-          <span className="truncate">{store.typeName}</span>
+          <span className="truncate">({store.reviewCount})</span>
+          <span className="hidden text-faint sm:inline">·</span>
+          <span className="hidden truncate sm:inline">{store.typeName}</span>
         </p>
-        <p className="mt-2 flex items-center gap-2.5 text-[11px] font-semibold text-quiet">
+        <p className="mt-1.5 flex items-center gap-2 text-[10px] font-semibold text-quiet">
           <span className="flex items-center gap-1">
-            <Bike className="h-3.5 w-3.5" /> {ksh(store.deliveryFee)}
+            <Bike className="h-3 w-3" /> {ksh(store.deliveryFee)}
           </span>
           <span className="flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5" /> ~{store.prepMinutes} min
+            <Clock className="h-3 w-3" /> ~{store.prepMinutes} min
           </span>
         </p>
       </div>

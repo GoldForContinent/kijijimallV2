@@ -31,7 +31,7 @@ import { OrderAgain, type PastOrder } from "@/components/OrderAgain";
 import { HouseCard, type House } from "@/components/community/Community";
 import { MarketplaceListingCard } from "@/components/marketplace/MarketplaceListingCard";
 import { Button, SectionHead } from "@/components/ui";
-import { buildBusinessGroupCounts, getActiveBusinessTypes } from "@/lib/business-types";
+import { buildBusinessGroupCounts, getActiveBusinessTypes, isStorefrontGroup } from "@/lib/business-types";
 import { pageMetadata, SITE_NAME } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -182,16 +182,13 @@ export default async function HomePage() {
     }));
 
   /* Service providers belong in the Services section, not the Stores row.
-     Filter them out so the Stores section only shows shop/menu/reorder/pharmacy partners. */
-  const shopStoreRows = storeRows.filter((s) => s.typeGroup !== "services");
+     Keep the directory to actual storefront groups so marketplace, service
+     and property trades do not leak into store cards. */
+  const shopStoreRows = storeRows.filter((s) => isStorefrontGroup(s.typeGroup));
 
   /* Business types and their group counts both come from the same DB rows the
      Stores page uses, so an admin edit appears on both pages at once. */
   const groupCounts = buildBusinessGroupCounts(typeRows, shopStoreRows);
-  const typeCounts = shopStoreRows.reduce<Record<string, number>>((acc, store) => {
-    acc[store.typeSlug] = (acc[store.typeSlug] ?? 0) + 1;
-    return acc;
-  }, {});
   const trendingStores = [...shopStoreRows]
     .sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount)
     .slice(0, 4);
@@ -387,7 +384,6 @@ export default async function HomePage() {
               <BusinessTypeBrowser
                 types={typeRows}
                 groups={groupCounts}
-                counts={typeCounts}
                 variant="home"
               />
             </div>
@@ -431,7 +427,7 @@ export default async function HomePage() {
             />
             <div className="mt-5">
               {trendingStores.length > 0 ? (
-                <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
                   {trendingStores.map((store) => (
                     <StoreCard key={store.id} store={store} />
                   ))}
@@ -499,9 +495,9 @@ export default async function HomePage() {
             />
             <div className="mt-5">
               {housesForClient.length > 0 ? (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
                   {housesForClient.map((h) => (
-                    <HouseCard key={h.id} h={h} />
+                    <HouseCard key={h.id} h={h} compact />
                   ))}
                 </div>
               ) : (
@@ -548,7 +544,7 @@ export default async function HomePage() {
               />
             ) : (
               <>
-                <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3">
                   {topListingsForClient.map((listing) => (
                     <MarketplaceListingCard key={listing.id} listing={listing} />
                   ))}

@@ -6,7 +6,7 @@ import { businessTypes, stores, zones } from "@/db/schema";
 import { Button } from "@/components/ui";
 import { PageHero } from "@/components/PageHero";
 import { StoreGrid, type StoreCard } from "@/components/StoreGrid";
-import { getActiveBusinessTypes } from "@/lib/business-types";
+import { getActiveBusinessTypes, isStorefrontGroup } from "@/lib/business-types";
 import { getActiveZone } from "@/lib/zone";
 import { pageMetadata } from "@/lib/seo";
 
@@ -31,7 +31,7 @@ export default async function StoresPage({
   const zoneId = zone?.id ?? 0;
   const zoneName = zone?.name ?? "Rafiki";
 
-  const [types, rows] = await Promise.all([
+  const [allTypes, rows] = await Promise.all([
     getActiveBusinessTypes(),
     db
       .select({
@@ -66,12 +66,13 @@ export default async function StoresPage({
   ]);
 
   const query = await searchParams;
+  const types = allTypes.filter((type) => isStorefrontGroup(type.group));
   const rawType = Array.isArray(query.type) ? query.type[0] : query.type;
   const rawGroup = Array.isArray(query.group) ? query.group[0] : query.group;
   const activeType = rawType && types.some((t) => t.slug === rawType) ? rawType : null;
   const activeGroup = rawGroup && types.some((t) => t.group === rawGroup) ? rawGroup : null;
 
-  const cards: StoreCard[] = rows.filter((s) => s.typeGroup !== "services");
+  const cards: StoreCard[] = rows.filter((s) => isStorefrontGroup(s.typeGroup));
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-28 pt-4 md:pb-16 md:pt-6">

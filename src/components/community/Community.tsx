@@ -473,17 +473,17 @@ export function PostForm({
 
 /* ---------------- housing ---------------- */
 
-export function HouseCard({ h, link = true }: { h: House; link?: boolean }) {
+export function HouseCard({ h, link = true, compact = false }: { h: House; link?: boolean; compact?: boolean }) {
   const inner = (
     <Card as="article" hover className="anim-fade-up group flex h-full flex-col overflow-hidden">
       <div className="relative">
-        <Img src={h.image} alt={h.title} className="h-44" zoom />
+        <Img src={h.image} alt={h.title} className={compact ? "h-28 md:h-32" : "h-44"} zoom />
         {h.isVerified && (
           <span
             className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[10px] font-extrabold shadow-sm backdrop-blur-sm"
             style={{ color: "var(--km-primary)" }}
           >
-            <BadgeCheck className="h-3 w-3" /> Verified by PataKaribu
+            <BadgeCheck className="h-3 w-3" /> {compact ? "Verified" : "Verified by PataKaribu"}
           </span>
         )}
         {h.photoCount > 0 && (
@@ -494,27 +494,35 @@ export function HouseCard({ h, link = true }: { h: House; link?: boolean }) {
           </div>
         )}
       </div>
-      <div className="flex flex-1 flex-col p-4">
-        <p className="truncate text-sm font-extrabold">{h.title}</p>
-        <p className="mt-1 flex items-center gap-1 text-xs text-quiet">
-          <MapPin className="h-3.5 w-3.5" /> {h.address}
+      <div className={compact ? "flex flex-1 flex-col p-3" : "flex flex-1 flex-col p-4"}>
+        <p className={compact ? "truncate text-[13px] font-extrabold" : "truncate text-sm font-extrabold"}>{h.title}</p>
+        <p className={compact ? "mt-1 flex items-center gap-1 truncate text-[11px] text-quiet" : "mt-1 flex items-center gap-1 text-xs text-quiet"}>
+          <MapPin className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{h.address}</span>
         </p>
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <Badge tone="neutral">
-            <BedDouble className="h-3 w-3" /> {h.bedrooms} bed
-          </Badge>
-          <Badge tone="neutral">
-            <Bath className="h-3 w-3" /> {h.bathrooms} bath
-          </Badge>
-          <Badge tone="neutral">Deposit {ksh(h.deposit)}</Badge>
-        </div>
-        <div className="mt-auto flex items-center justify-between pt-4">
-          <span className="price font-display text-lg font-extrabold">
+        {compact ? (
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-bold text-quiet">
+            <span>{h.bedrooms} bed</span>
+            <span>·</span>
+            <span>{h.bathrooms} bath</span>
+          </p>
+        ) : (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <Badge tone="neutral">
+              <BedDouble className="h-3 w-3" /> {h.bedrooms} bed
+            </Badge>
+            <Badge tone="neutral">
+              <Bath className="h-3 w-3" /> {h.bathrooms} bath
+            </Badge>
+            <Badge tone="neutral">Deposit {ksh(h.deposit)}</Badge>
+          </div>
+        )}
+        <div className={compact ? "mt-auto flex flex-wrap items-center justify-between gap-2 pt-2.5" : "mt-auto flex items-center justify-between pt-4"}>
+          <span className={compact ? "price font-display text-base font-extrabold" : "price font-display text-lg font-extrabold"}>
             {ksh(h.rent)}
             <span className="text-xs font-bold text-quiet">/mo</span>
           </span>
-          <span className="flex items-center gap-1 text-xs font-extrabold" style={{ color: "var(--km-accent)" }}>
-            Request viewing
+          <span className="flex items-center gap-1 text-[11px] font-extrabold sm:text-xs" style={{ color: "var(--km-accent)" }}>
+            <span className="hidden sm:inline">Request viewing</span>
             <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
           </span>
         </div>

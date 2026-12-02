@@ -35,6 +35,21 @@ export function BusinessTypeBrowser({
   if (variant === "stores") {
     const allCount = totalStores ?? types.reduce((sum, type) => sum + (counts?.[type.slug] ?? 0), 0);
     const allActive = !activeSlug && !activeGroup;
+    /* Put the three busiest trades first, then keep the admin's curated order
+       for the rest. Store counts are the demand evidence we already have; a
+       short priority list breaks ties when several trades have equal supply. */
+    const busiest = [...types]
+      .sort(
+        (a, b) =>
+          (counts?.[b.slug] ?? 0) - (counts?.[a.slug] ?? 0) ||
+          popularityRank(a.slug) - popularityRank(b.slug) ||
+          a.sortOrder - b.sortOrder ||
+          a.name.localeCompare(b.name)
+      )
+      .slice(0, 3);
+    const busiestIds = new Set(busiest.map((type) => type.id));
+    const ranked = [...busiest, ...types.filter((type) => !busiestIds.has(type.id))];
+
     return (
       <div className={cn("grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6", className)}>
         <BusinessTypeTile
@@ -44,7 +59,7 @@ export function BusinessTypeBrowser({
           icon={<Store className="h-4 w-4" />}
           active={allActive}
         />
-        {types.map((type, index) => {
+        {ranked.map((type, index) => {
           const count = counts?.[type.slug] ?? 0;
           return (
             <BusinessTypeTile
@@ -75,7 +90,7 @@ export function BusinessTypeBrowser({
             return (
               <Link
                 key={group.key}
-                href={`${basePath}?group=${encodeURIComponent(group.key)}`}
+                href={groupHref(group.key, basePath)}
                 className="card card-hover tap group relative flex w-[158px] shrink-0 flex-col gap-3 overflow-hidden p-4"
               >
                 <span
@@ -101,33 +116,38 @@ export function BusinessTypeBrowser({
           })}
         </div>
       )}
-
-      {types.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-0.5 text-[11px] font-extrabold uppercase tracking-wider text-faint">
-            Jump to a trade
-          </span>
-          {types.map((type) => {
-            const count = counts?.[type.slug] ?? 0;
-            return (
-              <Link
-                key={type.id}
-                href={`${basePath}?type=${encodeURIComponent(type.slug)}`}
-                className="tap inline-flex items-center gap-1.5 rounded-full border border-edge bg-surface px-3 py-1.5 text-[11px] font-bold text-body/75 transition hover:border-(--km-primary)/40 hover:text-body"
-              >
-                <BizIcon name={type.icon} className="h-3.5 w-3.5" />
-                {type.name}
-                {count > 0 && <span className="text-[10px] font-semibold text-faint">{count}</span>}
-              </Link>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }
 
 const PALETTE = ["var(--km-ink)", "var(--km-accent)", "var(--km-primary)"];
+
+/* Known walk-in demand, used only to break equal store-count ties. */
+const POPULARITY_ORDER = [
+  "minimart",
+  "restaurant",
+  "water",
+  "pharmacy",
+  "bakery",
+  "butchery",
+  "greengrocer",
+  "fast-food",
+  "cafe",
+  "duka",
+];
+
+function popularityRank(slug: string): number {
+  const index = POPULARITY_ORDER.indexOf(slug);
+  return index === -1 ? POPULARITY_ORDER.length : index;
+}
+
+/* Groups outside the storefront flow have their own pages. */
+function groupHref(key: string, basePath: string): string {
+  if (key === "listing") return "/marketplace";
+  if (key === "services") return "/services";
+  if (key === "housing") return "/housing";
+  return `${basePath}?group=${encodeURIComponent(key)}`;
+}
 
 function BusinessTypeTile({
   href,
