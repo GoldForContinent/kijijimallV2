@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, ChevronDown, ChevronUp, Store } from "lucide-react";
 import { BizIcon } from "@/components/BizIcon";
 import type { BusinessGroupCount, BusinessTypeView } from "@/lib/business-types";
+import { STOREFRONT_GROUPS } from "@/lib/business-groups";
 import { cn } from "@/lib/utils";
 
 /**
@@ -54,6 +55,7 @@ export function BusinessTypeBrowser({
       .slice(0, 3);
     const busiestIds = new Set(busiest.map((type) => type.id));
     const ranked = [...busiest, ...types.filter((type) => !busiestIds.has(type.id))];
+    const rankIndex = new Map(ranked.map((type, index) => [type.id, index]));
 
     /* Keep the first screen calm: All stores + seven trades. The rest are one
        tap away, and a direct ?type= link always keeps its tile visible. */
@@ -61,34 +63,70 @@ export function BusinessTypeBrowser({
     const activeOutside = activeSlug
       ? ranked.find((type) => type.slug === activeSlug && !initial.some((shown) => shown.id === type.id))
       : undefined;
-    const visible = expanded ? ranked : activeOutside ? [...initial, activeOutside] : initial;
+    const visible = activeOutside ? [...initial, activeOutside] : initial;
     const canExpand = ranked.length > initial.length;
+
+    const renderTile = (type: BusinessTypeView) => {
+      const count = counts?.[type.slug] ?? 0;
+      return (
+        <BusinessTypeTile
+          key={type.id}
+          href={`${basePath}?type=${encodeURIComponent(type.slug)}`}
+          label={type.name}
+          detail={`${count} ${count === 1 ? "store" : "stores"}`}
+          icon={<BizIcon name={type.icon} className="h-4 w-4" />}
+          active={activeSlug === type.slug}
+          hue={PALETTE[(rankIndex.get(type.id) ?? 0) % PALETTE.length]}
+        />
+      );
+    };
+
+    /* Grouped view for the expanded list: same sleek tiles, four scannable
+       storefront blocks instead of a 29-item wall. */
+    const grouped = expanded
+      ? STOREFRONT_GROUPS.map((key) => ({
+          key,
+          label: SHORT_GROUP_LABEL[key],
+          types: ranked.filter((type) => type.group === key),
+        })).filter((group) => group.types.length > 0)
+      : [];
 
     return (
       <div className={className}>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          <BusinessTypeTile
-            href={basePath}
-            label="All stores"
-            detail={`${allCount} ${allCount === 1 ? "store" : "stores"}`}
-            icon={<Store className="h-4 w-4" />}
-            active={allActive}
-          />
-          {visible.map((type, index) => {
-            const count = counts?.[type.slug] ?? 0;
-            return (
+        {expanded ? (
+          <div className="space-y-3.5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               <BusinessTypeTile
-                key={type.id}
-                href={`${basePath}?type=${encodeURIComponent(type.slug)}`}
-                label={type.name}
-                detail={`${count} ${count === 1 ? "store" : "stores"}`}
-                icon={<BizIcon name={type.icon} className="h-4 w-4" />}
-                active={activeSlug === type.slug}
-                hue={PALETTE[index % PALETTE.length]}
+                href={basePath}
+                label="All stores"
+                detail={`${allCount} ${allCount === 1 ? "store" : "stores"}`}
+                icon={<Store className="h-4 w-4" />}
+                active={allActive}
               />
-            );
-          })}
-        </div>
+            </div>
+            {grouped.map((group) => (
+              <div key={group.key}>
+                <p className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-faint">
+                  {group.label}
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                  {group.types.map(renderTile)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            <BusinessTypeTile
+              href={basePath}
+              label="All stores"
+              detail={`${allCount} ${allCount === 1 ? "store" : "stores"}`}
+              icon={<Store className="h-4 w-4" />}
+              active={allActive}
+            />
+            {visible.map(renderTile)}
+          </div>
+        )}
 
         {canExpand && (
           <button
@@ -149,6 +187,14 @@ export function BusinessTypeBrowser({
 }
 
 const PALETTE = ["var(--km-ink)", "var(--km-accent)", "var(--km-primary)"];
+
+/* Short, customer-facing headings for the expanded Stores type list. */
+const SHORT_GROUP_LABEL: Record<(typeof STOREFRONT_GROUPS)[number], string> = {
+  shop: "Shop",
+  food: "Food & drink",
+  reorder: "Repeat delivery",
+  pharmacy: "Pharmacy",
+};
 
 /* Known walk-in demand, used only to break equal store-count ties. */
 const POPULARITY_ORDER = [

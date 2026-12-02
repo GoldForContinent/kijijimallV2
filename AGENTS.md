@@ -192,7 +192,8 @@ ssl: {
 ## 🏷️ Business types (single source of truth)
 
 - `business_types` in the DB is the runtime source for signup, the homepage and the Stores filter. `src/lib/business-types.ts` (`getActiveBusinessTypes`, `buildBusinessGroupCounts`) is the shared loader so a new type appears everywhere at once.
-- `src/components/business/BusinessTypeBrowser.tsx` has two layouts over the same rows: `home` (the compact editorial group row, linking each group into stores, marketplace, services or housing) and `stores` (the filter grid: All stores plus the seven busiest trades, with **Show all N types** expanding the full storefront list). `src/components/store/StoreCard.tsx` is the shared store preview.
+- `src/components/business/BusinessTypeBrowser.tsx` has two layouts over the same rows: `home` (the compact editorial group row, linking each group into stores, marketplace, services or housing) and `stores` (the filter grid: All stores plus the seven busiest trades, with **Show all N types** expanding into grouped Shop / Food & drink / Repeat delivery / Pharmacy blocks). `src/components/store/StoreCard.tsx` is the shared store preview.
+- `src/lib/business-groups.ts` holds the DB-free `STOREFRONT_GROUPS` / `isStorefrontGroup` helpers so client components can filter storefront trades without importing server-only DB code.
 - Admins manage rows in **Storefront & Config → Catalogue** with name, slug, icon, group, flow contract, blurb, order, active flag and starter categories (`typeAdd`, `typeUpdate`, `typeToggle`).
 - Icons are stable keys in `src/lib/business-type-icons.ts` rendered through `src/components/BizIcon.tsx`. Add a new key when needed; never rename an existing key.
 - `src/lib/catalogue-data/` stays as seed/fallback data only. Signup validates the chosen slug against active `business_types` rows; it never uses the static catalogue as an allowlist.

@@ -30,12 +30,10 @@ export interface BusinessGroupCount {
 }
 
 /** Groups that actually run storefronts; marketplace, services and housing
-    trades have their own surfaces and are not part of the Stores directory. */
-export const STOREFRONT_GROUPS: readonly BusinessGroup[] = ["shop", "food", "reorder", "pharmacy"];
-
-export function isStorefrontGroup(group: string): boolean {
-  return (STOREFRONT_GROUPS as readonly string[]).includes(group);
-}
+    trades have their own surfaces and are not part of the Stores directory.
+    Re-exported here for server callers; client components import the pure
+    module directly so they never pull `server-only` DB code. */
+export { STOREFRONT_GROUPS, isStorefrontGroup } from "@/lib/business-groups";
 
 export async function getActiveBusinessTypes(): Promise<BusinessTypeView[]> {
   const rows = await db
