@@ -1,5 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Store } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronUp, Store } from "lucide-react";
 import { BizIcon } from "@/components/BizIcon";
 import type { BusinessGroupCount, BusinessTypeView } from "@/lib/business-types";
 import { cn } from "@/lib/utils";
@@ -32,6 +35,8 @@ export function BusinessTypeBrowser({
   basePath?: string;
   className?: string;
 }) {
+  const [expanded, setExpanded] = useState(false);
+
   if (variant === "stores") {
     const allCount = totalStores ?? types.reduce((sum, type) => sum + (counts?.[type.slug] ?? 0), 0);
     const allActive = !activeSlug && !activeGroup;
@@ -50,29 +55,52 @@ export function BusinessTypeBrowser({
     const busiestIds = new Set(busiest.map((type) => type.id));
     const ranked = [...busiest, ...types.filter((type) => !busiestIds.has(type.id))];
 
+    /* Keep the first screen calm: All stores + seven trades. The rest are one
+       tap away, and a direct ?type= link always keeps its tile visible. */
+    const initial = ranked.slice(0, 7);
+    const activeOutside = activeSlug
+      ? ranked.find((type) => type.slug === activeSlug && !initial.some((shown) => shown.id === type.id))
+      : undefined;
+    const visible = expanded ? ranked : activeOutside ? [...initial, activeOutside] : initial;
+    const canExpand = ranked.length > initial.length;
+
     return (
-      <div className={cn("grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6", className)}>
-        <BusinessTypeTile
-          href={basePath}
-          label="All stores"
-          detail={`${allCount} ${allCount === 1 ? "store" : "stores"}`}
-          icon={<Store className="h-4 w-4" />}
-          active={allActive}
-        />
-        {ranked.map((type, index) => {
-          const count = counts?.[type.slug] ?? 0;
-          return (
-            <BusinessTypeTile
-              key={type.id}
-              href={`${basePath}?type=${encodeURIComponent(type.slug)}`}
-              label={type.name}
-              detail={`${count} ${count === 1 ? "store" : "stores"}`}
-              icon={<BizIcon name={type.icon} className="h-4 w-4" />}
-              active={activeSlug === type.slug}
-              hue={PALETTE[index % PALETTE.length]}
-            />
-          );
-        })}
+      <div className={className}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          <BusinessTypeTile
+            href={basePath}
+            label="All stores"
+            detail={`${allCount} ${allCount === 1 ? "store" : "stores"}`}
+            icon={<Store className="h-4 w-4" />}
+            active={allActive}
+          />
+          {visible.map((type, index) => {
+            const count = counts?.[type.slug] ?? 0;
+            return (
+              <BusinessTypeTile
+                key={type.id}
+                href={`${basePath}?type=${encodeURIComponent(type.slug)}`}
+                label={type.name}
+                detail={`${count} ${count === 1 ? "store" : "stores"}`}
+                icon={<BizIcon name={type.icon} className="h-4 w-4" />}
+                active={activeSlug === type.slug}
+                hue={PALETTE[index % PALETTE.length]}
+              />
+            );
+          })}
+        </div>
+
+        {canExpand && (
+          <button
+            type="button"
+            onClick={() => setExpanded((value) => !value)}
+            aria-expanded={expanded}
+            className="tap mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-edge bg-surface px-3 py-1.5 text-[11px] font-extrabold text-quiet transition hover:border-(--km-primary)/40 hover:text-body"
+          >
+            {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            {expanded ? "Show fewer types" : `Show all ${ranked.length} types`}
+          </button>
+        )}
       </div>
     );
   }
