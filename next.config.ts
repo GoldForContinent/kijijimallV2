@@ -11,7 +11,8 @@ const csp = [
   // NOTE: do not add a hash/nonce here. When any hash source is present,
   // browsers ignore 'unsafe-inline', which blocks Next's own inline
   // bootstrap/RSC scripts and leaves the app unhydrated (blank interactions).
-  "script-src 'self' 'unsafe-inline'",
+  // React Refresh uses eval in development only; production does not need it.
+  `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
   // 'unsafe-inline' is still needed for Next's inline bootstrap, but inline
   // event-handler attributes (onclick=…) have no business in this app.
   "script-src-attr 'none'",

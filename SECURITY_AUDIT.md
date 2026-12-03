@@ -63,7 +63,7 @@ Verified against `https://patakaribu.co.ke` on 30 November 2026.
 
 ### Application headers
 
-- `Content-Security-Policy` denies framing and objects. `script-src` still needs `'unsafe-inline'` for Next.js bootstrap scripts, so CSP is a defence-in-depth layer rather than the main XSS control. `script-src-attr 'none'` additionally blocks inline event-handler attributes without breaking the bootstrap scripts.
+- `Content-Security-Policy` denies framing and objects. `script-src` still needs `'unsafe-inline'` for Next.js bootstrap scripts, so CSP is a defence-in-depth layer rather than the main XSS control. `script-src-attr 'none'` additionally blocks inline event-handler attributes without breaking the bootstrap scripts. `'unsafe-eval'` is allowed only in development for React Refresh; production does not include it.
 - `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restricted `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy: same-origin` and `X-Permitted-Cross-Domain-Policies` are set.
 - `X-Powered-By` is disabled so the framework version is not advertised.
 
