@@ -29,6 +29,7 @@ function staticPages(): MetadataRoute.Sitemap {
     page("/housing", STATIC_LASTMOD, "daily", 0.8),
     page("/catalogue", STATIC_LASTMOD, "monthly", 0.6),
     page("/about-patakaribu", STATIC_LASTMOD, "monthly", 0.5),
+    page("/privacy", STATIC_LASTMOD, "monthly", 0.3),
   ];
 }
 

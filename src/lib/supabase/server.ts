@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import type { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
+import { hardenedSupabaseCookieFlags } from "./cookieFlags";
 
 function env(name: string): string {
   const value = process.env[name]?.trim();
@@ -24,7 +25,10 @@ export async function createSupabaseServerClient() {
         setAll(cookiesToSet) {
           try {
             for (const { name, value, options } of cookiesToSet) {
-              cookieStore.set(name, value, options);
+              cookieStore.set(name, value, {
+                ...options,
+                ...hardenedSupabaseCookieFlags(),
+              });
             }
           } catch {
             /* Called from a Server Component: the cookie is refreshed by
@@ -56,7 +60,12 @@ export function createSupabaseCallbackClient(req: NextRequest, response: NextRes
         setAll(cookiesToSet) {
           for (const { name, value, options } of cookiesToSet) {
             req.cookies.set(name, value);
-            response.cookies.set({ name, value, ...options });
+            response.cookies.set({
+              name,
+              value,
+              ...options,
+              ...hardenedSupabaseCookieFlags(),
+            });
           }
         },
       },

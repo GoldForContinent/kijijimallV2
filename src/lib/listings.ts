@@ -6,6 +6,7 @@ import { descendantCategoryIds } from "@/lib/marketplace-taxonomy-core";
 import { getMarketplaceCategories } from "@/lib/marketplace-taxonomy";
 import { getSessionUser } from "@/lib/session";
 import { getActiveZone } from "@/lib/zone";
+import { normaliseImageUrl } from "@/lib/imageValidation";
 
 const LISTING_WINDOW_MS = 60 * 60 * 1000;
 const MAX_LISTINGS_PER_IP = 15;
@@ -231,6 +232,14 @@ export async function createListing(body: Record<string, unknown>, ip: string | 
   }
 
   const activeZone = await getActiveZone();
+
+  /* Keep listing photos on the hosts next/image is configured for. A raw
+     external URL would otherwise become a third-party pixel for every viewer. */
+  const rawImage = typeof body.image === "string" ? body.image.trim() : "";
+  const image = rawImage ? normaliseImageUrl(rawImage) : null;
+  if (rawImage && !image)
+    return { ok: false as const, status: 400, error: "Use a valid image link (an https image or a site photo)." };
+
   const [row] = await db
     .insert(listings)
     .values({
@@ -241,7 +250,7 @@ export async function createListing(body: Record<string, unknown>, ip: string | 
       categoryId: category.id,
       kind: category.kind,
       condition: category.kind === "service" ? "Service" : String(body.condition ?? "Used").slice(0, 20),
-      image: typeof body.image === "string" ? body.image : null,
+      image,
       rateNote:
         category.kind === "service" && typeof body.rateNote === "string"
           ? body.rateNote.slice(0, 120)

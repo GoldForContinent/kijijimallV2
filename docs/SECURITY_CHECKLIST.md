@@ -72,6 +72,27 @@
   - Evidence: `src/app/api/housing/route.ts`, `src/app/api/housing/[id]/viewing/route.ts`, `src/app/api/listings/route.ts`, `src/app/api/pharmacy/route.ts`.
   - Verify: `npm test` (42/42) pass. Added IP-based rate limiting (1h windows) with `auth_events` logging and `429` responses for public submissions (housing listings, viewing requests, marketplace listings, pharmacy consultations). Recommend preview smoke test of legitimate submissions.
 
+### M4. Shared image input validation
+- [x] **M4.1 Validate every user-supplied image before storing it:** one helper for link images and uploaded data URLs, applied to listings, housing photos, store photos, admin banners and prescription uploads.
+  - Evidence: `src/lib/imageValidation.ts`, `src/lib/listings.ts`, `src/lib/housing.ts`, `src/app/api/housing/[id]/photos/route.ts`, `src/app/api/store/[slug]/photos/route.ts`, `src/lib/admin/mutations/content.ts`, `src/app/api/pharmacy/route.ts`.
+  - Verify: links are restricted to site-local paths or approved HTTPS hosts; data URLs are checked for PNG/JPEG/WebP, base64 shape, decoded size and magic bytes. `test/image-validation.test.ts` passes; `tsc --noEmit` and focused ESLint clean.
+
+### M6. Privacy policy and health-data retention
+- [x] **M6.1 Publish a real privacy policy:** explain what is collected, why, who sees it, cookies, retention and ODPC rights.
+  - Evidence: `src/app/privacy/page.tsx`, `src/components/Footer.tsx`, `src/app/sitemap.ts`.
+  - Verify: `/privacy` is linked from mobile and desktop footers and included in the sitemap; metadata uses the shared `pageMetadata` helper.
+- [x] **M6.2 Bound health-data retention:** clear prescription photos and symptom notes after 30 days and delete old completed, unlinked consultations after 365 days.
+  - Evidence: `src/lib/consultations/policy.ts`, `src/lib/consultations/retention.ts`, `src/app/api/pharmacy/route.ts`, `scripts/prune-consultations.ts`.
+  - Verify: a 2% opportunistic sweep runs on pharmacy submissions; `npm run db:prune:consultations` applies the same SQL policy manually or from a scheduler.
+
+### M8/M9. Cookie and CSP hardening
+- [x] **M8.1 Lock down Supabase SSR cookies:** force `HttpOnly`, `Secure` in production and `SameSite=Lax` on `sb-*-auth-token` cookies in middleware and server clients.
+  - Evidence: `src/lib/supabase/cookieFlags.ts`, `src/middleware.ts`, `src/lib/supabase/server.ts`.
+  - Verify: typecheck clean; recovery PKCE/implicit flows and the app's signed `km_user` cookie remain server-readable.
+- [x] **M9.1 Tighten CSP without breaking Next bootstrap:** add `script-src-attr 'none'` and `Cross-Origin-Resource-Policy: same-origin`.
+  - Evidence: `next.config.ts`.
+  - Verify: no inline `onclick=` attributes in source; no hash/nonce added to `script-src`, so Next's inline bootstrap scripts still run.
+
 ---
 
 ## P2 — Low priority / hardening & consistency

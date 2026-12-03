@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 import { MAX_HOUSE_PHOTOS } from "@/lib/housingPhotos";
 import { rejectCrossSite } from "@/lib/csrf";
+import { normaliseImageUrl } from "@/lib/imageValidation";
 
 export const dynamic = "force-dynamic";
 
@@ -50,14 +51,19 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   for (const item of raw) {
     if (typeof item !== "object" || item === null) continue;
     const record = item as InputPhoto;
-    const image = typeof record.image === "string" ? record.image.trim() : "";
-    if (!image || image.length > 500 || seen.has(image)) continue;
+    const image = normaliseImageUrl(record.image);
+    if (!image || seen.has(image)) continue;
     const caption =
       typeof record.caption === "string" ? record.caption.trim().slice(0, 80) : "";
     seen.add(image);
     photos.push({ image, caption: caption || null });
   }
 
+  if (raw.length > 0 && photos.length === 0)
+    return NextResponse.json(
+      { ok: false, error: "Use a valid image link for at least one photo." },
+      { status: 400 }
+    );
   if (photos.length === 0)
     return NextResponse.json({ ok: false, error: "Keep at least one photo." }, { status: 400 });
   if (photos.length > MAX_HOUSE_PHOTOS)

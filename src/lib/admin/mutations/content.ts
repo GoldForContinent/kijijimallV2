@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { banners, homepageSections, zones } from "@/db/schema";
 import { asc, eq } from "drizzle-orm";
 import { adminOk, auditAdminAction, type AdminUser } from "@/lib/adminApi";
+import { normaliseImageUrl } from "@/lib/imageValidation";
 import { upsertSetting } from "./helpers";
 import { getInt, getNumber, getString, getTrimmedString } from "./validate";
 
@@ -61,10 +62,17 @@ export async function handleSaveSettings(admin: AdminUser, body: Record<string, 
 }
 
 export async function handleBannerAdd(admin: AdminUser, body: Record<string, unknown>) {
+  const rawImage = getString(body, "image");
+  const image = rawImage ? normaliseImageUrl(rawImage) : "";
+  if (rawImage && !image)
+    return NextResponse.json(
+      { ok: false, error: "Use a valid banner image link (https on an approved host, or a site image path)." },
+      { status: 400 }
+    );
   const input: BannerAddInput = {
     title: getTrimmedString(body, "title"),
     subtitle: getString(body, "subtitle"),
-    image: getString(body, "image"),
+    image: image ?? "",
     ctaText: getString(body, "ctaText"),
     ctaLink: getString(body, "ctaLink", "/"),
   };

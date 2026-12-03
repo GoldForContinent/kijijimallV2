@@ -4,6 +4,7 @@ import { stores, storePhotos } from "@/db/schema";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
+import { normaliseImageUrl } from "@/lib/imageValidation";
 
 export const dynamic = "force-dynamic";
 
@@ -57,13 +58,21 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "Bad request" }, { status: 400 });
   }
   if (!body.image) return NextResponse.json({ ok: false, error: "Image URL required" }, { status: 400 });
+  const image = normaliseImageUrl(body.image);
+  if (!image)
+    return NextResponse.json(
+      { ok: false, error: "Use an https image link from an approved host." },
+      { status: 400 }
+    );
+  const caption =
+    typeof body.caption === "string" ? body.caption.trim().slice(0, 120) || null : null;
 
   const [photo] = await db
     .insert(storePhotos)
     .values({
       storeId: store.id,
-      image: body.image,
-      caption: body.caption ?? null,
+      image,
+      caption,
       sortOrder: 0,
     })
     .returning();

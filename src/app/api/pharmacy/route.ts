@@ -5,6 +5,8 @@ import { authEvents, consultations, orders, products, stores, businessTypes } fr
 import { getSessionUser } from "@/lib/session";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp } from "@/lib/clientIp";
+import { validateImageDataUrl } from "@/lib/imageValidation";
+import { maybePruneConsultations } from "@/lib/consultations/retention";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +36,6 @@ async function recordPharmacySubmit(ip: string | null, userId: number | null) {
 
 /* A prescription photo is a data-URL. Keep it small so the local demo
    database doesn't balloon and requests stay snappy. */
-const MAX_IMAGE_CHARS = 900_000;
 
 function makeRef() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -70,10 +71,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "This store does not take consultations." }, { status: 400 });
 
   const kind = body.kind === "prescription" ? "prescription" : "consult";
-  const name = String(body.name ?? "").trim();
-  const phone = String(body.phone ?? "").replace(/\s/g, "");
-  const symptoms = String(body.symptoms ?? "").trim();
-  const image = typeof body.image === "string" && body.image.startsWith("data:image") ? body.image : null;
+  const name = String(body.name ?? "").trim().slice(0, 80);
+  const phone = String(body.phone ?? "").replace(/\s/g, "").slice(0, 24);
+  const symptoms = String(body.symptoms ?? "").trim().slice(0, 1000);
+
+  /* Accept only a real JPG/PNG/WebP data-URL, not anything that merely starts
+     with "data:image". The helper also enforces the decoded byte cap. */
+  const rawImage = typeof body.image === "string" && body.image ? body.image : null;
+  const imageCheck = rawImage ? validateImageDataUrl(rawImage) : null;
+  if (imageCheck && !imageCheck.ok) {
+    return NextResponse.json({ ok: false, error: imageCheck.error }, { status: 400 });
+  }
+  const image = imageCheck?.ok ? imageCheck.value : null;
 
   if (name.length < 2) return NextResponse.json({ ok: false, error: "Tell the pharmacist your name." }, { status: 400 });
   if (phone.length < 9) return NextResponse.json({ ok: false, error: "Enter a phone number the pharmacist can call back." }, { status: 400 });
@@ -81,8 +90,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Describe your symptoms so the pharmacist can help." }, { status: 400 });
   if (kind === "prescription" && !image)
     return NextResponse.json({ ok: false, error: "Upload a photo of the prescription." }, { status: 400 });
-  if (image && image.length > MAX_IMAGE_CHARS)
-    return NextResponse.json({ ok: false, error: "That image is too large. Try a smaller photo." }, { status: 400 });
 
   const ref = makeRef();
   const user = await getSessionUser().catch(() => null);
@@ -100,6 +107,7 @@ export async function POST(req: Request) {
   });
 
   await recordPharmacySubmit(ip, user?.id ?? null);
+  await maybePruneConsultations();
   return NextResponse.json({ ok: true, ref });
 }
 

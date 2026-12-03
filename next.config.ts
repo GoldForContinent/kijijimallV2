@@ -12,6 +12,9 @@ const csp = [
   // browsers ignore 'unsafe-inline', which blocks Next's own inline
   // bootstrap/RSC scripts and leaves the app unhydrated (blank interactions).
   "script-src 'self' 'unsafe-inline'",
+  // 'unsafe-inline' is still needed for Next's inline bootstrap, but inline
+  // event-handler attributes (onclick=…) have no business in this app.
+  "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.supabase.co https://*.supabase.in https://images.unsplash.com https://unpkg.com https://*.tile.openstreetmap.org",
   "font-src 'self' data:",
@@ -27,6 +30,7 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" },
   { key: "X-DNS-Prefetch-Control", value: "off" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
   { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
   { key: "Content-Security-Policy", value: csp },
   ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),

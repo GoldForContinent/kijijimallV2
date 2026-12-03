@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { authEvents, housing, housingPhotos, zones } from "@/db/schema";
 import { MAX_HOUSE_PHOTOS } from "@/lib/housingPhotos";
 import { getSessionUser } from "@/lib/session";
+import { normaliseImageUrl } from "@/lib/imageValidation";
 
 const PUBLIC_SUBMIT_WINDOW_MS = 60 * 60 * 1000;
 const MAX_HOUSING_SUBMITS_PER_IP = 10;
@@ -47,17 +48,20 @@ export async function submitHousingListing(body: Record<string, unknown>, ip: st
   const [zone] = await db.select().from(zones).where(eq(zones.isActive, true)).limit(1);
 
   /* A listing can carry a photo tour; `image` stays as the cover so older
-     cards and search results keep working. */
+     cards and search results keep working. Only approved image hosts are
+     stored, so a listing cannot become a tracking pixel. */
   const rawImages = Array.isArray(body.images) ? body.images : [];
   const images = Array.from(
     new Set(
       rawImages
-        .filter((x): x is string => typeof x === "string" && x.trim().length > 0 && x.length <= 500)
-        .map((x) => x.trim())
+        .map((x) => normaliseImageUrl(x))
+        .filter((x): x is string => Boolean(x))
     )
   ).slice(0, MAX_HOUSE_PHOTOS);
-  const legacyImage =
-    typeof body.image === "string" && body.image.trim().length > 0 ? body.image.trim() : null;
+  const rawLegacyImage = typeof body.image === "string" ? body.image.trim() : "";
+  const legacyImage = rawLegacyImage ? normaliseImageUrl(rawLegacyImage) : null;
+  if (rawLegacyImage && !legacyImage)
+    return { ok: false as const, status: 400, error: "Use a valid cover photo link." };
   const cover = images[0] ?? legacyImage;
   const photos = images.length > 0 ? images : cover ? [cover] : [];
 

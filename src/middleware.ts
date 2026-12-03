@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { hardenedSupabaseCookieFlags } from "@/lib/supabase/cookieFlags";
 
 /**
  * Keeps Supabase Auth cookies fresh on every request. Without this, a session
@@ -50,7 +51,10 @@ export async function middleware(request: NextRequest) {
           response.cookies.set(visitorCookie.name, visitorCookie.value, visitorOptions);
         }
         for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
+          response.cookies.set(name, value, {
+            ...options,
+            ...hardenedSupabaseCookieFlags(),
+          });
         }
       },
     },

@@ -63,14 +63,26 @@ Verified against `https://patakaribu.co.ke` on 30 November 2026.
 
 ### Application headers
 
-- `Content-Security-Policy` denies framing and objects. `script-src` still needs `'unsafe-inline'` for Next.js bootstrap scripts, so CSP is a defence-in-depth layer rather than the main XSS control.
-- `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restricted `Permissions-Policy`, `Cross-Origin-Opener-Policy` and `X-Permitted-Cross-Domain-Policies` are set.
+- `Content-Security-Policy` denies framing and objects. `script-src` still needs `'unsafe-inline'` for Next.js bootstrap scripts, so CSP is a defence-in-depth layer rather than the main XSS control. `script-src-attr 'none'` additionally blocks inline event-handler attributes without breaking the bootstrap scripts.
+- `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restricted `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy: same-origin` and `X-Permitted-Cross-Domain-Policies` are set.
 - `X-Powered-By` is disabled so the framework version is not advertised.
+
+### Image input validation
+
+- `src/lib/imageValidation.ts` is the single validator for user-supplied images. Link images must be site-local paths or HTTPS URLs on the same Supabase/Unsplash hosts the image optimiser and CSP allow; uploaded data URLs must declare PNG/JPEG/WebP, contain valid base64, stay under 700 KB decoded and match the format's magic bytes.
+- The validator is used by marketplace listings, housing listings and photo tours, store photos, admin banners and pharmacy prescription uploads. `test/image-validation.test.ts` covers unsafe schemes, spoofed hosts, fake image payloads and oversize uploads.
+- `zod` is now declared directly in `package.json` (it was used by `src/lib/validations.ts` but only available transitively). The unused `better-sqlite3` dev dependency was removed, and `cross-spawn` is pinned past the Windows command-injection advisory via `overrides`.
+
+### Privacy and health-data retention
+
+- `/privacy` is a real policy page linked from the footer and `sitemap.ts`. It explains account, order, listing, pharmacy and rider-location data, who receives it, legal bases, cookies, retention and ODPC rights.
+- `src/lib/consultations/policy.ts` defines the retention constants: prescription images and symptom notes are cleared after 30 days; completed consultation records not linked to an order are deleted after 365 days.
+- `src/lib/consultations/retention.ts` runs a low-frequency opportunistic sweep (2% of pharmacy submissions), and `npm run db:prune:consultations` runs the same policy as a manual/scheduled SQL job.
 
 ### Signup and sign-in
 
 - New accounts use Supabase Auth with required email confirmation. Legacy accounts use per-password-salt scrypt hashes.
-- Session cookies are `HttpOnly`, `Secure` in production and `SameSite=Lax`, and their payload is HMAC-signed. Changing a legacy password bumps `sessionVersion` and signs out other devices.
+- Session cookies are `HttpOnly`, `Secure` in production and `SameSite=Lax`, and their payload is HMAC-signed. Changing a legacy password bumps `sessionVersion` and signs out other devices. The Supabase `sb-*-auth-token` cookies are forced to the same flags by `src/lib/supabase/cookieFlags.ts` in middleware and server clients, so page scripts cannot read the auth token.
 - State-changing auth routes use a same-origin CSRF guard. Login, signup, resend and password responses send `Cache-Control: no-store`.
 - Brute-force limits are stored in Postgres: login is limited per identifier and per IP, signup and resend have their own per-address, per-IP and shared budgets.
 - Unknown-account login attempts perform the same scrypt work as real accounts, so response timing does not reveal which accounts exist.

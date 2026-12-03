@@ -135,6 +135,15 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
      else sees their real role. */
   const viewMode = isAdminUser ? (adminView ?? "admin") : user?.role === "rider" ? "rider" : "customer";
   const isStaffChrome = isAdminUser ? viewMode !== "customer" : user?.role === "rider";
+  /* Sign-in, sign-up and password-reset pages are a focused task, so the
+     header search is hidden there on every screen size. */
+  const isAuthPage =
+    pathname === "/login" ||
+    pathname === "/signup" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname.startsWith("/auth/");
+  const hideSearch = isStaffChrome || isAuthPage;
   const homeHref = isAdminUser
     ? viewMode === "rider"
       ? "/rider"
@@ -179,13 +188,17 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
 
   const [loggingOut, setLoggingOut] = useState(false);
   const [loggedOut, setLoggedOut] = useState(false);
+  const [logoutPath, setLogoutPath] = useState(pathname);
 
   // Header lives on every page (it's in the root layout) — clear the overlay
-  // whenever the route changes, otherwise it stays stuck with no refresh target.
-  useEffect(() => {
+  // when the route changes, otherwise it stays stuck with no refresh target.
+  // Adjusting state during render is the React-recommended alternative to an
+  // effect here, and avoids a cascading render after navigation.
+  if (logoutPath !== pathname) {
+    setLogoutPath(pathname);
     setLoggingOut(false);
     setLoggedOut(false);
-  }, [pathname]);
+  }
 
   const logout = async () => {
     if (loggingOut) return;
@@ -298,7 +311,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
           )}
 
           {/* desktop search */}
-          {isStaffChrome ? (
+          {hideSearch ? (
             <div className="ml-auto hidden flex-1 md:block" />
           ) : (
             <form onSubmit={submitSearch} className="ml-auto hidden max-w-xs flex-1 md:block lg:max-w-sm">
@@ -559,18 +572,20 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
         </div>
 
         {/* mobile search */}
-        <form onSubmit={submitSearch} className="pb-3 md:hidden">
-          <div className="group relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint transition group-focus-within:text-(--km-primary)" />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search stores, food, items…"
-              className="w-full rounded-full border border-edge bg-surface py-2.5 pl-10 pr-4 text-sm outline-none transition placeholder:text-faint focus:border-(--km-primary)/50"
-              aria-label="Search"
-            />
-          </div>
-        </form>
+        {!isAuthPage && (
+          <form onSubmit={submitSearch} className="pb-3 md:hidden">
+            <div className="group relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint transition group-focus-within:text-(--km-primary)" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search stores, food, items…"
+                className="w-full rounded-full border border-edge bg-surface py-2.5 pl-10 pr-4 text-sm outline-none transition placeholder:text-faint focus:border-(--km-primary)/50"
+                aria-label="Search"
+              />
+            </div>
+          </form>
+        )}
 
         {/* desktop nav */}
         <nav className="no-scrollbar -mb-px hidden items-center gap-0.5 overflow-x-auto md:flex">
