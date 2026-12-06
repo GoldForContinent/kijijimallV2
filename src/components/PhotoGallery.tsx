@@ -11,8 +11,9 @@ export interface GalleryPhoto {
 }
 
 /**
- * A photo tour — a provider's portfolio or a house's rooms. The first photo is
- * shown large, the rest as a contact sheet; tapping any of them opens a
+ * A photo tour — a provider's portfolio, a house's rooms or a marketplace
+ * listing. The active photo is shown large with a row of thumbnails below;
+ * picking a thumbnail swaps the main image, and tapping the main image opens a
  * keyboard-navigable lightbox.
  */
 export function PhotoGallery({
@@ -23,12 +24,16 @@ export function PhotoGallery({
   /** Whose photos these are: a provider's name, or a house title. */
   owner: string;
 }) {
+  const [active, setActive] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
 
   useEffect(() => {
     if (open === null) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(null);
+      if (e.key === "Escape") {
+        setActive((i) => (open === null ? i : open));
+        setOpen(null);
+      }
       if (e.key === "ArrowRight") {
         setOpen((i) => (i === null ? i : (i + 1) % photos.length));
       }
@@ -47,21 +52,27 @@ export function PhotoGallery({
 
   if (photos.length === 0) return null;
 
-  const [cover, ...rest] = photos;
-  const current = open === null ? null : photos[open];
+  const activeIndex = Math.min(active, photos.length - 1);
+  const cover = photos[activeIndex];
+  const current = open === null ? null : photos[open] ?? cover;
+
+  const closeLightbox = () => {
+    setActive(open === null ? activeIndex : open);
+    setOpen(null);
+  };
 
   return (
     <>
       <div className="grid gap-2.5">
         <button
           type="button"
-          onClick={() => setOpen(0)}
+          onClick={() => setOpen(activeIndex)}
           className="tap group relative overflow-hidden rounded-(--radius-lg) bg-ink2 text-left"
-          aria-label={cover.caption ?? `Open photo 1 of ${photos.length}`}
+          aria-label={`Open photo ${activeIndex + 1} of ${photos.length} full size`}
         >
           <Img
             src={cover.image}
-            alt={cover.caption ?? `${owner} photo 1`}
+            alt={cover.caption ?? `${owner} photo ${activeIndex + 1}`}
             className="aspect-[16/10]"
             eager
           />
@@ -76,28 +87,28 @@ export function PhotoGallery({
           </span>
         </button>
 
-        {rest.length > 0 && (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {rest.map((photo, i) => (
+        {photos.length > 1 && (
+          <div className="flex flex-wrap gap-2">
+            {photos.map((photo, i) => (
               <button
                 key={photo.id}
                 type="button"
-                onClick={() => setOpen(i + 1)}
-                className="tap group relative overflow-hidden rounded-(--radius-md) bg-ink2 text-left"
-                aria-label={photo.caption ?? `Open photo ${i + 2} of ${photos.length}`}
+                onClick={() => setActive(i)}
+                aria-label={`Show photo ${i + 1} of ${photos.length}`}
+                aria-pressed={i === activeIndex}
+                className="tap relative h-16 w-20 overflow-hidden rounded-(--radius-md) bg-ink2 text-left ring-1 ring-edge transition hover:ring-(--km-primary)/50"
+                style={
+                  i === activeIndex
+                    ? { boxShadow: "0 0 0 2px var(--km-primary)" }
+                    : undefined
+                }
               >
                 <Img
                   src={photo.image}
-                  alt={photo.caption ?? `${owner} photo ${i + 2}`}
-                  className="aspect-[4/3]"
-                  zoom
+                  alt={photo.caption ?? `${owner} photo ${i + 1}`}
+                  className="h-full w-full"
+                  zoom={i === activeIndex}
                 />
-                <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/65 via-transparent to-transparent opacity-90" />
-                {photo.caption && (
-                  <span className="absolute inset-x-0 bottom-0 line-clamp-2 p-2.5 text-[11px] font-bold leading-snug text-white">
-                    {photo.caption}
-                  </span>
-                )}
               </button>
             ))}
           </div>
@@ -110,7 +121,7 @@ export function PhotoGallery({
           aria-modal="true"
           aria-label={`${owner} photos`}
           className="fixed inset-0 z-[90] flex flex-col bg-ink/95 backdrop-blur-sm"
-          onClick={() => setOpen(null)}
+          onClick={closeLightbox}
         >
           <div className="flex items-center justify-between px-4 py-3 text-white">
             <p className="text-xs font-extrabold uppercase tracking-wider text-white/60">
@@ -118,7 +129,7 @@ export function PhotoGallery({
             </p>
             <button
               type="button"
-              onClick={() => setOpen(null)}
+              onClick={closeLightbox}
               className="tap flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-inset ring-white/20 transition hover:bg-white/20"
               aria-label="Close photos"
             >

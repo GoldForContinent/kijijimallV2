@@ -232,7 +232,8 @@ ssl: {
 - Refinement controls sit in one horizontally scrollable pill rail on small screens, so the filter area stays one row instead of a long vertical stack.
 - Admin path: **Storefront & Config → Marketplace Categories** for the tree, and **Community & Services → Boost** for listing promotion.
 - All post forms read `/api/marketplace/categories` instead of hardcoded lists; only leaf categories accept posts.
-- The shared post form (`src/components/community/Community.tsx`) accepts a real photo from the seller's device, resizes it to JPEG in the browser, and submits a data URL. `src/lib/listings.ts` validates it and uploads to the public `product-images` Supabase bucket; only the public URL is stored. The old bundled stock-photo picker is gone.
+- The shared post form (`src/components/community/Community.tsx`) accepts up to **5 real photos** from the seller's device, resizes each to JPEG in the browser, and submits data URLs. `src/lib/listings.ts` validates every photo, caps the total payload and uploads to the public `product-images` Supabase bucket. The first photo becomes `listings.image` (the card cover); the rest are written to `listing_photos` and shown in the detail-page `PhotoGallery`. Only public URLs are stored. The old bundled stock-photo picker is gone.
+- `PhotoGallery` shows the active photo large with a thumbnail rail underneath; tapping a thumbnail swaps the main image, and tapping the main image opens the keyboard-navigable lightbox. Housing, services, products and marketplace listings all share it.
 - Wishlist saves increment/decrement `listings.likeCount`, so liked posts rise in trending order.
 - Core helpers live in `src/lib/marketplace-taxonomy-core.ts`; server loading in `src/lib/marketplace-taxonomy.ts`; compact UI in `src/components/marketplace/`.
 
@@ -295,7 +296,7 @@ ssl: {
 | Privacy policy | ✅ `/privacy` linked from footers and sitemap |
 | Health-data retention | ✅ 30-day prescription image/symptom clearing; 365-day consultation cleanup |
 | Image input validation | ✅ Shared validator on listings, housing, store photos, banners and prescriptions |
-| Marketplace photo uploads | ✅ Browser-resized seller photos stored in the public `product-images` bucket |
+| Marketplace photo uploads | ✅ Up to 5 browser-resized seller photos per post; cover in `listings.image`, gallery in `listing_photos` |
 | Supabase cookie flags | ✅ Auth cookies forced HttpOnly/Secure/SameSite=Lax |
 | Auth-page mobile search | ✅ Hidden on `/login`, `/signup`, `/forgot-password`, `/reset-password` and `/auth/*` |
 | Exact-brand Google discovery | ✅ `PataKaribu` and `Pata Karibu` searches return PataKaribu pages |

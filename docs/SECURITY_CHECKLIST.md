@@ -76,9 +76,9 @@
 - [x] **M4.1 Validate every user-supplied image before storing it:** one helper for link images and uploaded data URLs, applied to listings, housing photos, store photos, admin banners and prescription uploads.
   - Evidence: `src/lib/imageValidation.ts`, `src/lib/listings.ts`, `src/lib/housing.ts`, `src/app/api/housing/[id]/photos/route.ts`, `src/app/api/store/[slug]/photos/route.ts`, `src/lib/admin/mutations/content.ts`, `src/app/api/pharmacy/route.ts`.
   - Verify: links are restricted to site-local paths or approved HTTPS hosts; data URLs are checked for PNG/JPEG/WebP, base64 shape, decoded size and magic bytes. `test/image-validation.test.ts` passes; `tsc --noEmit` and focused ESLint clean.
-- [x] **M4.2 Let marketplace sellers upload their own photo:** replace the bundled preset picker with a file input, resize in the browser, validate server-side and store in the public `product-images` Supabase bucket.
-  - Evidence: `src/components/community/Community.tsx`, `src/lib/supabase/storage.ts`, `src/lib/listings.ts`.
-  - Verify: the form previews the chosen image, uploads it with the post, stores only the Supabase public URL and cleans up the object if the listing insert fails. Bucket upload, public read and delete were smoke-tested against the live Supabase project.
+- [x] **M4.2 Let marketplace sellers upload their own photos:** replace the bundled preset picker with a multi-file input (up to 5 photos), resize each in the browser, validate server-side and store in the public `product-images` Supabase bucket.
+  - Evidence: `src/components/community/Community.tsx`, `src/lib/listingPhotoLimits.ts`, `src/lib/supabase/storage.ts`, `src/lib/listings.ts`, `src/components/PhotoGallery.tsx`.
+  - Verify: the form previews every chosen image, marks the first as the cover, uploads with the post, stores only Supabase public URLs, writes extras to `listing_photos` in the same transaction and removes every uploaded object if the insert fails. The server enforces the 5-photo count, per-file 1.5 MB limit and 2.5 MB total decoded payload. Bucket upload, public read and delete were smoke-tested against the live Supabase project.
 
 ### M6. Privacy policy and health-data retention
 - [x] **M6.1 Publish a real privacy policy:** explain what is collected, why, who sees it, cookies, retention and ODPC rights.

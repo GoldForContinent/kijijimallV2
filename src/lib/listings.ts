@@ -1,7 +1,7 @@
 import { and, count, desc, eq, gte, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { clientIp } from "@/lib/clientIp";
 import { db } from "@/db";
-import { authEvents, listings } from "@/db/schema";
+import { authEvents, listingPhotos, listings } from "@/db/schema";
 import { descendantCategoryIds } from "@/lib/marketplace-taxonomy-core";
 import { getMarketplaceCategories } from "@/lib/marketplace-taxonomy";
 import { getSessionUser } from "@/lib/session";
@@ -12,9 +12,21 @@ import {
   validateImageDataUrl,
 } from "@/lib/imageValidation";
 import { deleteListingImage, uploadListingImage } from "@/lib/supabase/storage";
+import {
+  MAX_LISTING_PHOTOS,
+  MAX_LISTING_TOTAL_IMAGE_BYTES,
+} from "@/lib/listingPhotoLimits";
 
 const LISTING_WINDOW_MS = 60 * 60 * 1000;
 const MAX_LISTINGS_PER_IP = 15;
+
+/** Decoded byte length of a base64 image data URL, without decoding it. */
+function dataUrlByteLength(value: string): number {
+  const comma = value.indexOf(",");
+  const payload = comma >= 0 ? value.slice(comma + 1) : "";
+  const padding = payload.endsWith("==") ? 2 : payload.endsWith("=") ? 1 : 0;
+  return Math.max(0, Math.floor((payload.length * 3) / 4) - padding);
+}
 
 export { clientIp };
 
@@ -238,29 +250,57 @@ export async function createListing(body: Record<string, unknown>, ip: string | 
 
   const activeZone = await getActiveZone();
 
-  /* The post form now uploads a real photo from the seller's device. The
-     browser sends a resized data-URL; validate it again here, then put the
-     bytes in Supabase Storage and store only the public URL. Older callers can
-     still send a plain image URL, which must stay on an approved host. */
-  const rawImageData = typeof body.imageData === "string" ? body.imageData.trim() : "";
-  let image: string | null = null;
-  let uploadedPath: string | null = null;
+  /* Photos arrive as browser-resized data URLs in imageDataList. Validate every
+     one, cap the count and total bytes, upload them to Supabase Storage and keep
+     the first as the card cover. Older callers can still send a single imageData
+     or an approved image URL. */
+  const rawList = Array.isArray(body.imageDataList)
+    ? body.imageDataList.filter(
+        (item): item is string => typeof item === "string" && item.trim().length > 0
+      )
+    : [];
+  const legacyData =
+    typeof body.imageData === "string" && body.imageData.trim() ? [body.imageData.trim()] : [];
+  const dataUrls = rawList.length > 0 ? rawList : legacyData;
 
-  if (rawImageData) {
-    const check = validateImageDataUrl(rawImageData, MAX_LISTING_IMAGE_BYTES);
-    if (!check.ok) return { ok: false as const, status: 400, error: check.error };
+  if (dataUrls.length > MAX_LISTING_PHOTOS)
+    return {
+      ok: false as const,
+      status: 400,
+      error: `You can add up to ${MAX_LISTING_PHOTOS} photos.`,
+    };
+
+  const uploaded: { url: string; path: string }[] = [];
+  let image: string | null = null;
+
+  if (dataUrls.length > 0) {
+    let totalBytes = 0;
+    for (const dataUrl of dataUrls) {
+      const check = validateImageDataUrl(dataUrl, MAX_LISTING_IMAGE_BYTES);
+      if (!check.ok) return { ok: false as const, status: 400, error: check.error };
+      totalBytes += dataUrlByteLength(check.value);
+      if (totalBytes > MAX_LISTING_TOTAL_IMAGE_BYTES)
+        return {
+          ok: false as const,
+          status: 400,
+          error: "Those photos are too large together. Add fewer or smaller photos.",
+        };
+    }
+
     try {
-      const uploaded = await uploadListingImage(check.value);
-      image = uploaded.url;
-      uploadedPath = uploaded.path;
+      for (const dataUrl of dataUrls) {
+        uploaded.push(await uploadListingImage(dataUrl));
+      }
     } catch (error) {
+      await Promise.allSettled(uploaded.map((item) => deleteListingImage(item.path)));
       console.error("[marketplace] image upload failed:", (error as Error).message);
       return {
         ok: false as const,
         status: 502,
-        error: "Could not save that photo. Please try again.",
+        error: "Could not save those photos. Please try again.",
       };
     }
+    image = uploaded[0].url;
   } else {
     const rawImage = typeof body.image === "string" ? body.image.trim() : "";
     image = rawImage ? normaliseImageUrl(rawImage) : null;
@@ -269,43 +309,63 @@ export async function createListing(body: Record<string, unknown>, ip: string | 
   }
 
   try {
-    const [row] = await db
-      .insert(listings)
-      .values({
-        title,
-        description: String(body.description ?? "").trim().slice(0, 400) || null,
-        price: Math.round(price),
-        category: category.name,
-        categoryId: category.id,
-        kind: category.kind,
-        condition: category.kind === "service" ? "Service" : String(body.condition ?? "Used").slice(0, 20),
-        image,
-        rateNote:
-          category.kind === "service" && typeof body.rateNote === "string"
-            ? body.rateNote.slice(0, 120)
-            : null,
-        zoneId: activeZone?.id ?? 1,
-        sellerName: String(body.sellerName ?? "Neighbour").trim().slice(0, 60) || "Neighbour",
-        sellerPhone: phone,
-        sellerUserId: user?.id ?? null,
-        isNegotiable: Boolean(body.isNegotiable),
-        isActive: true,
-        isSold: false,
-        boosted: false,
-        likeCount: 0,
-        viewCount: 0,
-        attributes,
-      })
-      .returning();
+    const row = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(listings)
+        .values({
+          title,
+          description: String(body.description ?? "").trim().slice(0, 400) || null,
+          price: Math.round(price),
+          category: category.name,
+          categoryId: category.id,
+          kind: category.kind,
+          condition:
+            category.kind === "service" ? "Service" : String(body.condition ?? "Used").slice(0, 20),
+          image,
+          rateNote:
+            category.kind === "service" && typeof body.rateNote === "string"
+              ? body.rateNote.slice(0, 120)
+              : null,
+          zoneId: activeZone?.id ?? 1,
+          sellerName: String(body.sellerName ?? "Neighbour").trim().slice(0, 60) || "Neighbour",
+          sellerPhone: phone,
+          sellerUserId: user?.id ?? null,
+          isNegotiable: Boolean(body.isNegotiable),
+          isActive: true,
+          isSold: false,
+          boosted: false,
+          likeCount: 0,
+          viewCount: 0,
+          attributes,
+        })
+        .returning();
+
+      /* The first upload is the card cover on the listing row; the remaining
+         photos power the detail-page gallery. Both writes must land together. */
+      if (uploaded.length > 1) {
+        await tx.insert(listingPhotos).values(
+          uploaded.slice(1).map((photo, index) => ({
+            listingId: created.id,
+            image: photo.url,
+            caption: null,
+            sortOrder: index + 1,
+          }))
+        );
+      }
+
+      return created;
+    });
 
     await recordListingSubmit(ip, user?.id ?? null);
-    return { ok: true as const, id: row.id, image };
+    return {
+      ok: true as const,
+      id: row.id,
+      image,
+      photos: uploaded.map((photo) => photo.url),
+    };
   } catch (error) {
-    if (uploadedPath) {
-      await deleteListingImage(uploadedPath).catch((cleanupError: Error) => {
-        console.warn("[marketplace] orphaned image cleanup failed:", cleanupError.message);
-      });
-    }
+    /* The listing row rolled back, so remove any objects we just uploaded. */
+    await Promise.allSettled(uploaded.map((item) => deleteListingImage(item.path)));
     console.error("[marketplace] listing insert failed:", (error as Error).message);
     return { ok: false as const, status: 500, error: "Could not post your item. Please try again." };
   }

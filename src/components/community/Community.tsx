@@ -24,6 +24,7 @@ import { PageHero } from "@/components/PageHero";
 import { SaveButton } from "../wishlist/SaveButton";
 import { ksh, timeAgo, cn } from "@/lib/utils";
 import { HOUSE_PHOTO_LIBRARY, MAX_HOUSE_PHOTOS_ON_POST } from "@/lib/housingPhotos";
+import { LISTING_PHOTO_TARGET_BYTES, MAX_LISTING_PHOTOS } from "@/lib/listingPhotoLimits";
 import type { MarketplaceCategoryOption } from "@/lib/marketplace-taxonomy-core";
 import {
   Badge,
@@ -82,7 +83,9 @@ const AMENITIES = ["Borehole water", "Parking", "Plot", "Wi-Fi ready", "Prepaid 
 
 const MAX_POST_IMAGE_FILE_BYTES = 15 * 1024 * 1024;
 const POST_IMAGE_MAX_SIDE = 1600;
-const POST_IMAGE_TARGET_BYTES = 1_200_000;
+/* Five photos share one JSON request, so each one gets the same modest budget. */
+const POST_IMAGE_TARGET_BYTES = LISTING_PHOTO_TARGET_BYTES;
+const POST_IMAGE_MAX_BYTES = 480_000;
 
 function dataUrlBytes(dataUrl: string): number {
   const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
@@ -149,7 +152,7 @@ async function preparePostImage(file: File): Promise<string> {
     dataUrl = renderPostImage(image, maxSide, quality);
   }
 
-  if (dataUrlBytes(dataUrl) > 1_400_000) {
+  if (dataUrlBytes(dataUrl) > POST_IMAGE_MAX_BYTES) {
     throw new Error("That photo is still too large. Choose a smaller one.");
   }
   return dataUrl;
@@ -321,8 +324,7 @@ export function PostForm({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [desc, setDesc] = useState("");
-  const [image, setImage] = useState<string | null>(null);
-  const [imageName, setImageName] = useState("");
+  const [images, setImages] = useState<{ dataUrl: string; name: string }[]>([]);
   const [preparingImage, setPreparingImage] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -350,26 +352,60 @@ export function PostForm({
   const selected = options.find((option) => option.id === Number(categoryId));
   const leafOptions = options.filter((option) => option.isLeaf);
 
-  const chooseImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const chooseImages = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file) return;
+    if (files.length === 0) return;
+
     setErr(null);
-    setPreparingImage(true);
-    try {
-      const prepared = await preparePostImage(file);
-      setImage(prepared);
-      setImageName(file.name);
-    } catch (error) {
-      setErr(error instanceof Error ? error.message : "Could not read that photo.");
-    } finally {
-      setPreparingImage(false);
+    const room = MAX_LISTING_PHOTOS - images.length;
+    if (room <= 0) {
+      setErr(`You can add up to ${MAX_LISTING_PHOTOS} photos.`);
+      return;
     }
+
+    const chosen = files.slice(0, room);
+    const skipped = files.length - chosen.length;
+    setPreparingImage(true);
+    const prepared: { dataUrl: string; name: string }[] = [];
+    let firstError: string | null = null;
+    for (const file of chosen) {
+      try {
+        prepared.push({ dataUrl: await preparePostImage(file), name: file.name });
+      } catch (error) {
+        if (!firstError)
+          firstError = error instanceof Error ? error.message : "Could not read that photo.";
+      }
+    }
+    if (prepared.length > 0) {
+      setImages((prev) => [...prev, ...prepared].slice(0, MAX_LISTING_PHOTOS));
+    }
+    setPreparingImage(false);
+
+    if (firstError) setErr(firstError);
+    else if (skipped > 0)
+      setErr(
+        `You can add up to ${MAX_LISTING_PHOTOS} photos. ${skipped} ${
+          skipped === 1 ? "was" : "were"
+        } not added.`
+      );
   };
 
-  const clearImage = () => {
-    setImage(null);
-    setImageName("");
+  const removeImage = (index: number) => {
+    setImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const makeCover = (index: number) => {
+    setImages((prev) => {
+      if (index <= 0 || index >= prev.length) return prev;
+      const next = [...prev];
+      const [picked] = next.splice(index, 1);
+      return [picked, ...next];
+    });
+  };
+
+  const clearImages = () => {
+    setImages([]);
     if (imageInputRef.current) imageInputRef.current.value = "";
   };
 
@@ -393,7 +429,7 @@ export function PostForm({
         condition,
         rateNote,
         attributes,
-        imageData: image ?? undefined,
+        imageDataList: images.length > 0 ? images.map((item) => item.dataUrl) : undefined,
         sellerName: name.trim() || "Neighbour",
         sellerPhone: phone.trim(),
         isNegotiable: negotiable,
@@ -424,7 +460,7 @@ export function PostForm({
     setTitle("");
     setPrice("");
     setDesc("");
-    clearImage();
+    clearImages();
   };
 
   return (
@@ -522,59 +558,83 @@ export function PostForm({
         </Field>
       </div>
 
-      <Field label="Photo (optional)" className="mt-4">
+      <Field label={`Photos (optional, up to ${MAX_LISTING_PHOTOS})`} className="mt-4">
         <p className="mt-1 text-[11px] leading-relaxed text-quiet">
-          Upload a photo from your phone or computer. We resize it automatically, so a normal
-          camera photo is fine.
+          Add up to {MAX_LISTING_PHOTOS} photos from your phone or computer. The first one is the
+          cover buyers see on the board; the rest open in the gallery on the item page. We resize
+          them automatically, so normal camera photos are fine.
         </p>
         <input
           ref={imageInputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
+          multiple
           className="hidden"
-          onChange={chooseImage}
+          onChange={chooseImages}
         />
-        {image ? (
-          <div className="mt-2 flex flex-wrap items-start gap-3">
-            <div className="relative h-24 w-32 overflow-hidden rounded-(--radius-sm) ring-1 ring-edge">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image} alt="Selected item photo" className="h-full w-full object-cover" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold text-body">{imageName || "Selected photo"}</p>
-              <p className="mt-1 text-[11px] text-quiet">This is the photo buyers will see.</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => imageInputRef.current?.click()}
-                  disabled={preparingImage || busy}
-                >
-                  Replace
-                </Button>
+
+        {images.length > 0 && (
+          <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+            {images.map((item, index) => (
+              <div
+                key={`${item.name}-${index}`}
+                className="group relative overflow-hidden rounded-(--radius-sm) bg-ink2 ring-1 ring-edge"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.dataUrl}
+                  alt={`Photo ${index + 1}`}
+                  className="aspect-square w-full object-cover"
+                />
+                {index === 0 && (
+                  <span className="absolute left-1.5 top-1.5 rounded-full bg-ink/75 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
+                    Cover
+                  </span>
+                )}
                 <button
                   type="button"
-                  onClick={clearImage}
+                  onClick={() => removeImage(index)}
                   disabled={preparingImage || busy}
-                  className="tap rounded-full border border-edge px-3 py-1.5 text-xs font-bold text-quiet transition hover:border-danger/40 hover:text-danger disabled:opacity-60"
+                  aria-label={`Remove photo ${index + 1}`}
+                  className="tap absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-white transition hover:bg-danger disabled:opacity-60"
                 >
-                  Remove
+                  <X className="h-3 w-3" />
                 </button>
+                {index > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => makeCover(index)}
+                    disabled={preparingImage || busy}
+                    className="tap absolute inset-x-0 bottom-0 bg-ink/70 py-1 text-[9px] font-bold text-white transition hover:bg-ink/85 disabled:opacity-60"
+                  >
+                    Make cover
+                  </button>
+                )}
               </div>
-            </div>
+            ))}
           </div>
-        ) : (
+        )}
+
+        <div className="mt-2 flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => imageInputRef.current?.click()}
-            disabled={preparingImage || busy}
-            className="tap mt-2 flex w-full items-center justify-center gap-2 rounded-(--radius-md) border border-dashed border-edge bg-surface px-4 py-6 text-sm font-bold text-body transition hover:border-(--km-primary)/50 hover:bg-mist/60 disabled:opacity-60"
+            disabled={preparingImage || busy || images.length >= MAX_LISTING_PHOTOS}
+            className="tap flex flex-1 items-center justify-center gap-2 rounded-(--radius-md) border border-dashed border-edge bg-surface px-4 py-3 text-sm font-bold text-body transition hover:border-(--km-primary)/50 hover:bg-mist/60 disabled:opacity-60"
           >
             {preparingImage ? <Loader2 className="anim-spin h-4 w-4" /> : <Camera className="h-4 w-4" />}
-            {preparingImage ? "Preparing photo…" : "Choose a photo"}
+            {preparingImage
+              ? "Preparing photos…"
+              : images.length === 0
+                ? "Choose photos"
+                : images.length >= MAX_LISTING_PHOTOS
+                  ? "Photo limit reached"
+                  : "Add more photos"}
           </button>
-        )}
+          <span className="text-[11px] font-bold text-quiet">
+            {images.length}/{MAX_LISTING_PHOTOS} selected
+          </span>
+        </div>
       </Field>
 
       <label className="mt-4 flex w-fit cursor-pointer items-center gap-2.5 text-sm font-semibold">
