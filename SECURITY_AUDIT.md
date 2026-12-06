@@ -69,8 +69,9 @@ Verified against `https://patakaribu.co.ke` on 30 November 2026.
 
 ### Image input validation
 
-- `src/lib/imageValidation.ts` is the single validator for user-supplied images. Link images must be site-local paths or HTTPS URLs on the same Supabase/Unsplash hosts the image optimiser and CSP allow; uploaded data URLs must declare PNG/JPEG/WebP, contain valid base64, stay under 700 KB decoded and match the format's magic bytes.
+- `src/lib/imageValidation.ts` is the single validator for user-supplied images. Link images must be site-local paths or HTTPS URLs on the same Supabase/Unsplash hosts the image optimiser and CSP allow; uploaded data URLs must declare PNG/JPEG/WebP, contain valid base64, match the format's magic bytes and stay under the route cap (700 KB decoded for prescriptions, 1.5 MB for marketplace posts).
 - The validator is used by marketplace listings, housing listings and photo tours, store photos, admin banners and pharmacy prescription uploads. `test/image-validation.test.ts` covers unsafe schemes, spoofed hosts, fake image payloads and oversize uploads.
+- Marketplace posts now take a real photo from the seller's device. The browser resizes it to a modest JPEG, `src/lib/listings.ts` validates the data URL again, and `src/lib/supabase/storage.ts` uploads the bytes to the public `product-images` Supabase bucket. Only the public URL is stored; a failed insert removes the new object.
 - `zod` is now declared directly in `package.json` (it was used by `src/lib/validations.ts` but only available transitively). The unused `better-sqlite3` dev dependency was removed, and `cross-spawn` is pinned past the Windows command-injection advisory via `overrides`.
 
 ### Privacy and health-data retention

@@ -19,6 +19,9 @@ const ALLOWED_REMOTE_HOSTS = ["supabase.co", "supabase.in", "images.unsplash.com
 /** A prescription photo from the pharmacy form. Keep in step with the client. */
 export const MAX_IMAGE_DATA_BYTES = 700_000;
 
+/** A marketplace post photo after the browser has resized it. */
+export const MAX_LISTING_IMAGE_BYTES = 1_500_000;
+
 function hostAllowed(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return ALLOWED_REMOTE_HOSTS.some(

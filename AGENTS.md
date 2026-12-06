@@ -232,6 +232,7 @@ ssl: {
 - Refinement controls sit in one horizontally scrollable pill rail on small screens, so the filter area stays one row instead of a long vertical stack.
 - Admin path: **Storefront & Config → Marketplace Categories** for the tree, and **Community & Services → Boost** for listing promotion.
 - All post forms read `/api/marketplace/categories` instead of hardcoded lists; only leaf categories accept posts.
+- The shared post form (`src/components/community/Community.tsx`) accepts a real photo from the seller's device, resizes it to JPEG in the browser, and submits a data URL. `src/lib/listings.ts` validates it and uploads to the public `product-images` Supabase bucket; only the public URL is stored. The old bundled stock-photo picker is gone.
 - Wishlist saves increment/decrement `listings.likeCount`, so liked posts rise in trending order.
 - Core helpers live in `src/lib/marketplace-taxonomy-core.ts`; server loading in `src/lib/marketplace-taxonomy.ts`; compact UI in `src/components/marketplace/`.
 
@@ -249,7 +250,8 @@ ssl: {
 ### Privacy, image validation and cookie hardening
 
 - `/privacy` is a real policy page linked from both footers and the sitemap. It documents data uses, recipients, retention, security and ODPC rights.
-- `src/lib/imageValidation.ts` is the shared validator for stored images: link images must be site-local paths or HTTPS URLs on approved Supabase/Unsplash hosts; data URLs must be real PNG/JPEG/WebP under 700 KB decoded. It is used by listings, housing photos, store photos, admin banners and pharmacy uploads.
+- `src/lib/imageValidation.ts` is the shared validator for stored images: link images must be site-local paths or HTTPS URLs on approved Supabase/Unsplash hosts; data URLs must be real PNG/JPEG/WebP. Prescription photos are capped at 700 KB decoded and marketplace posts at 1.5 MB. It is used by listings, housing photos, store photos, admin banners and pharmacy uploads.
+- `src/lib/supabase/storage.ts` is the server-only upload helper for marketplace posts. It writes validated bytes to the public `product-images` bucket under a dated UUID path and returns the public URL; a failed listing insert removes the just-uploaded object.
 - Pharmacy health data has a bounded life: `src/lib/consultations/policy.ts` sets 30 days for prescription images/symptom notes and 365 days for completed, unlinked consultation records. `src/lib/consultations/retention.ts` sweeps on 2% of pharmacy requests and `npm run db:prune:consultations` runs the same policy as a scheduled SQL job.
 - `src/lib/supabase/cookieFlags.ts` forces Supabase `sb-*-auth-token` cookies to `HttpOnly`, `Secure` in production and `SameSite=Lax` in middleware and server clients. `next.config.ts` adds `script-src-attr 'none'` and `Cross-Origin-Resource-Policy: same-origin` without introducing a CSP hash/nonce (which previously caused blank pages).
 - `src/components/Header.tsx` hides desktop and mobile search on `/login`, `/signup`, `/forgot-password`, `/reset-password` and `/auth/*`, so the focused auth task no longer shows a search bar at the top on mobile.
@@ -293,6 +295,7 @@ ssl: {
 | Privacy policy | ✅ `/privacy` linked from footers and sitemap |
 | Health-data retention | ✅ 30-day prescription image/symptom clearing; 365-day consultation cleanup |
 | Image input validation | ✅ Shared validator on listings, housing, store photos, banners and prescriptions |
+| Marketplace photo uploads | ✅ Browser-resized seller photos stored in the public `product-images` bucket |
 | Supabase cookie flags | ✅ Auth cookies forced HttpOnly/Secure/SameSite=Lax |
 | Auth-page mobile search | ✅ Hidden on `/login`, `/signup`, `/forgot-password`, `/reset-password` and `/auth/*` |
 | Exact-brand Google discovery | ✅ `PataKaribu` and `Pata Karibu` searches return PataKaribu pages |

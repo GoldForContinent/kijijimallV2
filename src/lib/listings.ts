@@ -6,7 +6,12 @@ import { descendantCategoryIds } from "@/lib/marketplace-taxonomy-core";
 import { getMarketplaceCategories } from "@/lib/marketplace-taxonomy";
 import { getSessionUser } from "@/lib/session";
 import { getActiveZone } from "@/lib/zone";
-import { normaliseImageUrl } from "@/lib/imageValidation";
+import {
+  MAX_LISTING_IMAGE_BYTES,
+  normaliseImageUrl,
+  validateImageDataUrl,
+} from "@/lib/imageValidation";
+import { deleteListingImage, uploadListingImage } from "@/lib/supabase/storage";
 
 const LISTING_WINDOW_MS = 60 * 60 * 1000;
 const MAX_LISTINGS_PER_IP = 15;
@@ -233,42 +238,75 @@ export async function createListing(body: Record<string, unknown>, ip: string | 
 
   const activeZone = await getActiveZone();
 
-  /* Keep listing photos on the hosts next/image is configured for. A raw
-     external URL would otherwise become a third-party pixel for every viewer. */
-  const rawImage = typeof body.image === "string" ? body.image.trim() : "";
-  const image = rawImage ? normaliseImageUrl(rawImage) : null;
-  if (rawImage && !image)
-    return { ok: false as const, status: 400, error: "Use a valid image link (an https image or a site photo)." };
+  /* The post form now uploads a real photo from the seller's device. The
+     browser sends a resized data-URL; validate it again here, then put the
+     bytes in Supabase Storage and store only the public URL. Older callers can
+     still send a plain image URL, which must stay on an approved host. */
+  const rawImageData = typeof body.imageData === "string" ? body.imageData.trim() : "";
+  let image: string | null = null;
+  let uploadedPath: string | null = null;
 
-  const [row] = await db
-    .insert(listings)
-    .values({
-      title,
-      description: String(body.description ?? "").trim().slice(0, 400) || null,
-      price: Math.round(price),
-      category: category.name,
-      categoryId: category.id,
-      kind: category.kind,
-      condition: category.kind === "service" ? "Service" : String(body.condition ?? "Used").slice(0, 20),
-      image,
-      rateNote:
-        category.kind === "service" && typeof body.rateNote === "string"
-          ? body.rateNote.slice(0, 120)
-          : null,
-      zoneId: activeZone?.id ?? 1,
-      sellerName: String(body.sellerName ?? "Neighbour").trim().slice(0, 60) || "Neighbour",
-      sellerPhone: phone,
-      sellerUserId: user?.id ?? null,
-      isNegotiable: Boolean(body.isNegotiable),
-      isActive: true,
-      isSold: false,
-      boosted: false,
-      likeCount: 0,
-      viewCount: 0,
-      attributes,
-    })
-    .returning();
+  if (rawImageData) {
+    const check = validateImageDataUrl(rawImageData, MAX_LISTING_IMAGE_BYTES);
+    if (!check.ok) return { ok: false as const, status: 400, error: check.error };
+    try {
+      const uploaded = await uploadListingImage(check.value);
+      image = uploaded.url;
+      uploadedPath = uploaded.path;
+    } catch (error) {
+      console.error("[marketplace] image upload failed:", (error as Error).message);
+      return {
+        ok: false as const,
+        status: 502,
+        error: "Could not save that photo. Please try again.",
+      };
+    }
+  } else {
+    const rawImage = typeof body.image === "string" ? body.image.trim() : "";
+    image = rawImage ? normaliseImageUrl(rawImage) : null;
+    if (rawImage && !image)
+      return { ok: false as const, status: 400, error: "Use a valid image link (an https image or a site photo)." };
+  }
 
-  await recordListingSubmit(ip, user?.id ?? null);
-  return { ok: true as const, id: row.id };
+  try {
+    const [row] = await db
+      .insert(listings)
+      .values({
+        title,
+        description: String(body.description ?? "").trim().slice(0, 400) || null,
+        price: Math.round(price),
+        category: category.name,
+        categoryId: category.id,
+        kind: category.kind,
+        condition: category.kind === "service" ? "Service" : String(body.condition ?? "Used").slice(0, 20),
+        image,
+        rateNote:
+          category.kind === "service" && typeof body.rateNote === "string"
+            ? body.rateNote.slice(0, 120)
+            : null,
+        zoneId: activeZone?.id ?? 1,
+        sellerName: String(body.sellerName ?? "Neighbour").trim().slice(0, 60) || "Neighbour",
+        sellerPhone: phone,
+        sellerUserId: user?.id ?? null,
+        isNegotiable: Boolean(body.isNegotiable),
+        isActive: true,
+        isSold: false,
+        boosted: false,
+        likeCount: 0,
+        viewCount: 0,
+        attributes,
+      })
+      .returning();
+
+    await recordListingSubmit(ip, user?.id ?? null);
+    return { ok: true as const, id: row.id, image };
+  } catch (error) {
+    if (uploadedPath) {
+      await deleteListingImage(uploadedPath).catch((cleanupError: Error) => {
+        console.warn("[marketplace] orphaned image cleanup failed:", cleanupError.message);
+      });
+    }
+    console.error("[marketplace] listing insert failed:", (error as Error).message);
+    return { ok: false as const, status: 500, error: "Could not post your item. Please try again." };
+  }
 }

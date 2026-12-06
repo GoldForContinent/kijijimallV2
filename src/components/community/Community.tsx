@@ -78,17 +78,82 @@ export interface House {
   photoCount: number;
 }
 
-/* Local photos already bundled in public/img — no network needed. */
-export const ITEM_PRESETS: { label: string; url: string }[] = [
-  { label: "Bike", url: "/img/p29884336-800x600.jpeg" },
-  { label: "Phone", url: "/img/p4828816-800x600.jpeg" },
-  { label: "Sofa", url: "/img/p18882063-800x600.jpeg" },
-  { label: "Music", url: "/img/p13742518-800x600.jpeg" },
-  { label: "Electronics", url: "/img/p27555698-800x600.jpeg" },
-  { label: "Bike 2", url: "/img/p4828814-800x600.jpeg" },
-];
-
 const AMENITIES = ["Borehole water", "Parking", "Plot", "Wi-Fi ready", "Prepaid meter", "Security"];
+
+const MAX_POST_IMAGE_FILE_BYTES = 15 * 1024 * 1024;
+const POST_IMAGE_MAX_SIDE = 1600;
+const POST_IMAGE_TARGET_BYTES = 1_200_000;
+
+function dataUrlBytes(dataUrl: string): number {
+  const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+  return Math.floor((base64.length * 3) / 4) - padding;
+}
+
+function loadBrowserImage(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("That file could not be read as a photo."));
+    };
+    img.src = objectUrl;
+  });
+}
+
+function renderPostImage(image: HTMLImageElement, maxSide: number, quality: number): string {
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  if (!width || !height) throw new Error("That file could not be read as a photo.");
+
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not prepare that photo.");
+
+  /* Flatten transparency onto white so a PNG screenshot still looks right. */
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const dataUrl = canvas.toDataURL("image/jpeg", quality);
+  if (!dataUrl.startsWith("data:image/jpeg;base64,")) {
+    throw new Error("Could not prepare that photo.");
+  }
+  return dataUrl;
+}
+
+/** Shrink a phone photo before it travels to the API and Supabase Storage. */
+async function preparePostImage(file: File): Promise<string> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Choose a JPG, PNG or WebP photo.");
+  }
+  if (file.size > MAX_POST_IMAGE_FILE_BYTES) {
+    throw new Error("That photo is too large. Choose one under 15MB.");
+  }
+
+  const image = await loadBrowserImage(file);
+  let maxSide = POST_IMAGE_MAX_SIDE;
+  let quality = 0.82;
+  let dataUrl = renderPostImage(image, maxSide, quality);
+
+  while (dataUrlBytes(dataUrl) > POST_IMAGE_TARGET_BYTES && (quality > 0.6 || maxSide > 1000)) {
+    if (quality > 0.6) quality = Math.max(0.6, quality - 0.08);
+    else maxSide = Math.max(1000, maxSide - 200);
+    dataUrl = renderPostImage(image, maxSide, quality);
+  }
+
+  if (dataUrlBytes(dataUrl) > 1_400_000) {
+    throw new Error("That photo is still too large. Choose a smaller one.");
+  }
+  return dataUrl;
+}
 
 /* ---------------- marketplace ---------------- */
 
@@ -256,9 +321,12 @@ export function PostForm({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [desc, setDesc] = useState("");
-  const [image, setImage] = useState(ITEM_PRESETS[0].url);
+  const [image, setImage] = useState<string | null>(null);
+  const [imageName, setImageName] = useState("");
+  const [preparingImage, setPreparingImage] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -282,6 +350,29 @@ export function PostForm({
   const selected = options.find((option) => option.id === Number(categoryId));
   const leafOptions = options.filter((option) => option.isLeaf);
 
+  const chooseImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setErr(null);
+    setPreparingImage(true);
+    try {
+      const prepared = await preparePostImage(file);
+      setImage(prepared);
+      setImageName(file.name);
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "Could not read that photo.");
+    } finally {
+      setPreparingImage(false);
+    }
+  };
+
+  const clearImage = () => {
+    setImage(null);
+    setImageName("");
+    if (imageInputRef.current) imageInputRef.current.value = "";
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || title.trim().length < 3) return setErr("Give your post a title (3+ characters).");
@@ -302,7 +393,7 @@ export function PostForm({
         condition,
         rateNote,
         attributes,
-        image,
+        imageData: image ?? undefined,
         sellerName: name.trim() || "Neighbour",
         sellerPhone: phone.trim(),
         isNegotiable: negotiable,
@@ -322,7 +413,7 @@ export function PostForm({
       attributes,
       boosted: false,
       likeCount: 0,
-      image,
+      image: typeof data.image === "string" ? data.image : null,
       kind: selected.kind,
       rateNote: selected.kind === "service" ? rateNote : null,
       sellerName: name.trim() || "Neighbour",
@@ -333,6 +424,7 @@ export function PostForm({
     setTitle("");
     setPrice("");
     setDesc("");
+    clearImage();
   };
 
   return (
@@ -430,25 +522,59 @@ export function PostForm({
         </Field>
       </div>
 
-      <Field label="Photo" className="mt-4">
-        <div className="mt-1.5 flex flex-wrap gap-2.5">
-          {ITEM_PRESETS.map((p) => (
-            <button
-              key={p.label}
-              type="button"
-              onClick={() => setImage(p.url)}
-              aria-label={p.label}
-              className={cn(
-                "tap overflow-hidden rounded-(--radius-sm) ring-1 ring-edge transition",
-                image === p.url ? "ring-2" : "opacity-55 hover:opacity-100"
-              )}
-              style={image === p.url ? { boxShadow: "0 0 0 2px var(--km-primary)" } : undefined}
-            >
+      <Field label="Photo (optional)" className="mt-4">
+        <p className="mt-1 text-[11px] leading-relaxed text-quiet">
+          Upload a photo from your phone or computer. We resize it automatically, so a normal
+          camera photo is fine.
+        </p>
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={chooseImage}
+        />
+        {image ? (
+          <div className="mt-2 flex flex-wrap items-start gap-3">
+            <div className="relative h-24 w-32 overflow-hidden rounded-(--radius-sm) ring-1 ring-edge">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url} alt={p.label} className="h-14 w-20 object-cover" />
-            </button>
-          ))}
-        </div>
+              <img src={image} alt="Selected item photo" className="h-full w-full object-cover" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-bold text-body">{imageName || "Selected photo"}</p>
+              <p className="mt-1 text-[11px] text-quiet">This is the photo buyers will see.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => imageInputRef.current?.click()}
+                  disabled={preparingImage || busy}
+                >
+                  Replace
+                </Button>
+                <button
+                  type="button"
+                  onClick={clearImage}
+                  disabled={preparingImage || busy}
+                  className="tap rounded-full border border-edge px-3 py-1.5 text-xs font-bold text-quiet transition hover:border-danger/40 hover:text-danger disabled:opacity-60"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => imageInputRef.current?.click()}
+            disabled={preparingImage || busy}
+            className="tap mt-2 flex w-full items-center justify-center gap-2 rounded-(--radius-md) border border-dashed border-edge bg-surface px-4 py-6 text-sm font-bold text-body transition hover:border-(--km-primary)/50 hover:bg-mist/60 disabled:opacity-60"
+          >
+            {preparingImage ? <Loader2 className="anim-spin h-4 w-4" /> : <Camera className="h-4 w-4" />}
+            {preparingImage ? "Preparing photo…" : "Choose a photo"}
+          </button>
+        )}
       </Field>
 
       <label className="mt-4 flex w-fit cursor-pointer items-center gap-2.5 text-sm font-semibold">
@@ -464,7 +590,7 @@ export function PostForm({
 
       {err && <p className="mt-3 text-sm font-semibold text-danger">{err}</p>}
 
-      <Button type="submit" size="lg" disabled={busy || options.length === 0} className="mt-5">
+      <Button type="submit" size="lg" disabled={busy || preparingImage || options.length === 0} className="mt-5">
         {busy ? <Loader2 className="anim-spin h-4 w-4" /> : <Plus className="h-4 w-4" />} Post now for free
       </Button>
     </form>
