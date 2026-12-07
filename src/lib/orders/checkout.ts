@@ -171,6 +171,26 @@ export async function placeCheckoutOrder(params: {
     });
   }
 
+  /* Only accept a real pin. A half-entered or out-of-range pair is dropped
+     rather than stored as a misleading map marker. */
+  const cleanCoord = (v: unknown) => {
+    if (typeof v === "string") return v.trim();
+    if (typeof v === "number") return String(v);
+    return "";
+  };
+  const latRaw = cleanCoord(body.dropOffLat);
+  const lngRaw = cleanCoord(body.dropOffLng);
+  let dropOffLat: string | null = null;
+  let dropOffLng: string | null = null;
+  if (latRaw && lngRaw) {
+    const lat = Number(latRaw);
+    const lng = Number(lngRaw);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      dropOffLat = lat.toFixed(6);
+      dropOffLng = lng.toFixed(6);
+    }
+  }
+
   const placedLog: { status: "placed"; at: string }[] = [{ status: "placed", at: new Date().toISOString() }];
   const subtotal = resolved.reduce((a, i) => a + i.price * i.qty, 0);
   if (store.minOrder > 0 && subtotal < store.minOrder) {
@@ -227,8 +247,8 @@ export async function placeCheckoutOrder(params: {
           customerPhone,
           address: body.address?.trim(),
           notes: body.notes?.trim(),
-          dropOffLat: body.dropOffLat ?? null,
-          dropOffLng: body.dropOffLng ?? null,
+          dropOffLat,
+          dropOffLng,
           items: resolved,
           subtotal,
           deliveryFee,

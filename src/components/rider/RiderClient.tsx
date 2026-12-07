@@ -40,7 +40,10 @@ export function RiderClient() {
   const [reportIssueType, setReportIssueType] = useState("");
   const [reportNote, setReportNote] = useState("");
   const [sharingLocation, setSharingLocation] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [lastShared, setLastShared] = useState<string | null>(null);
   const locationWatchId = useRef<number | null>(null);
+  const prevJobIds = useRef<Set<number>>(new Set());
 
   const load = useCallback(async () => {
     const res = await fetch("/api/rider?t=" + Date.now(), { cache: "no-store" });
@@ -74,7 +77,21 @@ export function RiderClient() {
       const next = json.data!;
       if (hasLoaded.current && next.pool.length > prevPoolCount.current && next.pool.length > 0) {
         playNewOrderSound();
+        navigator.vibrate?.(150);
       }
+      const freshAssigned = next.jobs.some((j) => j.status === "ready" && !prevJobIds.current.has(j.id));
+      if (hasLoaded.current && freshAssigned) {
+        playNewOrderSound();
+        navigator.vibrate?.([120, 80, 120]);
+      }
+      if (!hasLoaded.current) {
+        try {
+          if (window.localStorage.getItem("km_rider_share") === "1") setSharingLocation(true);
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      prevJobIds.current = new Set(next.jobs.map((j) => j.id));
       prevPoolCount.current = next.pool.length;
       hasLoaded.current = true;
       setData(next);
@@ -83,6 +100,59 @@ export function RiderClient() {
     },
     [playNewOrderSound]
   );
+
+  const sendCurrentPosition = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setShareError("This browser cannot share your location.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        fetch("/api/rider", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "shareLocation",
+            latitude: latitude.toFixed(6),
+            longitude: longitude.toFixed(6),
+          }),
+        })
+          .then((res) => res.json())
+          .then((json) => {
+            if (json.ok) {
+              setLastShared(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+              setShareError(null);
+            } else {
+              setShareError(json.error ?? "Could not send your location.");
+            }
+          })
+          .catch(() => setShareError("Could not send your location. Check your connection."));
+      },
+      (e) => {
+        setShareError(
+          e.code === e.PERMISSION_DENIED
+            ? "Location permission is blocked. Allow location for this site in your browser settings."
+            : "Could not read your GPS. Move to an open area and try again."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+    );
+  }, []);
+
+  const toggleSharing = () => {
+    const next = !sharingLocation;
+    setSharingLocation(next);
+    try {
+      window.localStorage.setItem("km_rider_share", next ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+    if (next) {
+      setShareError(null);
+      sendCurrentPosition();
+    }
+  };
 
   useEffect(() => {
     cancelled.current = false;
@@ -96,7 +166,7 @@ export function RiderClient() {
     };
   }, [load, handleLoaded]);
 
-  /* Live rider location sharing — posts lat/lng to the server while a delivery is active */
+  /* Live rider location sharing — posts lat/lng while the rider is on duty. */
   useEffect(() => {
     if (!sharingLocation || !data?.rider.isActive || !navigator.geolocation) return;
 
@@ -110,10 +180,28 @@ export function RiderClient() {
         fetch("/api/rider", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "shareLocation", latitude: latitude.toFixed(6), longitude: longitude.toFixed(6) }),
-        }).catch(() => undefined);
+          body: JSON.stringify({
+            action: "shareLocation",
+            latitude: latitude.toFixed(6),
+            longitude: longitude.toFixed(6),
+          }),
+        })
+          .then((res) => res.json())
+          .then((json) => {
+            if (json.ok) {
+              setLastShared(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+              setShareError(null);
+            }
+          })
+          .catch(() => setShareError("Location updates are failing. Check your connection."));
       },
-      () => undefined,
+      (e) => {
+        setShareError(
+          e.code === e.PERMISSION_DENIED
+            ? "Location permission is blocked. Allow location for this site in your browser settings."
+            : "GPS signal lost. Move to an open area."
+        );
+      },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
     locationWatchId.current = id;
@@ -195,10 +283,19 @@ export function RiderClient() {
     );
   }
 
-  const myActive = data.jobs.filter((j) => ["ready", "on_the_way"].includes(j.status));
-  const mine = data.jobs;
+  const rank = (status: string) => (status === "on_the_way" ? 0 : status === "ready" ? 1 : 2);
+  const mine = [...data.jobs].sort(
+    (a, b) =>
+      rank(a.status) - rank(b.status) ||
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
   const pool = data.pool;
   const history = data.jobs.filter((j) => j.status === "delivered");
+  const riderPos =
+    data.rider.latitude && data.rider.longitude
+      ? { lat: Number(data.rider.latitude), lng: Number(data.rider.longitude) }
+      : null;
+  const hasDelivering = data.jobs.some((j) => j.status === "on_the_way");
   const totalEarned = history.reduce((s, j) => s + j.deliveryFee, 0);
 
   return (
@@ -250,6 +347,27 @@ export function RiderClient() {
               <p className="flex items-center gap-1.5 text-xs text-quiet">
                 <MapPin className="h-3.5 w-3.5" /> {data.rider.zoneName} · <a href={`tel:${data.rider.phone}`} className="hover:text-body">{data.rider.phone}</a>
               </p>
+              <p
+                className={cn(
+                  "mt-1 flex items-center gap-1.5 text-[10px] font-bold",
+                  sharingLocation ? "text-emerald-600 dark:text-emerald-400" : "text-quiet"
+                )}
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    sharingLocation ? "bg-emerald-500" : "bg-faint"
+                  )}
+                />
+                {sharingLocation
+                  ? `Live location on${lastShared ? ` · sent ${lastShared}` : " · waiting for GPS"}`
+                  : "Live location off — customers cannot see you on the map"}
+              </p>
+              {shareError && (
+                <p className="mt-1 max-w-xs text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                  {shareError}
+                </p>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -266,14 +384,20 @@ export function RiderClient() {
             </button>
             {data.rider.isActive && (
               <button
-                onClick={() => setSharingLocation((s) => !s)}
+                onClick={toggleSharing}
                 className={cn(
-                  "tap rounded-full px-3 py-1.5 text-xs font-extrabold transition border",
+                  "tap flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition border",
                   sharingLocation
                     ? "border-emerald-500/60 bg-emerald-50 text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/10 dark:text-emerald-300"
                     : "border-edge bg-surface text-body hover:border-(--km-primary)/40"
                 )}
               >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    sharingLocation ? "bg-emerald-500" : "bg-faint"
+                  )}
+                />
                 {sharingLocation ? "Sharing location" : "Share location"}
               </button>
             )}
@@ -295,6 +419,21 @@ export function RiderClient() {
       {err && (
         <Notice icon={<AlertCircle className="h-4 w-4" />}>
           {err}
+        </Notice>
+      )}
+
+      {hasDelivering && !sharingLocation && data.rider.isActive && (
+        <Notice icon={<MapPin className="h-4 w-4" />}>
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>You are on a delivery but the customer cannot see you on the map yet.</span>
+            <button
+              onClick={toggleSharing}
+              className="tap rounded-full px-3 py-1.5 text-[11px] font-extrabold text-white"
+              style={{ background: "var(--km-primary)" }}
+            >
+              Turn on live location
+            </button>
+          </span>
         </Notice>
       )}
 
@@ -328,6 +467,7 @@ export function RiderClient() {
               busy={busy}
               otp={otp}
               setOtp={setOtp}
+              riderPos={riderPos}
               onClaim={() => act("acceptJob", { orderId: job.id })}
               onDeliver={(otpValue) => act("deliverWithOtp", { orderId: job.id, otp: otpValue })}
               onReportIssue={() => setReportJobId(job.id)}
@@ -404,6 +544,7 @@ export function RiderClient() {
               busy={busy}
               otp={otp}
               setOtp={setOtp}
+              riderPos={riderPos}
             />
           ))}
         </div>

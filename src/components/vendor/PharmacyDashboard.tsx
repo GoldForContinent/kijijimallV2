@@ -403,7 +403,7 @@ function DispenseTab({ data, act }: { data: VData; act: Act }) {
 }
 
 function DispenseCard({ o, riders, act }: { o: VOrder; riders: VData["riders"]; act: Act }) {
-  const [riderId, setRiderId] = useState<number>(riders[0]?.id ?? 0);
+  const [riderId, setRiderId] = useState<number>(0);
   const [busy, setBusy] = useState(false);
   const run = async (a: string, p: Record<string, unknown> = {}) => {
     setBusy(true);
@@ -436,6 +436,7 @@ function DispenseCard({ o, riders, act }: { o: VOrder; riders: VData["riders"]; 
                 onChange={(e) => setRiderId(Number(e.target.value))}
                 className="rounded-full border border-edge bg-surface2 px-4 py-2.5 text-xs font-bold outline-none"
               >
+                <option value={0}>Rider pool (unassigned)</option>
                 {riders.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
@@ -450,14 +451,20 @@ function DispenseCard({ o, riders, act }: { o: VOrder; riders: VData["riders"]; 
               disabled={busy}
               className="flex-1"
             >
-              {riders.length > 0 ? "Packed · hand to rider" : "Packed · mark ready"}
+              {riderId ? "Packed · hand to rider" : "Packed · list for riders"}
             </Button>
           </div>
         )}
         {o.status === "ready" && (
-          <Button onClick={() => run("pickup", { orderId: o.id })} disabled={busy} variant="ink" full>
-            Rider picked up
-          </Button>
+          o.riderId ? (
+            <Button onClick={() => run("pickup", { orderId: o.id })} disabled={busy} variant="ink" full>
+              Rider picked up
+            </Button>
+          ) : (
+            <p className="rounded-(--radius-sm) bg-mist/70 px-3 py-2 text-center text-[11px] font-bold text-quiet">
+              Packed and waiting for a rider to claim it.
+            </p>
+          )
         )}
         {o.status === "on_the_way" && (
           <Button onClick={() => run("deliver", { orderId: o.id })} disabled={busy} variant="accent" full>

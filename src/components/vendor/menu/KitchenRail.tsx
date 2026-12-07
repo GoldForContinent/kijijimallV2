@@ -107,7 +107,7 @@ function Ticket({
   riders: VData["riders"];
   act: Act;
 }) {
-  const [riderId, setRiderId] = useState<number>(riders[0]?.id ?? 0);
+  const [riderId, setRiderId] = useState<number>(0);
   const [busy, setBusy] = useState(false);
   const [mins, setMins] = useState(() =>
     Math.max(0, Math.round((Date.now() - new Date(o.createdAt).getTime()) / 60000))
@@ -181,9 +181,15 @@ function Ticket({
         )}
 
         {o.status === "ready" && (
-          <Button onClick={() => run("pickup", { orderId: o.id })} disabled={busy} size="sm" variant="ink" full>
-            Rider picked up
-          </Button>
+          o.riderId ? (
+            <Button onClick={() => run("pickup", { orderId: o.id })} disabled={busy} size="sm" variant="ink" full>
+              Rider picked up
+            </Button>
+          ) : (
+            <p className="rounded-(--radius-sm) bg-mist/60 p-2.5 text-center text-[11px] font-bold text-quiet">
+              Ready and waiting for a rider to claim it.
+            </p>
+          )
         )}
 
         {o.status === "on_the_way" && (
@@ -211,6 +217,7 @@ function RiderSelect({
       onChange={(e) => onChange(Number(e.target.value))}
       className="w-full rounded-full border border-edge bg-surface2 px-3.5 py-2.5 text-xs font-bold outline-none transition focus:border-(--km-primary)"
     >
+      <option value={0}>Rider pool (unassigned)</option>
       {riders.map((r) => (
         <option key={r.id} value={r.id}>
           Hand to {r.name}

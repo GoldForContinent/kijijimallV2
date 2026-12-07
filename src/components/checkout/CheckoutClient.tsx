@@ -14,6 +14,7 @@ import {
   ShoppingBag,
   PackageCheck,
   CreditCard,
+  LocateFixed,
   X,
 } from "lucide-react";
 import { useCart } from "../cart/CartContext";
@@ -21,6 +22,7 @@ import { ksh, cn } from "@/lib/utils";
 import { Confetti } from "../Confetti";
 import { Img } from "../Img";
 import { Button, Card, EmptyState, Field, inputCls } from "../ui";
+import { LiveMap, type MapPoint } from "@/components/maps/LiveMap";
 import type { StorePaymentDetails } from "@/lib/storePayment";
 
 type PayMethod = "vendor" | "delivery";
@@ -42,6 +44,8 @@ export function CheckoutClient({
   const [notes, setNotes] = useState("");
   const [dropOffLat, setDropOffLat] = useState("");
   const [dropOffLng, setDropOffLng] = useState("");
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState<string | null>(null);
   const [payMethod, setPayMethod] = useState<PayMethod>("vendor");
   const [paymentRef, setPaymentRef] = useState("");
   const [paymentState, setPaymentState] = useState<{
@@ -104,12 +108,56 @@ export function CheckoutClient({
   const deliverySelected = payMethod === "delivery" && payOnDeliveryEnabled;
   const reference = paymentRef.trim().toUpperCase();
 
+  const pin: MapPoint | null = (() => {
+    if (!dropOffLat.trim() || !dropOffLng.trim()) return null;
+    const lat = Number(dropOffLat);
+    const lng = Number(dropOffLng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    return { lat, lng };
+  })();
+
+  const useMyLocation = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocError("This browser cannot share your location. Enter the address or coordinates instead.");
+      return;
+    }
+    setLocating(true);
+    setLocError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setDropOffLat(pos.coords.latitude.toFixed(6));
+        setDropOffLng(pos.coords.longitude.toFixed(6));
+        setLocating(false);
+      },
+      (e) => {
+        setLocError(
+          e.code === e.PERMISSION_DENIED
+            ? "Location permission was denied. Allow location for this site, or type the address instead."
+            : "Could not read your GPS. Move to an open area and try again."
+        );
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+    );
+  };
+
+  const clearPin = () => {
+    setDropOffLat("");
+    setDropOffLng("");
+    setLocError(null);
+  };
+
   const validate = () => {
     if (!name.trim() || name.trim().length < 2) return "Please enter your full name.";
     const digits = phone.replace(/\D/g, "");
     if (digits.length < 9 || digits.length > 12)
       return "Please enter a valid phone number, e.g. 0722 123 456.";
     if (!address.trim()) return "Where should the rider deliver? Add an address or landmark.";
+    if (Boolean(dropOffLat.trim()) !== Boolean(dropOffLng.trim()))
+      return "Add both latitude and longitude, or remove the drop-off pin.";
+    if ((dropOffLat.trim() || dropOffLng.trim()) && !pin)
+      return "That drop-off pin is not valid. Use “Use my current location” or enter coordinates between -90 and 90 (latitude) and -180 and 180 (longitude).";
     if (belowMin) return `Minimum order at ${firstLine?.storeName} is ${ksh(minOrder)}.`;
     if (!deliverySelected) {
       if (paymentLoading) return "Payment details are still loading. Please wait.";
@@ -286,34 +334,75 @@ export function CheckoutClient({
             className={inputCls}
           />
         </Field>
-        <details className="mt-3 rounded-(--radius-md) border border-edge bg-surface p-3">
-          <summary className="text-[11px] font-extrabold cursor-pointer text-body">Pin your exact drop-off spot (optional)</summary>
-          <div className="mt-2 grid grid-cols-2 gap-3">
-            <Field label="Latitude">
-              <input
-                type="number"
-                step="any"
-                value={dropOffLat}
-                onChange={(e) => setDropOffLat(e.target.value)}
-                placeholder="-1.2921"
-                className={inputCls}
-              />
-            </Field>
-            <Field label="Longitude">
-              <input
-                type="number"
-                step="any"
-                value={dropOffLng}
-                onChange={(e) => setDropOffLng(e.target.value)}
-                placeholder="36.8219"
-                className={inputCls}
-              />
-            </Field>
+        <div className="mt-3 rounded-(--radius-md) border border-edge bg-surface2 p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-xs font-extrabold">
+                <MapPin className="h-3.5 w-3.5" style={{ color: "var(--km-primary)" }} />
+                Pin your exact drop-off
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-quiet">
+                Optional, but it puts your gate on the rider&apos;s live map and makes the ETA accurate.
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={useMyLocation} disabled={locating} type="button">
+              {locating ? <Loader2 className="h-3.5 w-3.5 anim-spin" /> : <LocateFixed className="h-3.5 w-3.5" />}
+              {locating ? "Locating…" : pin ? "Update pin" : "Use my location"}
+            </Button>
           </div>
-          <p className="mt-2 text-[10px] text-quiet">
-            Leave blank to use your address above. The rider will see this pin on their tracking map.
-          </p>
-        </details>
+
+          {locError && (
+            <p className="mt-2 rounded-(--radius-sm) bg-rose-50 px-2.5 py-2 text-[11px] font-semibold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+              {locError}
+            </p>
+          )}
+
+          {pin && (
+            <div className="mt-2">
+              <LiveMap dest={pin} label={address.trim() || "Your drop-off"} className="h-40" />
+              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="price text-[10px] text-quiet">
+                  Pin: {pin.lat.toFixed(5)}, {pin.lng.toFixed(5)}
+                </span>
+                <button
+                  type="button"
+                  onClick={clearPin}
+                  className="text-[10px] font-extrabold text-rose-600 underline underline-offset-2 dark:text-rose-400"
+                >
+                  Remove pin
+                </button>
+              </div>
+            </div>
+          )}
+
+          <details className="mt-2">
+            <summary className="cursor-pointer text-[10px] font-extrabold uppercase tracking-wider text-quiet">
+              Enter coordinates manually
+            </summary>
+            <div className="mt-2 grid grid-cols-2 gap-3">
+              <Field label="Latitude">
+                <input
+                  type="number"
+                  step="any"
+                  value={dropOffLat}
+                  onChange={(e) => setDropOffLat(e.target.value)}
+                  placeholder="-1.2921"
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Longitude">
+                <input
+                  type="number"
+                  step="any"
+                  value={dropOffLng}
+                  onChange={(e) => setDropOffLng(e.target.value)}
+                  placeholder="36.8219"
+                  className={inputCls}
+                />
+              </Field>
+            </div>
+          </details>
+        </div>
       </Card>
 
       {/* payment */}
@@ -456,6 +545,9 @@ export function CheckoutClient({
               <ReviewRow label="Full name" value={name.trim()} />
               <ReviewRow label="Phone" value={phone.trim()} />
               <ReviewRow label="Delivery address" value={address.trim()} />
+              {pin && (
+                <ReviewRow label="Drop-off pin" value={`${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}`} />
+              )}
               <ReviewRow label="Goods total" value={ksh(subtotal)} />
               <ReviewRow
                 label="Payment"

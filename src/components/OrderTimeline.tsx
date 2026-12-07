@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Phone, Bike, ArrowRight, Loader2 } from "lucide-react";
 import { FLOW_STEPS, STATUS_META, statusIndex, isTerminal, ksh, type FlowType } from "@/lib/utils";
 import { Confetti } from "./Confetti";
+import { OrderTracker } from "./OrderTracker";
 import { cn } from "@/lib/utils";
 
 export interface OrderData {
@@ -241,6 +242,12 @@ export function OrderTimeline({
             </div>
           )}
         </div>
+      )}
+
+      {/* The map mounts as soon as a rider is attached, so a customer who left
+          this page open does not need to reload to start tracking. */}
+      {data.rider && ["ready", "on_the_way", "delivered"].includes(data.status) && (
+        <OrderTracker orderId={data.id} token={token} />
       )}
 
       {/* items */}

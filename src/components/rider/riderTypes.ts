@@ -6,6 +6,9 @@ export interface RiderProfile {
   zoneName: string;
   isActive: boolean;
   jobsCount: number;
+  latitude?: string | null;
+  longitude?: string | null;
+  locationUpdatedAt?: string | null;
 }
 
 export interface RItem {
@@ -30,6 +33,8 @@ export interface RJob {
   customerName: string;
   customerPhone: string;
   address: string;
+  dropOffLat?: string | null;
+  dropOffLng?: string | null;
   notes: string;
   items: RItem[];
   itemCount: number;
@@ -53,6 +58,8 @@ export interface RPool {
   customerName: string;
   customerPhone: string;
   address: string;
+  dropOffLat?: string | null;
+  dropOffLng?: string | null;
   notes: string;
   items: RItem[];
   itemCount: number;

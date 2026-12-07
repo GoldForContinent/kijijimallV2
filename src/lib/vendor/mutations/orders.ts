@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { businessTypes, orderPayments, orders, riders, stores } from "@/db/schema";
 import { accrueOrderFee } from "@/lib/fees";
+import { notify, notifyByPhone } from "@/lib/notify";
 import { getInt } from "./validate";
 
 const ok = () => NextResponse.json({ ok: true });
@@ -40,6 +41,24 @@ export async function handleVendorOrderAction(
     if (to === "delivered" && o.riderId) {
       await db.update(riders).set({ jobsCount: sql`${riders.jobsCount} + 1` }).where(eq(riders.id, o.riderId));
     }
+
+    /* Keep the customer informed even if they closed the tracking page. */
+    const customerMessages: Partial<Record<StatusVal, { title: string; body: string }>> = {
+      accepted: { title: "Order accepted", body: `${store.name} accepted ${o.orderNo} and is packing it.` },
+      preparing: { title: "Order being prepared", body: `${store.name} is preparing ${o.orderNo}.` },
+      ready: { title: "Order packed", body: `${o.orderNo} is packed and waiting for a rider.` },
+      on_the_way: { title: "Rider on the way", body: `${o.orderNo} is on its way to you.` },
+      delivered: { title: "Order delivered", body: `${o.orderNo} was delivered. Asante for shopping on PataKaribu.` },
+      rejected: {
+        title: "Order rejected",
+        body: `${store.name} could not accept ${o.orderNo}. Please check your orders.`,
+      },
+    };
+    const message = customerMessages[to];
+    if (message && o.customerPhone) {
+      void notifyByPhone(o.customerPhone, message.title, message.body, `/order/${o.id}`);
+    }
+
     return ok();
   };
 
@@ -77,16 +96,30 @@ export async function handleVendorOrderAction(
       if (riderProvided && (!riderId || Number.isNaN(riderId))) {
         return NextResponse.json({ ok: false, error: "Pick a rider first" }, { status: 400 });
       }
+      let assigned: typeof riders.$inferSelect | null = null;
       if (riderId) {
         const [rider] = await db.select().from(riders).where(eq(riders.id, riderId));
         if (!rider) return NextResponse.json({ ok: false, error: "Rider not found" }, { status: 404 });
+        assigned = rider;
       }
-      return orderActions("ready", orderIdInput, () => (riderId ? { riderId } : {}), {
+      const result = await orderActions("ready", orderIdInput, () => (riderId ? { riderId } : {}), {
         from: ["accepted", "preparing"],
       });
+      if (assigned?.userId && result.status < 400) {
+        void notify(
+          assigned.userId,
+          "New delivery assigned",
+          `${store.name} assigned order ${orderIdInput} to you. Open Rider to start the trip.`,
+          "/rider"
+        );
+      }
+      return result;
     }
     case "pickup":
-      return orderActions("on_the_way", orderIdInput, undefined, { from: ["ready"] });
+      return orderActions("on_the_way", orderIdInput, undefined, {
+        from: ["ready"],
+        guard: (o) => (o.riderId ? null : "Assign a rider before marking this order as picked up."),
+      });
     case "deliver": {
       const result = await orderActions("delivered", orderIdInput, undefined, { from: ["on_the_way"] });
       if (result.status >= 400) return result;

@@ -6,7 +6,6 @@ import { db } from "@/db";
 import { orders, stores, riders } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { OrderTimeline } from "@/components/OrderTimeline";
-import { OrderTracker } from "@/components/OrderTracker";
 import { PageHero } from "@/components/PageHero";
 import { Notice } from "@/components/ui";
 import { ksh, STATUS_META } from "@/lib/utils";
@@ -139,10 +138,6 @@ export default async function OrderPage({
           {" · "}Deliver to: {order.address}
         </p>
       </div>
-
-      {order.riderId && (order.status === "on_the_way" || order.status === "delivered") && (
-        <OrderTracker orderId={order.id} token={token} />
-      )}
 
       <Notice icon={<ShieldCheck className="h-4 w-4" />} className="mt-4 mb-6">
         Only accept delivery when your rider enters the <strong>6-digit code</strong> shown above. This keeps your
