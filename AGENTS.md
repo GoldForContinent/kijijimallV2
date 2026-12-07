@@ -214,6 +214,19 @@ ssl: {
 
 ---
 
+## 🛰️ Live delivery tracking
+
+- Order path is `placed → accepted → preparing → ready → on_the_way → delivered`. A vendor can hand an order straight to a rider at **ready**, or leave it in the rider pool (`riderId` null) for the zone's riders to claim.
+- A vendor cannot mark an order **picked up / on the way** until a rider is assigned. All four vendor queues (`PackQueue`, `PharmacyDashboard`, `ReorderDashboard`, `KitchenRail`) hide the pickup button and show a "waiting for a rider" note instead.
+- Checkout captures the drop-off pin with **Use my current location** (`navigator.geolocation`), previews it on the shared map and validates the pair in the browser and again in `src/lib/orders/checkout.ts`. Bad or half-entered coordinates are dropped, never stored.
+- Riders share GPS from `/rider`. The preference is saved in `localStorage` (`km_rider_share`) and restored on load; `shareLocation` posts every ~8s while on duty, and the UI shows GPS errors, the last-sent time, and a banner when a delivery is running with sharing off.
+- `src/components/maps/LiveMap.tsx` is the one Leaflet map (OSM tiles with attribution, inline SVG markers, rider→drop-off line, recenter). It stops auto-panning once the user drags, and it renders an empty-state overlay when no coordinates exist yet.
+- The customer tracker (`src/components/OrderTracker.tsx`) is mounted by `OrderTimeline` as soon as `rider` is set on `ready`/`on_the_way`/`delivered`, so polling picks it up without a reload. It polls `/api/order/[id]/track?t=` every 5s, warns when the rider's last pin is over 2 minutes old, and shows distance, ETA, call-rider and the delivery code.
+- Rider job cards show the same map for active trips plus Call / WhatsApp / Google Maps navigation, a COD collection banner, and a large 6-digit code input for delivery confirmation.
+- Status changes write in-app notifications through `src/lib/notify.ts` for the customer and the assigned rider, so they hear about progress even with the tracking page closed.
+
+---
+
 ## 🎨 Shared page hero & category icons
 
 - `src/components/PageHero.tsx` renders the ink hero (orange/green radial wash + `hero-grain` texture) reused by Stores, Deals, Housing, Marketplace, Orders, Account, search, catalogue and county/zone pages. The homepage stays the design reference: paper grain on `body::before`, cream surfaces, ink bands and the `font-display` heading voice.
