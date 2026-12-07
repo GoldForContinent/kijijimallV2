@@ -26,8 +26,17 @@ export async function GET(
   const { store, error } = await resolveStore(slug);
   if (error) return NextResponse.json({ ok: false, error }, { status: 404 });
 
+  /* Reviews are public, but the reviewer's phone number is not. Select only
+     the fields the storefront renders so the API never returns contact data. */
   const reviews = await db
-    .select()
+    .select({
+      id: storeReviews.id,
+      customerName: storeReviews.customerName,
+      rating: storeReviews.rating,
+      comment: storeReviews.comment,
+      isVerified: storeReviews.isVerified,
+      createdAt: storeReviews.createdAt,
+    })
     .from(storeReviews)
     .where(and(eq(storeReviews.storeId, store.id), eq(storeReviews.isHidden, false)))
     .orderBy(desc(storeReviews.createdAt));
@@ -175,5 +184,17 @@ export async function POST(
   /* Keep the storefront rating in step with the reviews underneath it. */
   await recomputeStoreRating(store.id);
 
-  return NextResponse.json({ ok: true, review });
+  return NextResponse.json({
+    ok: true,
+    review: review
+      ? {
+          id: review.id,
+          customerName: review.customerName,
+          rating: review.rating,
+          comment: review.comment,
+          isVerified: review.isVerified,
+          createdAt: review.createdAt,
+        }
+      : null,
+  });
 }

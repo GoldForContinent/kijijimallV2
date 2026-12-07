@@ -51,7 +51,14 @@ export default async function StoreReviewsPage({
   if (!store) notFound();
 
   const reviews: Review[] = await db
-    .select()
+    .select({
+      id: storeReviews.id,
+      customerName: storeReviews.customerName,
+      rating: storeReviews.rating,
+      comment: storeReviews.comment,
+      isVerified: storeReviews.isVerified,
+      createdAt: storeReviews.createdAt,
+    })
     .from(storeReviews)
     .where(eq(storeReviews.storeId, store.id))
     .orderBy(desc(storeReviews.createdAt));
