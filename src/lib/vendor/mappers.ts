@@ -153,7 +153,7 @@ export function mapVendorFees(settlementRows: SettlementRow[]) {
 }
 
 export function mapVendorCategories(categories: CategoryRow[]) {
-  return categories.map((c) => ({ id: c.id, name: c.name }));
+  return categories.map((c) => ({ id: c.id, name: c.name, parentId: c.parentId ?? null }));
 }
 
 export function mapVendorRiders(riderRows: RiderRow[]) {

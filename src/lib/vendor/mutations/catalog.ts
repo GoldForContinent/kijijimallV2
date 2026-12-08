@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { deals, products, storeCategories, stores } from "@/db/schema";
 import { vendorFeeFor } from "./helpers";
@@ -128,9 +128,37 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
     case "categoryAdd": {
       const name = getTrimmedString(body, "name");
       if (name.length < 2) return NextResponse.json({ ok: false, error: "Give the section a name." }, { status: 400 });
-      const existing = await db.select().from(storeCategories).where(eq(storeCategories.storeId, store.id));
+
+      /* A section can be a top-level aisle or a shelf inside one aisle. */
+      let parentId: number | null = null;
+      if (body.parentId !== undefined && body.parentId !== null && body.parentId !== 0) {
+        const pid = getInt(body, "parentId");
+        const [parent] = await db
+          .select()
+          .from(storeCategories)
+          .where(and(eq(storeCategories.id, pid), eq(storeCategories.storeId, store.id)));
+        if (!parent)
+          return NextResponse.json({ ok: false, error: "Parent section not found" }, { status: 404 });
+        if (parent.parentId)
+          return NextResponse.json(
+            { ok: false, error: "Sections can only sit two levels deep." },
+            { status: 400 }
+          );
+        parentId = parent.id;
+      }
+
+      const existing = await db
+        .select()
+        .from(storeCategories)
+        .where(
+          and(
+            eq(storeCategories.storeId, store.id),
+            parentId ? eq(storeCategories.parentId, parentId) : isNull(storeCategories.parentId)
+          )
+        );
       await db.insert(storeCategories).values({
         storeId: store.id,
+        parentId,
         name,
         sortOrder: existing.length + 1,
       });
@@ -151,7 +179,16 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
       const [cat] = await db.select().from(storeCategories).where(eq(storeCategories.id, cid));
       if (!cat || cat.storeId !== store.id)
         return NextResponse.json({ ok: false, error: "Section not found" }, { status: 404 });
-      await db.update(products).set({ categoryId: null }).where(eq(products.categoryId, cid));
+
+      /* Deleting an aisle also removes its shelves, so release every product
+         that pointed at either level. The items stay on the shelf as
+         "uncategorised" rather than disappearing with the section. */
+      const children = await db
+        .select({ id: storeCategories.id })
+        .from(storeCategories)
+        .where(and(eq(storeCategories.storeId, store.id), eq(storeCategories.parentId, cid)));
+      const ids = [cid, ...children.map((c) => c.id)];
+      await db.update(products).set({ categoryId: null }).where(inArray(products.categoryId, ids));
       await db.delete(storeCategories).where(eq(storeCategories.id, cid));
       return ok();
     }
@@ -164,7 +201,12 @@ export async function handleVendorCatalogAction(action: string, store: Store, bo
       const siblings = await db
         .select()
         .from(storeCategories)
-        .where(eq(storeCategories.storeId, store.id))
+        .where(
+          and(
+            eq(storeCategories.storeId, store.id),
+            cat.parentId ? eq(storeCategories.parentId, cat.parentId) : isNull(storeCategories.parentId)
+          )
+        )
         .orderBy(asc(storeCategories.sortOrder), asc(storeCategories.id));
       const idx = siblings.findIndex((c) => c.id === cid);
       const swapWith = siblings[idx + dir];

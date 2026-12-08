@@ -6,6 +6,7 @@ import { cn, ksh } from "@/lib/utils";
 import { Button, Card, EmptyState, Field, Toast, inputCls } from "@/components/ui";
 import { StatusPill, OrderItems, NewOrderAlert } from "../VendorShell";
 import type { VData, VOrder, VProduct, Act } from "../shared";
+import { childCategories, rootCategories, rootIdFor } from "@/lib/store-categories";
 
 
 export function MenuTab({ data, act }: { data: VData; act: Act }) {
@@ -18,11 +19,12 @@ export function MenuTab({ data, act }: { data: VData; act: Act }) {
     setTimeout(() => setToast(null), 1800);
   };
 
-  const bySection = data.categories.map((c) => ({
+  const bySection = rootCategories(data.categories).map((c) => ({
     cat: c,
-    items: data.products.filter((p) => p.categoryId === c.id),
+    items: data.products.filter((p) => rootIdFor(data.categories, p.categoryId) === c.id),
   }));
   const uncategorised = data.products.filter((p) => !p.categoryId);
+  const menuSections = rootCategories(data.categories);
 
   return (
     <>
@@ -163,11 +165,17 @@ function AddDishForm({ data, act, onDone }: { data: VData; act: Act; onDone: () 
           className={cn(inputCls, "mt-0 sm:col-span-2")}
         />
         <select value={cat} onChange={(e) => setCat(Number(e.target.value))} className={cn(inputCls, "mt-0")}>
-          {data.categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
+          {rootCategories(data.categories).flatMap((root) => [
+            <option key={root.id} value={root.id}>
+              {root.name}
+            </option>,
+            ...childCategories(data.categories, root.id).map((child) => (
+              <option key={child.id} value={child.id}>
+                {"\u00a0\u00a0\u00a0— "}
+                {child.name}
+              </option>
+            )),
+          ])}
         </select>
         <Button type="submit" disabled={busy || name.trim().length < 2 || !price} full>
           Add to menu
@@ -274,11 +282,17 @@ function DishForm({
             <Field label="Section">
               <select value={cat} onChange={(e) => setCat(Number(e.target.value))} className={inputCls}>
                 <option value={0}>None</option>
-                {data.categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {rootCategories(data.categories).flatMap((root) => [
+                  <option key={root.id} value={root.id}>
+                    {root.name}
+                  </option>,
+                  ...childCategories(data.categories, root.id).map((child) => (
+                    <option key={child.id} value={child.id}>
+                      {"\u00a0\u00a0\u00a0— "}
+                      {child.name}
+                    </option>
+                  )),
+                ])}
               </select>
             </Field>
           </div>

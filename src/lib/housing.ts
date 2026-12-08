@@ -5,7 +5,12 @@ import { db } from "@/db";
 import { authEvents, housing, housingPhotos, zones } from "@/db/schema";
 import { MAX_HOUSE_PHOTOS } from "@/lib/housingPhotos";
 import { getSessionUser } from "@/lib/session";
-import { normaliseImageUrl } from "@/lib/imageValidation";
+import {
+  MAX_LISTING_IMAGE_BYTES,
+  normaliseImageUrl,
+  validateImageDataUrl,
+} from "@/lib/imageValidation";
+import { uploadListingImage } from "@/lib/supabase/storage";
 
 const PUBLIC_SUBMIT_WINDOW_MS = 60 * 60 * 1000;
 const MAX_HOUSING_SUBMITS_PER_IP = 10;
@@ -37,33 +42,69 @@ export async function submitHousingListing(body: Record<string, unknown>, ip: st
   }
 
   const title = String(body.title ?? "").trim();
+  const listingType = body.listingType === "stay" ? "stay" : "rent";
   const rent = Number(body.rent);
+  const nightlyRate = Number(body.nightlyRate);
   const phone = String(body.landlordPhone ?? "").trim();
 
   if (title.length < 3) return { ok: false as const, status: 400, error: "Give the listing a title." };
-  if (!Number.isFinite(rent) || rent <= 0) return { ok: false as const, status: 400, error: "Enter the monthly rent." };
+  if (listingType === "rent" && (!Number.isFinite(rent) || rent <= 0))
+    return { ok: false as const, status: 400, error: "Enter the monthly rent." };
+  if (listingType === "stay" && (!Number.isFinite(nightlyRate) || nightlyRate <= 0))
+    return { ok: false as const, status: 400, error: "Enter the nightly rate for a short stay." };
   if (phone.replace(/\D/g, "").length < 9)
     return { ok: false as const, status: 400, error: "A valid landlord phone number is required." };
 
-  const [zone] = await db.select().from(zones).where(eq(zones.isActive, true)).limit(1);
+  /* Respect the zone the landlord chose. Falling back to the first active zone
+     is only a last resort, never the default. */
+  let zone: typeof zones.$inferSelect | undefined;
+  const zoneIdNum = Number(body.zoneId);
+  if (Number.isInteger(zoneIdNum) && zoneIdNum > 0) {
+    [zone] = await db
+      .select()
+      .from(zones)
+      .where(and(eq(zones.id, zoneIdNum), eq(zones.isActive, true)));
+  }
+  if (!zone && typeof body.zoneSlug === "string" && body.zoneSlug.trim()) {
+    [zone] = await db
+      .select()
+      .from(zones)
+      .where(and(eq(zones.slug, body.zoneSlug.trim()), eq(zones.isActive, true)));
+  }
+  if (!zone) {
+    [zone] = await db.select().from(zones).where(eq(zones.isActive, true)).limit(1);
+  }
 
   /* A listing can carry a photo tour; `image` stays as the cover so older
-     cards and search results keep working. Only approved image hosts are
-     stored, so a listing cannot become a tracking pixel. */
+     cards and search results keep working. Link images are validated against
+     approved hosts; browser-resized photos are uploaded to Supabase Storage so
+     the database never stores a base64 blob. */
   const rawImages = Array.isArray(body.images) ? body.images : [];
-  const images = Array.from(
-    new Set(
-      rawImages
-        .map((x) => normaliseImageUrl(x))
-        .filter((x): x is string => Boolean(x))
-    )
-  ).slice(0, MAX_HOUSE_PHOTOS);
+  const images: string[] = [];
+  for (const raw of rawImages) {
+    if (typeof raw !== "string") continue;
+    if (raw.startsWith("data:")) {
+      const check = validateImageDataUrl(raw, MAX_LISTING_IMAGE_BYTES);
+      if (!check.ok) return { ok: false as const, status: 400, error: check.error };
+      try {
+        const uploaded = await uploadListingImage(raw);
+        images.push(uploaded.url);
+      } catch {
+        return { ok: false as const, status: 503, error: "Could not save that photo. Try again." };
+      }
+    } else {
+      const normalised = normaliseImageUrl(raw);
+      if (normalised) images.push(normalised);
+    }
+    if (images.length >= MAX_HOUSE_PHOTOS) break;
+  }
+  const uniqueImages = Array.from(new Set(images)).slice(0, MAX_HOUSE_PHOTOS);
   const rawLegacyImage = typeof body.image === "string" ? body.image.trim() : "";
   const legacyImage = rawLegacyImage ? normaliseImageUrl(rawLegacyImage) : null;
   if (rawLegacyImage && !legacyImage)
     return { ok: false as const, status: 400, error: "Use a valid cover photo link." };
-  const cover = images[0] ?? legacyImage;
-  const photos = images.length > 0 ? images : cover ? [cover] : [];
+  const cover = uniqueImages[0] ?? legacyImage;
+  const photos = uniqueImages.length > 0 ? uniqueImages : cover ? [cover] : [];
 
   const user = await getSessionUser();
   const [row] = await db
@@ -72,8 +113,16 @@ export async function submitHousingListing(body: Record<string, unknown>, ip: st
       title,
       description: String(body.description ?? "").trim().slice(0, 400) || null,
       image: cover,
-      rent: Math.round(rent),
-      deposit: Math.round(Number(body.deposit) || rent * 2),
+      listingType,
+      rent: listingType === "stay" ? 0 : Math.round(rent),
+      nightlyRate: listingType === "stay" ? Math.round(nightlyRate) : null,
+      minNights: Math.min(60, Math.max(1, Number(body.minNights) || 1)),
+      cleaningFee: Math.max(0, Math.min(100_000, Number(body.cleaningFee) || 0)),
+      maxGuests:
+        Number(body.maxGuests) > 0
+          ? Math.min(30, Math.max(1, Number(body.maxGuests)))
+          : null,
+      deposit: listingType === "stay" ? 0 : Math.round(Number(body.deposit) || rent * 2),
       bedrooms: Math.min(8, Math.max(1, Number(body.bedrooms) || 1)),
       bathrooms: Math.min(8, Math.max(1, Number(body.bathrooms) || 1)),
       amenities: Array.isArray(body.amenities) ? (body.amenities as string[]).slice(0, 12) : [],
@@ -82,6 +131,7 @@ export async function submitHousingListing(body: Record<string, unknown>, ip: st
       landlordName: String(body.landlordName ?? "Landlord").trim().slice(0, 60) || "Landlord",
       landlordPhone: phone,
       status: "pending",
+      isActive: true,
       manageToken: randomUUID().replace(/-/g, ""),
       landlordUserId: user?.id ?? null,
     })

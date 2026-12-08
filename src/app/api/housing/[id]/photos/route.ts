@@ -5,7 +5,12 @@ import { eq } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 import { MAX_HOUSE_PHOTOS } from "@/lib/housingPhotos";
 import { rejectCrossSite } from "@/lib/csrf";
-import { normaliseImageUrl } from "@/lib/imageValidation";
+import {
+  MAX_LISTING_IMAGE_BYTES,
+  normaliseImageUrl,
+  validateImageDataUrl,
+} from "@/lib/imageValidation";
+import { uploadListingImage } from "@/lib/supabase/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +56,26 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   for (const item of raw) {
     if (typeof item !== "object" || item === null) continue;
     const record = item as InputPhoto;
-    const image = normaliseImageUrl(record.image);
+    let image: string | null = null;
+
+    /* A photo picked from the landlord's phone arrives as a data URL. Upload
+       the bytes to Storage and store only the public URL. */
+    if (typeof record.image === "string" && record.image.startsWith("data:")) {
+      const check = validateImageDataUrl(record.image, MAX_LISTING_IMAGE_BYTES);
+      if (!check.ok)
+        return NextResponse.json({ ok: false, error: check.error }, { status: 400 });
+      try {
+        image = (await uploadListingImage(record.image)).url;
+      } catch {
+        return NextResponse.json(
+          { ok: false, error: "Could not save one of the photos. Try again." },
+          { status: 503 }
+        );
+      }
+    } else {
+      image = normaliseImageUrl(record.image);
+    }
+
     if (!image || seen.has(image)) continue;
     const caption =
       typeof record.caption === "string" ? record.caption.trim().slice(0, 80) : "";
@@ -88,5 +112,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       .where(eq(housing.id, housingId));
   });
 
-  return NextResponse.json({ ok: true, count: photos.length, cover: photos[0].image });
+  return NextResponse.json({
+    ok: true,
+    count: photos.length,
+    cover: photos[0].image,
+    photos,
+  });
 }

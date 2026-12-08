@@ -524,7 +524,7 @@ export function Header({ nav, zones, user, adminView }: HeaderProps) {
                       )}
                       {!isAdminUser && user.role === "landlord" && (
                         <Link
-                          href="/housing"
+                          href="/landlord"
                           onClick={() => setMenuOpen(false)}
                           className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-3 text-sm font-semibold transition hover:bg-surface"
                         >

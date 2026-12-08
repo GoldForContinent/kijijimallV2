@@ -10,6 +10,7 @@ import type { ProductOption } from "@/db/schema";
 import type { ShopProduct, StoreBase } from "./ShopFlow";
 import { Button, Field, Notice } from "../ui";
 import { SaveButton } from "../wishlist/SaveButton";
+import { childCategories, rootCategories, rootIdFor } from "@/lib/store-categories";
 
 export function MenuFlow({
   store,
@@ -17,21 +18,85 @@ export function MenuFlow({
   products,
 }: {
   store: StoreBase;
-  categories: { id: number; name: string }[];
+  categories: { id: number; name: string; parentId?: number | null }[];
   products: ShopProduct[];
 }) {
   const [active, setActive] = useState<ShopProduct | null>(null);
   const { showToast } = useCart();
 
   const groups = useMemo(() => {
-    const cats = categories.length > 0 ? categories : [{ id: -1, name: "Menu" }];
-    return cats
-      .map((c) => ({
-        cat: c,
-        items: products.filter((p) => (c.id === -1 ? !p.categoryId : p.categoryId === c.id)),
-      }))
+    if (categories.length === 0) {
+      return [{ root: { id: -1, name: "Menu" }, items: products, shelves: [] as { id: number; name: string }[], direct: products }];
+    }
+    return rootCategories(categories)
+      .map((root) => {
+        const items = products.filter((p) => rootIdFor(categories, p.categoryId) === root.id);
+        const shelves = childCategories(categories, root.id).map((s) => ({ id: s.id, name: s.name }));
+        const direct = items.filter((p) => !shelves.some((s) => s.id === p.categoryId));
+        return { root, items, shelves, direct };
+      })
       .filter((g) => g.items.length > 0);
   }, [categories, products]);
+
+  const renderItem = (p: ShopProduct) => {
+    const outOfStock = p.stock <= 0;
+    const lowStock = !outOfStock && p.stock <= 5;
+    return (
+      <div key={p.id} className="card card-hover flex w-full items-center gap-3.5 p-2.5">
+        <Link
+          href={`/store/${store.slug}/product/${p.id}`}
+          className="tap flex min-w-0 flex-1 items-center gap-3.5 text-left"
+          aria-label={`View ${p.name}`}
+        >
+          <div className="relative shrink-0">
+            <Img src={p.image} alt={p.name} className="h-18 w-18 rounded-(--radius-sm)" zoom />
+            {(outOfStock || lowStock) && (
+              <span className="absolute bottom-1 left-1 rounded-full bg-ink/75 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white backdrop-blur-sm">
+                {outOfStock ? "Out of stock" : `Only ${p.stock} left`}
+              </span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-bold">{p.name}</p>
+            {p.description && <p className="mt-0.5 line-clamp-2 text-xs text-quiet">{p.description}</p>}
+            <p className="price mt-1 text-sm font-extrabold">
+              {ksh(p.deal ? p.deal.price : p.price)}
+            </p>
+          </div>
+        </Link>
+        <div className="flex shrink-0 flex-col items-center gap-2">
+          <SaveButton
+            size="sm"
+            draft={{
+              kind: "product",
+              id: p.id,
+              title: p.name,
+              image: p.image,
+              price: p.deal ? p.deal.price : p.price,
+              subtitle: store.name,
+              storeId: store.id,
+              storeSlug: store.slug,
+              storeName: store.name,
+              minOrder: store.minOrder,
+            }}
+          />
+          <button
+            type="button"
+            disabled={outOfStock}
+            onClick={(e) => {
+              e.stopPropagation();
+              setActive(p);
+            }}
+            className="tap flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition hover:scale-105 disabled:scale-100 disabled:opacity-40"
+            style={{ background: "var(--km-primary)" }}
+            aria-label={outOfStock ? `${p.name} is out of stock` : `Add ${p.name} to cart`}
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div>
@@ -39,76 +104,38 @@ export function MenuFlow({
         Order once and the kitchen calls you when it&apos;s packed. Prep is about {store.prepMinutes} minutes.
       </Notice>
 
-      {groups.map(({ cat, items }) => (
-        <section key={cat.id} id={`category-${cat.id}`} className="mb-8 scroll-mt-28">
+      {groups.map(({ root, items, shelves, direct }) => (
+        <section key={root.id} id={`category-${root.id}`} className="mb-8 scroll-mt-28">
           <div className="mb-3.5 flex items-center gap-3">
-            <h3 className="font-display text-base font-extrabold">{cat.name}</h3>
+            <h3 className="font-display text-base font-extrabold">{root.name}</h3>
             <span className="h-px flex-1 bg-edge" />
             <span className="text-[11px] font-bold uppercase tracking-wider text-faint">
               {items.length} {items.length === 1 ? "dish" : "dishes"}
             </span>
           </div>
-          <div className="space-y-2.5">
-            {items.map((p) => {
-              const outOfStock = p.stock <= 0;
-              const lowStock = !outOfStock && p.stock <= 5;
-              return (
-                <div key={p.id} className="card card-hover flex w-full items-center gap-3.5 p-2.5">
-                  <Link
-                    href={`/store/${store.slug}/product/${p.id}`}
-                    className="tap flex min-w-0 flex-1 items-center gap-3.5 text-left"
-                    aria-label={`View ${p.name}`}
-                  >
-                    <div className="relative shrink-0">
-                      <Img src={p.image} alt={p.name} className="h-18 w-18 rounded-(--radius-sm)" zoom />
-                      {(outOfStock || lowStock) && (
-                        <span className="absolute bottom-1 left-1 rounded-full bg-ink/75 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white backdrop-blur-sm">
-                          {outOfStock ? "Out of stock" : `Only ${p.stock} left`}
-                        </span>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold">{p.name}</p>
-                      {p.description && <p className="mt-0.5 line-clamp-2 text-xs text-quiet">{p.description}</p>}
-                      <p className="price mt-1 text-sm font-extrabold">
-                        {ksh(p.deal ? p.deal.price : p.price)}
-                      </p>
-                    </div>
-                  </Link>
-                  <div className="flex shrink-0 flex-col items-center gap-2">
-                    <SaveButton
-                      size="sm"
-                      draft={{
-                        kind: "product",
-                        id: p.id,
-                        title: p.name,
-                        image: p.image,
-                        price: p.deal ? p.deal.price : p.price,
-                        subtitle: store.name,
-                        storeId: store.id,
-                        storeSlug: store.slug,
-                        storeName: store.name,
-                        minOrder: store.minOrder,
-                      }}
-                    />
-                    <button
-                      type="button"
-                      disabled={outOfStock}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActive(p);
-                      }}
-                      className="tap flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition hover:scale-105 disabled:scale-100 disabled:opacity-40"
-                      style={{ background: "var(--km-primary)" }}
-                      aria-label={outOfStock ? `${p.name} is out of stock` : `Add ${p.name} to cart`}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
+
+          {shelves.length === 0 ? (
+            <div className="space-y-2.5">{direct.map(renderItem)}</div>
+          ) : (
+            <div className="space-y-5">
+              {shelves.map((shelf) => {
+                const shelfItems = items.filter((p) => p.categoryId === shelf.id);
+                if (shelfItems.length === 0) return null;
+                return (
+                  <div key={shelf.id}>
+                    <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-quiet">{shelf.name}</p>
+                    <div className="space-y-2.5">{shelfItems.map(renderItem)}</div>
                   </div>
+                );
+              })}
+              {direct.length > 0 && (
+                <div>
+                  <p className="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-quiet">More {root.name}</p>
+                  <div className="space-y-2.5">{direct.map(renderItem)}</div>
                 </div>
-              );
-            })}
-          </div>
+              )}
+            </div>
+          )}
         </section>
       ))}
 

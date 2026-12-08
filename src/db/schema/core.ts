@@ -195,6 +195,12 @@ export const storeCategories = pgTable("store_categories", {
   storeId: integer("store_id")
     .references(() => stores.id, { onDelete: "cascade" })
     .notNull(),
+  /* A section can sit inside an aisle: "Drinks" → "Wines", "Spirits".
+     Null means a top-level aisle, so every existing row stays valid. The UI
+     keeps the tree two levels deep for now. */
+  parentId: integer("parent_id").references((): AnyPgColumn => storeCategories.id, {
+    onDelete: "cascade",
+  }),
   name: text("name").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
 });

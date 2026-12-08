@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, Minus, Search, Flame, PackageOpen } from "lucide-react";
+import { Plus, Minus, Search, Flame, PackageOpen, ChevronRight } from "lucide-react";
 import { useCart } from "../cart/CartContext";
 import { Img } from "../Img";
 import { ksh, discountPct } from "@/lib/utils";
 import { Chip, EmptyState, OverlayBadge } from "../ui";
 import { SaveButton } from "../wishlist/SaveButton";
+import { childCategories, rootCategories, rootIdFor } from "@/lib/store-categories";
 
 const detailHref = (storeSlug: string, id: number) => `/store/${storeSlug}/product/${id}`;
 
@@ -39,19 +40,32 @@ export function ShopFlow({
   products,
 }: {
   store: StoreBase;
-  categories: { id: number; name: string }[];
+  categories: { id: number; name: string; parentId?: number | null }[];
   products: ShopProduct[];
 }) {
   const [cat, setCat] = useState<number | "all">("all");
+  const [sub, setSub] = useState<number | "all">("all");
   const [q, setQ] = useState("");
   const { add, lines, setQty } = useCart();
 
+  const roots = useMemo(() => rootCategories(categories), [categories]);
+  const activeRoot = typeof cat === "number" ? roots.find((r) => r.id === cat) : undefined;
+  const shelves = activeRoot ? childCategories(categories, activeRoot.id) : [];
+  const searching = q.trim().length > 0;
+
   const visible = useMemo(() => {
     let list = products;
-    if (cat !== "all") list = list.filter((p) => p.categoryId === cat);
-    if (q.trim()) list = list.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
+    if (searching) {
+      list = list.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
+    } else if (cat !== "all") {
+      list = list.filter((p) => rootIdFor(categories, p.categoryId) === cat);
+      if (sub !== "all") list = list.filter((p) => p.categoryId === sub);
+    }
     return list;
-  }, [products, cat, q]);
+  }, [products, categories, cat, sub, q, searching]);
+
+  const productsInRoot = (rootId: number) =>
+    products.filter((p) => rootIdFor(categories, p.categoryId) === rootId);
 
   const lineFor = (p: ShopProduct) =>
     lines.find((l) => l.productId === p.id && (l.dealId ?? 0) === (p.deal?.id ?? 0));
@@ -69,29 +83,71 @@ export function ShopFlow({
       minOrder: store.minOrder,
     });
 
-  // Group products by category for section navigation
-  const productsByCategory = useMemo(() => {
-    const grouped: Record<number, ShopProduct[]> = {};
-    categories.forEach((c) => {
-      grouped[c.id] = products.filter((p) => p.categoryId === c.id);
-    });
-    return grouped;
-  }, [products, categories]);
+  const shouldShowCategories = cat === "all" && !searching;
+  const uncategorised = products.filter((p) => rootIdFor(categories, p.categoryId) === null);
 
-  const shouldShowCategories = cat === "all" && !q.trim();
+  const grid = (items: ShopProduct[]) => (
+    <div className="mt-4 grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-4">
+      {items.map((p) => (
+        <ProductCard key={p.id} product={p} store={store} lineFor={lineFor} addOne={addOne} setQty={setQty} />
+      ))}
+    </div>
+  );
 
   return (
     <div>
-      <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-4">
-        <Chip active={cat === "all"} onClick={() => setCat("all")}>
+      <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-3">
+        <Chip
+          active={cat === "all" && sub === "all"}
+          onClick={() => {
+            setCat("all");
+            setSub("all");
+          }}
+        >
           All items
         </Chip>
-        {categories.map((c) => (
-          <Chip key={c.id} active={cat === c.id} onClick={() => setCat(c.id)}>
+        {roots.map((c) => (
+          <Chip
+            key={c.id}
+            active={cat === c.id}
+            onClick={() => {
+              setCat(c.id);
+              setSub("all");
+            }}
+          >
             {c.name}
           </Chip>
         ))}
       </div>
+
+      {/* Shelves inside the selected aisle. A shop without shelves never sees this row. */}
+      {activeRoot && shelves.length > 0 && !searching && (
+        <div className="no-scrollbar -mx-4 mb-3 flex items-center gap-2 overflow-x-auto border-y border-edge/70 bg-surface2/60 px-4 py-2.5">
+          <button
+            type="button"
+            onClick={() => setSub("all")}
+            className={`tap shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+              sub === "all" ? "text-white" : "text-body/70 hover:bg-mist"
+            }`}
+            style={sub === "all" ? { background: "var(--km-primary)" } : undefined}
+          >
+            All {activeRoot.name}
+          </button>
+          {shelves.map((shelf) => (
+            <button
+              key={shelf.id}
+              type="button"
+              onClick={() => setSub(shelf.id)}
+              className={`tap shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition ${
+                sub === shelf.id ? "text-white" : "text-body/70 hover:bg-mist"
+              }`}
+              style={sub === shelf.id ? { background: "var(--km-primary)" } : undefined}
+            >
+              {shelf.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="group relative mb-5 max-w-sm">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint transition group-focus-within:text-(--km-primary)" />
@@ -111,30 +167,86 @@ export function ShopFlow({
           sub="Try another category, or clear the search to see everything in this store."
         />
       ) : shouldShowCategories ? (
-        // Show categories as sections when viewing all
-        <div className="space-y-8">
-          {categories.map((category) => {
-            const categoryProducts = productsByCategory[category.id] || [];
-            if (categoryProducts.length === 0) return null;
+        <div className="space-y-9">
+          {roots.map((root) => {
+            const items = productsInRoot(root.id);
+            if (items.length === 0) return null;
+            const rootShelves = childCategories(categories, root.id);
+            const directItems = items.filter((p) => p.categoryId === root.id || !rootShelves.some((s) => s.id === p.categoryId));
 
             return (
-              <section key={category.id} id={`category-${category.id}`}>
-                <h3 className="font-display text-lg font-extrabold">{category.name}</h3>
-                <div className="mt-4 grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-4">
-                  {categoryProducts.map((p) => (
-                    <ProductCard key={p.id} product={p} store={store} lineFor={lineFor} addOne={addOne} setQty={setQty} />
-                  ))}
+              <section key={root.id} id={`category-${root.id}`} className="scroll-mt-28">
+                <div className="flex items-center gap-2.5">
+                  <h3 className="font-display text-lg font-extrabold">{root.name}</h3>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-faint">
+                    {items.length} item{items.length === 1 ? "" : "s"}
+                  </span>
+                  {rootShelves.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setCat(root.id)}
+                      className="tap ml-auto flex items-center gap-0.5 text-[11px] font-extrabold text-quiet transition hover:text-body"
+                    >
+                      Browse shelves <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
+
+                {rootShelves.length === 0 ? (
+                  grid(items)
+                ) : (
+                  <div className="mt-2 space-y-5">
+                    {rootShelves.map((shelf) => {
+                      const shelfItems = items.filter((p) => p.categoryId === shelf.id);
+                      if (shelfItems.length === 0) return null;
+                      return (
+                        <div key={shelf.id}>
+                          <div className="flex items-center gap-2 border-b border-edge/70 pb-1.5">
+                            <p className="text-xs font-extrabold uppercase tracking-wider text-quiet">{shelf.name}</p>
+                            <span className="text-[10px] font-bold text-faint">{shelfItems.length}</span>
+                          </div>
+                          {grid(shelfItems)}
+                        </div>
+                      );
+                    })}
+                    {directItems.length > 0 && (
+                      <div>
+                        {rootShelves.length > 0 && (
+                          <div className="flex items-center gap-2 border-b border-edge/70 pb-1.5">
+                            <p className="text-xs font-extrabold uppercase tracking-wider text-quiet">More in {root.name}</p>
+                          </div>
+                        )}
+                        {grid(directItems)}
+                      </div>
+                    )}
+                  </div>
+                )}
               </section>
             );
           })}
+
+          {uncategorised.length > 0 && (
+            <section>
+              <div className="flex items-center gap-2 border-b border-edge/70 pb-1.5">
+                <h3 className="font-display text-lg font-extrabold">More items</h3>
+              </div>
+              {grid(uncategorised)}
+            </section>
+          )}
         </div>
       ) : (
-        // Show filtered products in grid
-        <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 lg:grid-cols-4">
-          {visible.map((p) => (
-            <ProductCard key={p.id} product={p} store={store} lineFor={lineFor} addOne={addOne} setQty={setQty} />
-          ))}
+        <div>
+          {activeRoot && !searching && (
+            <div className="flex flex-wrap items-baseline gap-2">
+              <h3 className="font-display text-lg font-extrabold">
+                {sub === "all" ? activeRoot.name : shelves.find((s) => s.id === sub)?.name ?? activeRoot.name}
+              </h3>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-faint">
+                {visible.length} item{visible.length === 1 ? "" : "s"}
+              </span>
+            </div>
+          )}
+          {grid(visible)}
         </div>
       )}
     </div>

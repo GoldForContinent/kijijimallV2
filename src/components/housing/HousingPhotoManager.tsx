@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, Loader2, Plus, Save, Trash2 } from "lucide-react";
+import { Camera, ChevronDown, ChevronUp, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { Button, Toast } from "../ui";
 import { HOUSE_PHOTO_LIBRARY, MAX_HOUSE_PHOTOS } from "@/lib/housingPhotos";
 import { cn } from "@/lib/utils";
@@ -28,6 +28,8 @@ export function HousingPhotoManager({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
   const dirty = JSON.stringify(photos) !== savedState;
@@ -53,6 +55,27 @@ export function HousingPhotoManager({
   const setCaption = (index: number, caption: string) =>
     setPhotos((prev) => prev.map((p, i) => (i === index ? { ...p, caption } : p)));
 
+  /* Photos picked from this device are shrunk before they travel to the API,
+     then uploaded to Storage when the tour is saved. */
+  const addFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setPhotoBusy(true);
+    setErr(null);
+    try {
+      const next = [...photos];
+      for (const file of Array.from(files)) {
+        if (next.length >= MAX_HOUSE_PHOTOS) break;
+        next.push({ image: await preparePhoto(file), caption: "" });
+      }
+      setPhotos(next);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setPhotoBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
   const save = async () => {
     if (photos.length === 0) return setErr("Keep at least one photo.");
     setBusy(true);
@@ -74,10 +97,20 @@ export function HousingPhotoManager({
         setErr(data?.error ?? "Could not save. Try again.");
         return;
       }
-      const cleaned = photos.map((p) => ({
-        image: p.image,
-        caption: (p.caption ?? "").trim() || null,
-      }));
+      const returned: unknown = data?.photos;
+      const cleaned: ManagedPhoto[] =
+        Array.isArray(returned) && returned.length > 0
+          ? returned.map((item) => {
+              const row = item as { image?: unknown; caption?: unknown };
+              return {
+                image: typeof row.image === "string" ? row.image : "",
+                caption: typeof row.caption === "string" ? row.caption : null,
+              };
+            }).filter((p) => p.image)
+          : photos.map((p) => ({
+              image: p.image,
+              caption: (p.caption ?? "").trim() || null,
+            }));
       setPhotos(cleaned);
       setSavedState(JSON.stringify(cleaned));
       setToast("Photo tour saved. The public listing is updated.");
@@ -210,6 +243,25 @@ export function HousingPhotoManager({
               </button>
             );
           })}
+          {photos.length < MAX_HOUSE_PHOTOS && (
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={photoBusy}
+              className="tap flex h-full min-h-24 flex-col items-center justify-center gap-1 rounded-(--radius-sm) border border-dashed border-edge bg-surface px-2 text-[10px] font-extrabold text-quiet transition hover:border-(--km-primary)/50"
+            >
+              {photoBusy ? <Loader2 className="anim-spin h-4 w-4" /> : <Camera className="h-4 w-4" />}
+              Upload from this device
+            </button>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => addFiles(e.target.files)}
+          />
         </div>
         {photos.length >= MAX_HOUSE_PHOTOS && (
           <p className="mt-2 text-[11px] font-semibold text-quiet">
@@ -233,4 +285,55 @@ export function HousingPhotoManager({
       {toast && <Toast wide>{toast}</Toast>}
     </div>
   );
+}
+
+/* ---------------- device photo prep ---------------- */
+
+function loadImage(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("That file could not be read as a photo."));
+    };
+    img.src = objectUrl;
+  });
+}
+
+async function preparePhoto(file: File): Promise<string> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Choose a JPG, PNG or WebP photo.");
+  }
+  if (file.size > 15 * 1024 * 1024) throw new Error("That photo is too large. Choose one under 15MB.");
+
+  const image = await loadImage(file);
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  if (!width || !height) throw new Error("That file could not be read as a photo.");
+
+  let maxSide = 1500;
+  let quality = 0.82;
+  let dataUrl = "";
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const scale = Math.min(1, maxSide / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not prepare that photo.");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    dataUrl = canvas.toDataURL("image/jpeg", quality);
+    const bytes = Math.floor((dataUrl.length - "data:image/jpeg;base64,".length) * 0.75);
+    if (bytes <= 1_200_000) break;
+    if (quality > 0.6) quality = Math.max(0.6, quality - 0.08);
+    else maxSide = Math.max(900, maxSide - 200);
+  }
+  return dataUrl;
 }

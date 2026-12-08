@@ -41,9 +41,9 @@ const ROLE_INFO: Record<string, { title: string; sub: string; icon: React.ReactN
   },
   landlord: {
     title: "Landlord",
-    sub: "Your properties, viewings and photo tours",
+    sub: "Your properties, viewings and stay bookings",
     icon: <Home className="h-5 w-5" />,
-    go: "/account",
+    go: "/landlord",
   },
 };
 

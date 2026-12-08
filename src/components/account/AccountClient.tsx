@@ -242,7 +242,7 @@ export function AccountClient({
               ))}
               {(user.role === "vendor" || user.role === "landlord") && (
                 <Link
-                  href={user.role === "vendor" ? "/vendor" : "/housing"}
+                  href={user.role === "vendor" ? "/vendor" : "/landlord"}
                   onClick={closeDrawer}
                   className="tap flex w-full items-center gap-3 rounded-(--radius-md) px-3 py-2.5 text-sm font-bold transition hover:bg-surface"
                 >

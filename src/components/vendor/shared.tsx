@@ -106,7 +106,7 @@ export interface VConsult {
 export interface VData {
   store: VStore;
   orders: VOrder[];
-  categories: { id: number; name: string }[];
+  categories: { id: number; name: string; parentId?: number | null }[];
   products: VProduct[];
   deals: {
     id: number;

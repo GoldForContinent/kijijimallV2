@@ -193,8 +193,11 @@ export function CatalogTab({ data, act }: { data: AData; act: (a: string, p?: Re
               value={typeForm.starterCategories}
               onChange={(e) => setType("starterCategories", e.target.value)}
               className={inputCls}
-              placeholder="Beef, Goat, Chicken"
+              placeholder="Beef, Goat, Chicken — or Drinks > Wine, Drinks > Beer"
             />
+            <p className="mt-1.5 text-[11px] leading-relaxed text-quiet">
+              Write <b>Aisle &gt; Shelf</b> to seed a two-level shop. A plain name stays a top-level aisle.
+            </p>
           </Field>
           <Field label="Business type icon" className="sm:col-span-2">
             <div className="mt-1.5 flex flex-col gap-2.5 rounded-(--radius-md) border border-edge bg-surface2 p-2.5">

@@ -5,12 +5,14 @@ import { db } from "@/db";
 import { authEvents, housing, viewingRequests } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { rejectCrossSite } from "@/lib/csrf";
+import { notify } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
 const VIEWING_WINDOW_MS = 60 * 60 * 1000;
 const MAX_VIEWINGS_PER_IP = 10;
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function tooManyViewingRequests(ip: string | null): Promise<boolean> {
   if (!ip) return false;
@@ -58,14 +60,44 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (phone.replace(/\D/g, "").length < 9)
     return NextResponse.json({ ok: false, error: "Enter a valid phone number." }, { status: 400 });
 
+  const kind = house.listingType === "stay" ? "booking" : "viewing";
+  let checkIn: string | null = null;
+  let checkOut: string | null = null;
+  let guests: number | null = null;
+
+  if (kind === "booking") {
+    checkIn = String(body.checkIn ?? "").trim();
+    checkOut = String(body.checkOut ?? "").trim();
+    if (!ISO_DATE.test(checkIn) || !ISO_DATE.test(checkOut))
+      return NextResponse.json({ ok: false, error: "Choose your check-in and check-out dates." }, { status: 400 });
+    if (checkOut <= checkIn)
+      return NextResponse.json({ ok: false, error: "Check-out must be after check-in." }, { status: 400 });
+    guests = Math.max(1, Math.min(30, Number(body.guests) || 1));
+  }
+
   await db.insert(viewingRequests).values({
     housingId: house.id,
+    kind,
     name,
     phone,
     preferredDate: String(body.preferredDate ?? "").trim().slice(0, 60) || null,
+    checkIn,
+    checkOut,
+    guests,
     message: String(body.message ?? "").trim().slice(0, 300) || null,
     status: "new",
   });
+
+  /* Tell the landlord / host straight away, so the request does not sit in
+     the console until someone happens to open it. */
+  if (house.landlordUserId) {
+    await notify(
+      house.landlordUserId,
+      kind === "booking" ? "New stay request" : "New viewing request",
+      `${name} · ${house.title}`,
+      "/landlord?tab=viewings"
+    );
+  }
 
   await recordViewingRequest(ip);
   return NextResponse.json({ ok: true });

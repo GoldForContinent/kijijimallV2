@@ -9,7 +9,17 @@ export const CATALOGUE: CatalogueEntry[] = [
     flowType: "shop",
     group: "shop",
     blurb: "Groceries, drinks and household essentials.",
-    starterCategories: ["Groceries", "Drinks", "Household", "Personal Care"],
+    starterCategories: [
+      "Groceries > Staples",
+      "Groceries > Snacks",
+      "Groceries > Fresh",
+      "Drinks > Soda & water",
+      "Drinks > Beers",
+      "Drinks > Wines & spirits",
+      "Household > Cleaning",
+      "Household > Baby & paper",
+      "Personal Care",
+    ],
   },
   {
     name: "Duka / kiosk",
@@ -18,7 +28,7 @@ export const CATALOGUE: CatalogueEntry[] = [
     flowType: "shop",
     group: "shop",
     blurb: "Corner-shop staples at kiosk prices.",
-    starterCategories: ["Snacks", "Drinks", "Household"],
+    starterCategories: ["Snacks", "Drinks > Soda", "Drinks > Beers", "Household"],
   },
   {
     name: "Bakery",
@@ -63,7 +73,7 @@ export const CATALOGUE: CatalogueEntry[] = [
     flowType: "shop",
     group: "shop",
     blurb: "Bottled water, sodas and juices.",
-    starterCategories: ["Water", "Sodas", "Juices"],
+    starterCategories: ["Water > Bottled", "Water > Dispensers", "Sodas", "Juices"],
   },
   {
     name: "Hardware",
@@ -164,7 +174,7 @@ export const CATALOGUE: CatalogueEntry[] = [
     flowType: "menu",
     group: "food",
     blurb: "A full kitchen with a seated menu.",
-    starterCategories: ["Starters", "Mains", "Drinks"],
+    starterCategories: ["Starters", "Mains", "Drinks > Soda", "Drinks > Hot drinks"],
   },
   {
     name: "Café & coffee",

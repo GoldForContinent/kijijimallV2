@@ -11,6 +11,7 @@ import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/sup
 import { recordEmailSent, tooManyEmails } from "@/lib/auth-core/email-throttle";
 import { safeNextPath } from "@/lib/auth-core/redirect";
 import { appOrigin } from "@/lib/auth-core/origin";
+import { expandStarterCategories } from "@/lib/store-categories";
 
 export const dynamic = "force-dynamic";
 
@@ -193,7 +194,6 @@ export async function POST(req: Request) {
   if (accountType === "business") {
     const slug = (body.businessTypeSlug ?? "").trim().toLowerCase();
     if (!slug) return bad("Pick what kind of business you run.");
-    if (storeName.length < 2) return bad("Give your business a name.");
 
     const [bt] = await db
       .select()
@@ -201,6 +201,10 @@ export async function POST(req: Request) {
       .where(and(eq(businessTypes.slug, slug), eq(businessTypes.isActive, true)));
     if (!bt) return bad("That business type isn't available right now.", 409);
     businessType = bt;
+
+    /* A landlord/host has no shop counter, so a store name is optional there. */
+    if (bt.flowType !== "housing" && storeName.length < 2)
+      return bad("Give your business a name.");
 
     if (body.zoneSlug) {
       [zone] = await db.select().from(zones).where(eq(zones.slug, body.zoneSlug));
@@ -229,7 +233,14 @@ export async function POST(req: Request) {
         sex,
         dateOfBirth,
         passwordHash: hashPassword(password),
-        role: accountType === "business" ? "vendor" : "customer",
+        /* Picking the landlord/host trade opens the property console, not a
+           shop counter. Everyone else who runs a business gets a vendor store. */
+        role:
+          accountType === "business"
+            ? businessType?.flowType === "housing"
+              ? "landlord"
+              : "vendor"
+            : "customer",
       })
       .returning();
   } catch (e) {
@@ -242,7 +253,7 @@ export async function POST(req: Request) {
 
   let createdStore: typeof stores.$inferSelect | undefined;
 
-  if (accountType === "business" && businessType && zone) {
+  if (accountType === "business" && businessType && zone && businessType.flowType !== "housing") {
     /* unique slug: base, then base-2, base-3 … */
     const base = slugify(storeName) || "store";
     const clash = await db
@@ -268,16 +279,34 @@ export async function POST(req: Request) {
       .returning();
 
     /* Seed the store with the admin-configured starter categories so the
-       dashboard is never an empty shell on first login. */
-    const starterCategories = businessType.starterCategories ?? [];
-    if (starterCategories.length > 0) {
-      await db.insert(storeCategories).values(
-        starterCategories.map((cat, i) => ({
-          storeId: createdStore!.id,
-          name: cat,
-          sortOrder: i + 1,
-        }))
-      );
+       dashboard is never an empty shell on first login. A starter written as
+       "Drinks > Wines" becomes a shelf inside the Drinks aisle. */
+    const starterRows = expandStarterCategories(businessType.starterCategories);
+    if (starterRows.length > 0) {
+      const roots = starterRows.filter((r) => !r.parentName);
+      const insertedRoots = await db
+        .insert(storeCategories)
+        .values(
+          roots.map((r) => ({
+            storeId: createdStore!.id,
+            name: r.name,
+            sortOrder: r.sortOrder,
+          }))
+        )
+        .returning();
+      const rootIdByName = new Map(insertedRoots.map((r) => [r.name, r.id]));
+
+      const children = starterRows.filter((r) => r.parentName);
+      if (children.length > 0) {
+        await db.insert(storeCategories).values(
+          children.map((r) => ({
+            storeId: createdStore!.id,
+            parentId: rootIdByName.get(r.parentName!) ?? null,
+            name: r.name,
+            sortOrder: r.sortOrder,
+          }))
+        );
+      }
     }
 
     await db.update(users).set({ storeId: createdStore.id }).where(eq(users.id, user.id));
@@ -289,7 +318,14 @@ export async function POST(req: Request) {
      shopper to checkout when they came from there. There is no silent legacy
      bypass: if Auth cannot send the confirmation, no usable account is left
      behind. Existing legacy accounts keep their password path at login. */
-  const nextPath = safeNextPath(body.next);
+  const nextPath = safeNextPath(
+    body.next,
+    businessType?.flowType === "housing"
+      ? "/landlord"
+      : accountType === "business"
+        ? "/vendor"
+        : "/account"
+  );
   const origin = appOrigin(req);
   let authUserId: string;
 

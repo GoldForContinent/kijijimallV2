@@ -7,6 +7,7 @@ import { Button, Card, EmptyState, Field, Toast, inputCls } from "@/components/u
 import { StatusPill, OrderItems } from "../VendorShell";
 import type { VData, VOrder, VProduct, Act } from "../shared";
 import { isActive } from "../shared";
+import { childCategories, rootCategories, rootIdFor } from "@/lib/store-categories";
 
 
 export function ShelfTab({ data, act }: { data: VData; act: Act }) {
@@ -16,9 +17,10 @@ export function ShelfTab({ data, act }: { data: VData; act: Act }) {
   const [editing, setEditing] = useState<VProduct | null>(null);
   const [adding, setAdding] = useState(false);
 
+  const roots = rootCategories(data.categories);
   const list = data.products.filter(
     (p) =>
-      (cat === "all" || p.categoryId === cat) &&
+      (cat === "all" || rootIdFor(data.categories, p.categoryId) === cat) &&
       (!q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase()))
   );
 
@@ -60,8 +62,8 @@ export function ShelfTab({ data, act }: { data: VData; act: Act }) {
         >
           All {data.products.length}
         </button>
-        {data.categories.map((c) => {
-          const n = data.products.filter((p) => p.categoryId === c.id).length;
+        {roots.map((c) => {
+          const n = data.products.filter((p) => rootIdFor(data.categories, p.categoryId) === c.id).length;
           return (
             <button
               key={c.id}
@@ -221,11 +223,17 @@ function AddItemForm({
           className={cn(inputCls, "price mt-0")}
         />
         <select value={cat} onChange={(e) => setCat(Number(e.target.value))} className={cn(inputCls, "col-span-2 mt-0 sm:col-span-3")}>
-          {data.categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
+          {rootCategories(data.categories).flatMap((root) => [
+            <option key={root.id} value={root.id}>
+              {root.name}
+            </option>,
+            ...childCategories(data.categories, root.id).map((child) => (
+              <option key={child.id} value={child.id}>
+                {"\u00a0\u00a0\u00a0— "}
+                {child.name}
+              </option>
+            )),
+          ])}
         </select>
         <Button type="submit" disabled={busy || name.trim().length < 2 || !price} full>
           Add
@@ -313,11 +321,17 @@ function EditItemForm({
             <Field label="Shelf">
               <select value={cat} onChange={(e) => setCat(Number(e.target.value))} className={inputCls}>
                 <option value={0}>None</option>
-                {data.categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {rootCategories(data.categories).flatMap((root) => [
+                  <option key={root.id} value={root.id}>
+                    {root.name}
+                  </option>,
+                  ...childCategories(data.categories, root.id).map((child) => (
+                    <option key={child.id} value={child.id}>
+                      {"\u00a0\u00a0\u00a0— "}
+                      {child.name}
+                    </option>
+                  )),
+                ])}
               </select>
             </Field>
           </div>

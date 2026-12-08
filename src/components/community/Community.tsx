@@ -17,13 +17,14 @@ import {
   Bath,
   Camera,
   ArrowRight,
+  Building2,
 } from "lucide-react";
 import { Img } from "../Img";
 import { MarketplaceListingCard } from "@/components/marketplace/MarketplaceListingCard";
 import { PageHero } from "@/components/PageHero";
 import { SaveButton } from "../wishlist/SaveButton";
 import { ksh, timeAgo, cn } from "@/lib/utils";
-import { HOUSE_PHOTO_LIBRARY, MAX_HOUSE_PHOTOS_ON_POST } from "@/lib/housingPhotos";
+import { MAX_HOUSE_PHOTOS_ON_POST } from "@/lib/housingPhotos";
 import { LISTING_PHOTO_TARGET_BYTES, MAX_LISTING_PHOTOS } from "@/lib/listingPhotoLimits";
 import type { MarketplaceCategoryOption } from "@/lib/marketplace-taxonomy-core";
 import {
@@ -67,7 +68,11 @@ export interface House {
   title: string;
   description: string | null;
   image: string | null;
+  listingType?: "rent" | "stay";
   rent: number;
+  nightlyRate?: number | null;
+  minNights?: number;
+  maxGuests?: number | null;
   deposit: number;
   bedrooms: number;
   bathrooms: number;
@@ -660,6 +665,8 @@ export function PostForm({
 /* ---------------- housing ---------------- */
 
 export function HouseCard({ h, link = true, compact = false }: { h: House; link?: boolean; compact?: boolean }) {
+  const stay = h.listingType === "stay";
+  const price = stay ? h.nightlyRate ?? 0 : h.rent;
   const inner = (
     <Card as="article" hover className="anim-fade-up group flex h-full flex-col overflow-hidden">
       <div className="relative">
@@ -670,6 +677,14 @@ export function HouseCard({ h, link = true, compact = false }: { h: House; link?
             style={{ color: "var(--km-primary)" }}
           >
             <BadgeCheck className="h-3 w-3" /> {compact ? "Verified" : "Verified by PataKaribu"}
+          </span>
+        )}
+        {stay && (
+          <span
+            className="absolute right-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-extrabold text-white shadow-sm"
+            style={{ background: "var(--km-accent)" }}
+          >
+            Short stay
           </span>
         )}
         {h.photoCount > 0 && (
@@ -699,16 +714,22 @@ export function HouseCard({ h, link = true, compact = false }: { h: House; link?
             <Badge tone="neutral">
               <Bath className="h-3 w-3" /> {h.bathrooms} bath
             </Badge>
-            <Badge tone="neutral">Deposit {ksh(h.deposit)}</Badge>
+            {stay ? (
+              <Badge tone="neutral">
+                {h.minNights && h.minNights > 1 ? `${h.minNights} night min` : "Nightly"}
+              </Badge>
+            ) : (
+              <Badge tone="neutral">Deposit {ksh(h.deposit)}</Badge>
+            )}
           </div>
         )}
         <div className={compact ? "mt-auto flex flex-wrap items-center justify-between gap-2 pt-2.5" : "mt-auto flex items-center justify-between pt-4"}>
           <span className={compact ? "price font-display text-base font-extrabold" : "price font-display text-lg font-extrabold"}>
-            {ksh(h.rent)}
-            <span className="text-xs font-bold text-quiet">/mo</span>
+            {ksh(price)}
+            <span className="text-xs font-bold text-quiet">{stay ? "/night" : "/mo"}</span>
           </span>
           <span className="flex items-center gap-1 text-[11px] font-extrabold sm:text-xs" style={{ color: "var(--km-accent)" }}>
-            <span className="hidden sm:inline">Request viewing</span>
+            <span className="hidden sm:inline">{stay ? "Book stay" : "Request viewing"}</span>
             <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
           </span>
         </div>
@@ -727,7 +748,7 @@ export function HouseCard({ h, link = true, compact = false }: { h: House; link?
             id: h.id,
             title: h.title,
             image: h.image ?? undefined,
-            price: h.rent,
+            price: h.listingType === "stay" ? h.nightlyRate ?? 0 : h.rent,
             subtitle: `${h.bedrooms} bed · ${h.address}`,
             landlordName: h.landlordName,
             landlordPhone: h.landlordPhone,
@@ -745,9 +766,18 @@ export function HouseCard({ h, link = true, compact = false }: { h: House; link?
   );
 }
 
-export function HousingClient({ initial }: { initial: House[] }) {
+export function HousingClient({
+  initial,
+  zones = [],
+  isLandlord = false,
+}: {
+  initial: House[];
+  zones?: { id: number; name: string }[];
+  isLandlord?: boolean;
+}) {
   const [houses, setHouses] = useState(initial);
   const [showForm, setShowForm] = useState(false);
+  const [kind, setKind] = useState<"all" | "rent" | "stay">("all");
   const [toast, setToast] = useState<string | null>(null);
   const [posted, setPosted] = useState<{ id: number; title: string; manageUrl: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -774,21 +804,28 @@ export function HousingClient({ initial }: { initial: House[] }) {
         eyebrow="Verified rentals"
         icon={<ShieldCheck className="h-3 w-3" />}
         title="Houses in your zone"
-        sub="Every listing is physically checked by PataKaribu before it goes live. No agent fees, no surprises."
+        sub="Verified monthly rentals and Airbnb-style short stays. Every listing is physically checked by PataKaribu before it goes live."
         meta={[
           { icon: <BadgeCheck className="h-3.5 w-3.5" />, label: "Physically verified" },
           { icon: <MapPin className="h-3.5 w-3.5" />, label: "Your zone" },
         ]}
         action={
-          <Button onClick={() => setShowForm(!showForm)} size="lg" variant={showForm ? "outline" : "accent"}>
-            {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {showForm ? "Close" : "List a property"}
-          </Button>
+          isLandlord ? (
+            <Button href="/landlord" size="lg" variant="accent">
+              <Building2 className="h-4 w-4" /> Open landlord console
+            </Button>
+          ) : (
+            <Button onClick={() => setShowForm(!showForm)} size="lg" variant={showForm ? "outline" : "accent"}>
+              {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              {showForm ? "Close" : "List a property"}
+            </Button>
+          )
         }
       />
 
-      {showForm && (
+      {showForm && !isLandlord && (
         <HousingForm
+          zones={zones}
           onSubmitted={(h, manageToken) => {
             setShowForm(false);
             setHouses((prev) => [...prev, { ...h, isVerified: false }]);
@@ -844,8 +881,34 @@ export function HousingClient({ initial }: { initial: House[] }) {
         </div>
       )}
 
-      <div className="mt-7 grid gap-4 pb-6 sm:grid-cols-2 lg:grid-cols-3">
-        {houses.map((h) => (
+      <div className="mt-7 flex flex-wrap items-center gap-2">
+        {(
+          [
+            ["all", "All properties", houses.length],
+            ["rent", "Monthly rentals", houses.filter((h) => h.listingType !== "stay").length],
+            ["stay", "Short stays", houses.filter((h) => h.listingType === "stay").length],
+          ] as const
+        ).map(([value, label, count]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => setKind(value)}
+            aria-pressed={kind === value}
+            className={cn(
+              "tap rounded-full px-4 py-2 text-xs font-extrabold transition",
+              kind === value ? "text-white" : "border border-edge text-body/70 hover:bg-mist"
+            )}
+            style={kind === value ? { background: "var(--km-primary)" } : undefined}
+          >
+            {label} ({count})
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 grid gap-4 pb-6 sm:grid-cols-2 lg:grid-cols-3">
+        {houses
+          .filter((h) => kind === "all" || (kind === "stay" ? h.listingType === "stay" : h.listingType !== "stay"))
+          .map((h) => (
           <div key={h.id} className={cn("relative", !h.isVerified && "opacity-70")}>
             {!h.isVerified && (
               <span className="absolute left-3 top-3 z-10">
@@ -868,38 +931,61 @@ export function HousingClient({ initial }: { initial: House[] }) {
 
 export function HousingForm({
   onSubmitted,
+  zones = [],
 }: {
   onSubmitted: (h: Omit<House, "isVerified">, manageToken: string) => void;
+  zones?: { id: number; name: string }[];
 }) {
+  const [listingType, setListingType] = useState<"rent" | "stay">("rent");
   const [title, setTitle] = useState("");
   const [rent, setRent] = useState("");
   const [deposit, setDeposit] = useState("");
+  const [nightlyRate, setNightlyRate] = useState("");
+  const [minNights, setMinNights] = useState("1");
+  const [maxGuests, setMaxGuests] = useState("");
+  const [zoneId, setZoneId] = useState(String(zones[0]?.id ?? ""));
   const [beds, setBeds] = useState("1");
   const [baths, setBaths] = useState("1");
   const [address, setAddress] = useState("");
   const [desc, setDesc] = useState("");
   const [amenities, setAmenities] = useState<string[]>([]);
-  const [images, setImages] = useState<string[]>([HOUSE_PHOTO_LIBRARY[0].url]);
+  const [images, setImages] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const toggleAmenity = (a: string) =>
     setAmenities((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
 
-  /* Selection order is the tour order: the first photo becomes the cover. */
-  const toggleImage = (url: string) =>
-    setImages((prev) => {
-      if (prev.includes(url)) return prev.length === 1 ? prev : prev.filter((u) => u !== url);
-      if (prev.length >= MAX_HOUSE_PHOTOS_ON_POST) return prev;
-      return [...prev, url];
-    });
+  /* The first photo becomes the cover; the rest form the tour. */
+  const addPhotos = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setPhotoBusy(true);
+    setErr(null);
+    try {
+      const next = [...images];
+      for (const file of Array.from(files)) {
+        if (next.length >= MAX_HOUSE_PHOTOS_ON_POST) break;
+        next.push(await preparePostImage(file));
+      }
+      setImages(next);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setPhotoBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
 
+  const stay = listingType === "stay";
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return setErr("Add a title, e.g. 2BR flat near the school.");
-    if (!Number(rent) || Number(rent) <= 0) return setErr("Enter the monthly rent.");
+    if (stay ? !Number(nightlyRate) || Number(nightlyRate) <= 0 : !Number(rent) || Number(rent) <= 0)
+      return setErr(stay ? "Enter the nightly rate." : "Enter the monthly rent.");
     if (!address.trim()) return setErr("Where is it? Block / street helps tenants find it.");
     if (phone.replace(/\D/g, "").length < 9) return setErr("Enter a valid landlord phone number.");
     setBusy(true);
@@ -910,12 +996,18 @@ export function HousingForm({
         title: title.trim(),
         description: desc.trim(),
         images,
-        rent: Number(rent),
-        deposit: Number(deposit) || Number(rent) * 2,
+        listingType,
+        rent: stay ? 0 : Number(rent),
+        deposit: stay ? 0 : Number(deposit) || Number(rent) * 2,
+        nightlyRate: stay ? Number(nightlyRate) : null,
+        minNights: Number(minNights) || 1,
+        maxGuests: stay ? Number(maxGuests) || null : null,
+        cleaningFee: 0,
         bedrooms: Number(beds),
         bathrooms: Number(baths),
         amenities,
         address: address.trim(),
+        zoneId: Number(zoneId) || undefined,
         landlordName: name.trim() || "Landlord",
         landlordPhone: phone.trim(),
       }),
@@ -928,9 +1020,13 @@ export function HousingForm({
       title: title.trim(),
       description: desc.trim() || null,
       image: images[0],
+      listingType,
       photoCount: images.length,
-      rent: Number(rent),
-      deposit: Number(deposit) || Number(rent) * 2,
+      rent: stay ? 0 : Number(rent),
+      nightlyRate: stay ? Number(nightlyRate) : null,
+      minNights: Number(minNights) || 1,
+      maxGuests: stay ? Number(maxGuests) || null : null,
+      deposit: stay ? 0 : Number(deposit) || Number(rent) * 2,
       bedrooms: Number(beds),
       bathrooms: Number(baths),
       amenities,
@@ -947,33 +1043,86 @@ export function HousingForm({
         Our team verifies every listing with a site visit before it goes live.
       </p>
 
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => setListingType("rent")}
+          className={cn(
+            "tap rounded-(--radius-md) border p-3 text-left transition",
+            !stay ? "border-transparent text-white" : "border-edge hover:border-(--km-primary)/40"
+          )}
+          style={!stay ? { background: "var(--km-primary)" } : undefined}
+        >
+          <span className="text-sm font-extrabold">Monthly rental</span>
+          <span className={cn("mt-0.5 block text-[11px]", !stay ? "text-white/80" : "text-quiet")}>
+            Long-term home, paid monthly
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setListingType("stay")}
+          className={cn(
+            "tap rounded-(--radius-md) border p-3 text-left transition",
+            stay ? "border-transparent text-white" : "border-edge hover:border-(--km-primary)/40"
+          )}
+          style={stay ? { background: "var(--km-accent)" } : undefined}
+        >
+          <span className="text-sm font-extrabold">Short stay</span>
+          <span className={cn("mt-0.5 block text-[11px]", stay ? "text-white/85" : "text-quiet")}>
+            Nightly price, dates and guests
+          </span>
+        </button>
+      </div>
+
       <div className="mt-5 grid gap-4 sm:grid-cols-3">
         <Field label="Title" className="sm:col-span-2">
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="2BR flat near Rafiki School"
+            placeholder={stay ? "2BR cottage near Lake Naivasha" : "2BR flat near Rafiki School"}
             className={inputCls}
           />
         </Field>
-        <Field label="Monthly rent (KSh)">
+        <Field label={stay ? "Nightly rate (KSh)" : "Monthly rent (KSh)"}>
           <input
-            value={rent}
-            onChange={(e) => setRent(e.target.value)}
+            value={stay ? nightlyRate : rent}
+            onChange={(e) => (stay ? setNightlyRate(e.target.value) : setRent(e.target.value))}
             inputMode="numeric"
-            placeholder="15000"
+            placeholder={stay ? "4500" : "15000"}
             className={inputCls}
           />
         </Field>
-        <Field label="Deposit (KSh)">
-          <input
-            value={deposit}
-            onChange={(e) => setDeposit(e.target.value)}
-            inputMode="numeric"
-            placeholder="30000"
-            className={inputCls}
-          />
-        </Field>
+        {stay ? (
+          <>
+            <Field label="Minimum nights">
+              <input
+                value={minNights}
+                onChange={(e) => setMinNights(e.target.value)}
+                inputMode="numeric"
+                className={inputCls}
+              />
+            </Field>
+            <Field label="Max guests">
+              <input
+                value={maxGuests}
+                onChange={(e) => setMaxGuests(e.target.value)}
+                inputMode="numeric"
+                placeholder="4"
+                className={inputCls}
+              />
+            </Field>
+          </>
+        ) : (
+          <Field label="Deposit (KSh)">
+            <input
+              value={deposit}
+              onChange={(e) => setDeposit(e.target.value)}
+              inputMode="numeric"
+              placeholder="30000"
+              className={inputCls}
+            />
+          </Field>
+        )}
         <Field label="Bedrooms">
           <select value={beds} onChange={(e) => setBeds(e.target.value)} className={inputCls}>
             <option>1</option>
@@ -997,11 +1146,20 @@ export function HousingForm({
             className={inputCls}
           />
         </Field>
+        <Field label="Zone">
+          <select value={zoneId} onChange={(e) => setZoneId(e.target.value)} className={inputCls}>
+            {zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.name}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field label="Description (optional)">
           <input
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
-            placeholder="Borehole water, prepaid meter…"
+            placeholder={stay ? "Views, workspace, breakfast…" : "Borehole water, prepaid meter…"}
             className={inputCls}
           />
         </Field>
@@ -1048,45 +1206,48 @@ export function HousingForm({
 
       <Field label={`Photos (${images.length}/${MAX_HOUSE_PHOTOS_ON_POST})`} className="mt-4">
         <p className="mt-1 text-[11px] leading-relaxed text-quiet">
-          Tap to add the rooms a tenant should see. Add the cover first, then the rest of the tour. Tap again to
-          remove. You can add more photos from your private manage link after posting.
+          Add the cover photo first, then the rest of the tour. Tap a photo to remove it. You can add more from
+          your private manage link after posting.
         </p>
         <div className="mt-2 flex flex-wrap gap-2.5">
-          {HOUSE_PHOTO_LIBRARY.map((p) => {
-            const order = images.indexOf(p.url);
-            const selected = order >= 0;
-            const atMax = images.length >= MAX_HOUSE_PHOTOS_ON_POST;
-            return (
+          {images.map((src, index) => (
+            <div key={`${src.slice(0, 32)}-${index}`} className="relative h-20 w-28 overflow-hidden rounded-(--radius-sm) ring-1 ring-edge">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={src} alt={`Photo ${index + 1}`} className="h-full w-full object-cover" />
               <button
-                key={p.label}
                 type="button"
-                onClick={() => toggleImage(p.url)}
-                disabled={!selected && atMax}
-                aria-pressed={selected}
-                aria-label={`${p.label}${selected ? ", selected" : ""}`}
-                className={cn(
-                  "tap relative overflow-hidden rounded-(--radius-sm) ring-1 ring-edge transition",
-                  selected
-                    ? "ring-2"
-                    : atMax
-                    ? "cursor-not-allowed opacity-30"
-                    : "opacity-55 hover:opacity-100"
-                )}
-                style={selected ? { boxShadow: "0 0 0 2px var(--km-primary)" } : undefined}
+                onClick={() => setImages((prev) => prev.filter((_, i) => i !== index))}
+                className="tap absolute right-1 top-1 rounded-full bg-ink/85 p-1 text-white"
+                aria-label={`Remove photo ${index + 1}`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.url} alt={p.label} className="h-16 w-28 object-cover" />
-                {selected && (
-                  <span className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink/85 text-[10px] font-extrabold text-white">
-                    {order + 1}
-                  </span>
-                )}
-                <span className="absolute inset-x-0 bottom-0 bg-ink/60 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                  {p.label}
-                </span>
+                <X className="h-3 w-3" />
               </button>
-            );
-          })}
+              {index === 0 && (
+                <span className="absolute bottom-1 left-1 rounded-full bg-ink/80 px-1.5 py-0.5 text-[9px] font-extrabold text-white">
+                  Cover
+                </span>
+              )}
+            </div>
+          ))}
+          {images.length < MAX_HOUSE_PHOTOS_ON_POST && (
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={photoBusy}
+              className="tap flex h-20 w-28 flex-col items-center justify-center gap-1 rounded-(--radius-sm) border border-dashed border-edge text-[10px] font-bold text-quiet transition hover:border-(--km-primary)/50"
+            >
+              {photoBusy ? <Loader2 className="anim-spin h-4 w-4" /> : <Camera className="h-4 w-4" />}
+              Add photo
+            </button>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => addPhotos(e.target.files)}
+          />
         </div>
       </Field>
 
@@ -1101,22 +1262,45 @@ export function HousingForm({
 
 /* ---------------- viewing request ---------------- */
 
-export function ViewingForm({ houseId, landlordName }: { houseId: number; landlordName: string }) {
+export function ViewingForm({
+  houseId,
+  landlordName,
+  listingType = "rent",
+  nightlyRate,
+  minNights = 1,
+  maxGuests,
+}: {
+  houseId: number;
+  landlordName: string;
+  listingType?: "rent" | "stay";
+  nightlyRate?: number | null;
+  minNights?: number;
+  maxGuests?: number | null;
+}) {
+  const stay = listingType === "stay";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [date, setDate] = useState("");
+  const [checkIn, setCheckIn] = useState("");
+  const [checkOut, setCheckOut] = useState("");
+  const [guests, setGuests] = useState("1");
   const [message, setMessage] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
+  const nights =
+    checkIn && checkOut && checkOut > checkIn
+      ? Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000)
+      : 0;
+
   if (sent) {
     return (
       <div className="anim-pop rounded-(--radius-lg) bg-emerald-50 p-7 text-center dark:bg-emerald-500/10">
         <CheckCircle2 className="mx-auto h-10 w-10" style={{ color: "var(--km-primary)" }} />
-        <p className="font-display mt-2.5 text-lg font-extrabold">Request sent</p>
+        <p className="font-display mt-2.5 text-lg font-extrabold">{stay ? "Booking request sent" : "Request sent"}</p>
         <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">
-          {landlordName} has been notified and will call you about your viewing.
+          {landlordName} has been notified and will call you about your {stay ? "stay" : "viewing"}.
         </p>
       </div>
     );
@@ -1128,6 +1312,11 @@ export function ViewingForm({ houseId, landlordName }: { houseId: number; landlo
         e.preventDefault();
         if (name.trim().length < 2) return setErr("Enter your name.");
         if (phone.replace(/\D/g, "").length < 9) return setErr("Enter a valid phone number.");
+        if (stay) {
+          if (!checkIn || !checkOut) return setErr("Choose your check-in and check-out dates.");
+          if (checkOut <= checkIn) return setErr("Check-out must be after check-in.");
+          if (nights < minNights) return setErr(`This stay has a ${minNights}-night minimum.`);
+        }
         setBusy(true);
         const res = await fetch(`/api/housing/${houseId}/viewing`, {
           method: "POST",
@@ -1135,7 +1324,10 @@ export function ViewingForm({ houseId, landlordName }: { houseId: number; landlo
           body: JSON.stringify({
             name: name.trim(),
             phone: phone.trim(),
-            preferredDate: date,
+            preferredDate: stay ? "" : date,
+            checkIn: stay ? checkIn : null,
+            checkOut: stay ? checkOut : null,
+            guests: stay ? Number(guests) || 1 : null,
             message: message.trim(),
           }),
         });
@@ -1163,26 +1355,72 @@ export function ViewingForm({ houseId, landlordName }: { houseId: number; landlo
           className={inputCls}
         />
       </Field>
-      <Field label="Preferred day (optional)">
-        <input
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          placeholder="Saturday, 10am"
-          className={inputCls}
-        />
-      </Field>
+
+      {stay ? (
+        <>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Field label="Check-in">
+              <input
+                type="date"
+                value={checkIn}
+                onChange={(e) => setCheckIn(e.target.value)}
+                className={inputCls}
+              />
+            </Field>
+            <Field label="Check-out">
+              <input
+                type="date"
+                value={checkOut}
+                min={checkIn || undefined}
+                onChange={(e) => setCheckOut(e.target.value)}
+                className={inputCls}
+              />
+            </Field>
+          </div>
+          <Field label={maxGuests ? `Guests (max ${maxGuests})` : "Guests"}>
+            <input
+              value={guests}
+              onChange={(e) => setGuests(e.target.value.replace(/\D/g, ""))}
+              inputMode="numeric"
+              max={maxGuests ?? undefined}
+              className={inputCls}
+            />
+          </Field>
+          {nights > 0 && nightlyRate ? (
+            <p className="rounded-(--radius-sm) bg-surface2 px-3 py-2 text-xs text-quiet">
+              {nights} night{nights === 1 ? "" : "s"} · estimated{" "}
+              <b className="price text-body">{ksh(nightlyRate * nights)}</b>
+              {minNights > 1 ? ` · ${minNights}-night minimum` : ""}
+            </p>
+          ) : (
+            <p className="text-[11px] text-quiet">
+              {minNights > 1 ? `${minNights}-night minimum. ` : ""}Send your dates and the host confirms availability and the total.
+            </p>
+          )}
+        </>
+      ) : (
+        <Field label="Preferred day (optional)">
+          <input
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            placeholder="Saturday, 10am"
+            className={inputCls}
+          />
+        </Field>
+      )}
+
       <Field label="Message (optional)">
         <input
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Two of us would share…"
+          placeholder={stay ? "Late arrival, parking, breakfast…" : "Two of us would share…"}
           className={inputCls}
         />
       </Field>
       {err && <p className="text-sm font-semibold text-danger">{err}</p>}
       <Button type="submit" size="lg" full disabled={busy}>
         {busy ? <Loader2 className="anim-spin h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
-        Request a viewing
+        {stay ? "Request this stay" : "Request a viewing"}
       </Button>
     </form>
   );

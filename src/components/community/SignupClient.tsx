@@ -107,7 +107,8 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
       sex !== "" &&
       isAdultDob(dateOfBirth) &&
       pwOk;
-    if (accountType === "business") return base && storeName.trim().length >= 2;
+    if (accountType === "business")
+      return base && (selected?.flowType === "housing" || storeName.trim().length >= 2);
     return base;
   })();
 
@@ -602,15 +603,17 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
                   <Store className="h-4 w-4" style={{ color: "var(--km-accent)" }} /> Your business
                 </p>
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="mb-1.5 block text-xs font-bold text-quiet">Business name</span>
-                    <input
-                      value={storeName}
-                      onChange={(e) => setStoreName(e.target.value)}
-                      className={inputCls}
-                      placeholder="Baraka Shop"
-                    />
-                  </label>
+                  {selected?.flowType !== "housing" && (
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs font-bold text-quiet">Business name</span>
+                      <input
+                        value={storeName}
+                        onChange={(e) => setStoreName(e.target.value)}
+                        className={inputCls}
+                        placeholder="Baraka Shop"
+                      />
+                    </label>
+                  )}
                   <label className="block">
                     <span className="mb-1.5 block text-xs font-bold text-quiet">Area</span>
                     <select
@@ -628,9 +631,18 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
                 </div>
                 <p className="mt-3 flex items-start gap-2 rounded-(--radius-sm) bg-mist/60 p-3 text-[11px] leading-relaxed text-quiet">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" style={{ color: "var(--km-primary)" }} />
-                  Your store starts as <span className="font-bold text-body">pending review</span>. You can
-                  set up your menu or catalogue straight away. A PataKaribu admin verifies the store before
-                  it appears to customers.
+                  {selected?.flowType === "housing" ? (
+                    <>
+                      Your landlord console opens straight away. Post monthly rentals or short stays, and our
+                      team verifies each one with a site visit before it appears in search.
+                    </>
+                  ) : (
+                    <>
+                      Your store starts as <span className="font-bold text-body">pending review</span>. You can
+                      set up your menu or catalogue straight away. A PataKaribu admin verifies the store before
+                      it appears to customers.
+                    </>
+                  )}
                 </p>
               </div>
             )}

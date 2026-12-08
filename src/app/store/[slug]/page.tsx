@@ -222,7 +222,11 @@ export default async function StorePage({
     { name: store.name, path: `/store/${encodeURIComponent(store.slug)}` },
   ]);
 
-  const catList = categories.map((c) => ({ id: c.id, name: c.name }));
+  const catList = categories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    parentId: c.parentId ?? null,
+  }));
   const catNameOf = new Map(catList.map((c) => [c.id, c.name]));
 
   /* A pharmacy never ships its prescription lines to the browser. Only the
@@ -297,7 +301,7 @@ export default async function StorePage({
 
   // Generate section navigation for shop/menu flows
   const sections = showStoreFeatures && storeData.flowType !== "reorder"
-    ? catList.map((c) => ({ id: `category-${c.id}`, name: c.name }))
+    ? catList.filter((c) => !c.parentId).map((c) => ({ id: `category-${c.id}`, name: c.name }))
     : [];
 
   return (

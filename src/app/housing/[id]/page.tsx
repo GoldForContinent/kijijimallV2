@@ -39,6 +39,8 @@ export async function generateMetadata({
       title: housing.title,
       description: housing.description,
       rent: housing.rent,
+      nightlyRate: housing.nightlyRate,
+      listingType: housing.listingType,
       zoneName: zones.name,
       status: housing.status,
     })
@@ -49,11 +51,16 @@ export async function generateMetadata({
     .$dynamic();
   if (!house || house.status !== "verified") return privatePageMetadata("House not found");
 
+  const priceLine =
+    house.listingType === "stay"
+      ? `KSh ${house.nightlyRate ?? 0} per night`
+      : `KSh ${house.rent} per month`;
+
   return pageMetadata({
     title: `${house.title} · ${house.zoneName ?? "Kenya"}`,
     description:
       house.description?.trim() ||
-      `${house.title} in ${house.zoneName ?? "your area"} for KSh ${house.rent} per month. View verified details on PataKaribu.`,
+      `${house.title} in ${house.zoneName ?? "your area"} for ${priceLine}. View verified details on PataKaribu.`,
     path: `/housing/${numId}`,
   });
 }
@@ -62,7 +69,10 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
   const { id } = await params;
   const numId = Number(id);
   const [h] = await db.select().from(housing).where(eq(housing.id, numId)).$dynamic();
-  if (!h) notFound();
+  if (!h || !h.isActive) notFound();
+
+  const stay = h.listingType === "stay";
+  const price = stay ? h.nightlyRate ?? 0 : h.rent;
 
   const [photoRows, relatedRows] = await Promise.all([
     db
@@ -76,6 +86,7 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
       .where(
         and(
           eq(housing.status, "verified"),
+          eq(housing.isActive, true),
           eq(housing.zoneId, h.zoneId),
           ne(housing.id, h.id)
         )
@@ -106,12 +117,14 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
     additionalProperty: [
       { "@type": "PropertyValue", name: "Bedrooms", value: h.bedrooms },
       { "@type": "PropertyValue", name: "Bathrooms", value: h.bathrooms },
-      { "@type": "PropertyValue", name: "Deposit", value: `KES ${h.deposit}` },
+      stay
+        ? { "@type": "PropertyValue", name: "Minimum nights", value: h.minNights }
+        : { "@type": "PropertyValue", name: "Deposit", value: `KES ${h.deposit}` },
     ],
     offers: {
       "@type": "Offer",
       priceCurrency: "KES",
-      price: h.rent,
+      price,
       availability: "https://schema.org/InStock",
       url: siteUrl(`/housing/${numId}`),
     },
@@ -152,6 +165,14 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
             Verification in progress
           </Badge>
         )}
+        {stay && (
+          <span
+            className="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold text-white"
+            style={{ background: "var(--km-accent)" }}
+          >
+            Short stay
+          </span>
+        )}
         {photos.length > 0 && (
           <Badge tone="neutral">
             <Camera className="h-3 w-3" /> {photos.length} photos
@@ -168,7 +189,15 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
       <div className="mt-5 grid grid-cols-3 gap-3">
         <Fact icon={<BedDouble className="h-4 w-4" />} label="Bedrooms" value={String(h.bedrooms)} />
         <Fact icon={<Bath className="h-4 w-4" />} label="Bathrooms" value={String(h.bathrooms)} />
-        <Fact icon={<PiggyBank className="h-4 w-4" />} label="Deposit" value={ksh(h.deposit)} />
+        {stay ? (
+          <Fact
+            icon={<PiggyBank className="h-4 w-4" />}
+            label={h.maxGuests ? "Sleeps" : "Min stay"}
+            value={h.maxGuests ? `${h.maxGuests} guests` : `${h.minNights} night${h.minNights === 1 ? "" : "s"}`}
+          />
+        ) : (
+          <Fact icon={<PiggyBank className="h-4 w-4" />} label="Deposit" value={ksh(h.deposit)} />
+        )}
       </div>
 
       {h.amenities.length > 0 && (
@@ -194,11 +223,18 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
           }}
         />
         <div className="relative">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/50">Monthly rent</p>
-          <p className="font-display price mt-1 text-3xl font-extrabold">
-            {ksh(h.rent)}
-            <span className="text-sm font-semibold text-white/55">/mo</span>
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/50">
+            {stay ? "Nightly rate" : "Monthly rent"}
           </p>
+          <p className="font-display price mt-1 text-3xl font-extrabold">
+            {ksh(price)}
+            <span className="text-sm font-semibold text-white/55">{stay ? "/night" : "/mo"}</span>
+          </p>
+          {stay && h.cleaningFee > 0 && (
+            <p className="mt-1 text-[11px] font-semibold text-white/60">
+              + {ksh(h.cleaningFee)} cleaning fee
+            </p>
+          )}
         </div>
         <div className="relative flex gap-2">
           <a
@@ -208,7 +244,11 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
             <Phone className="h-4 w-4" /> Call
           </a>
           <a
-            href={`https://wa.me/${phone.replace(/^0/, "254")}?text=${encodeURIComponent(`Hi, I'd like to view the ${h.title} on PataKaribu.`)}`}
+            href={`https://wa.me/${phone.replace(/^0/, "254")}?text=${encodeURIComponent(
+              stay
+                ? `Hi, I'd like to book the ${h.title} on PataKaribu.`
+                : `Hi, I'd like to view the ${h.title} on PataKaribu.`
+            )}`}
             target="_blank"
             rel="noreferrer"
             className="tap flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
@@ -221,11 +261,19 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
 
       <div className="mt-6 mb-6 grid gap-4 md:grid-cols-2">
         <div className="card p-5">
-          <h2 className="font-display text-base font-extrabold">Request a viewing</h2>
+          <h2 className="font-display text-base font-extrabold">{stay ? "Book this stay" : "Request a viewing"}</h2>
           <p className="mb-4 mt-1 text-xs leading-relaxed text-quiet">
-            {h.landlordName} will confirm a time that works. No fees, ever.
+            {h.landlordName} will confirm {stay ? "availability and the total" : "a time that works"}. No booking
+            fees, ever.
           </p>
-          <ViewingForm houseId={h.id} landlordName={h.landlordName} />
+          <ViewingForm
+            houseId={h.id}
+            landlordName={h.landlordName}
+            listingType={h.listingType}
+            nightlyRate={h.nightlyRate}
+            minNights={h.minNights}
+            maxGuests={h.maxGuests}
+          />
         </div>
         <div className="card p-5">
           <h2 className="font-display text-base font-extrabold">How verification works</h2>
@@ -280,12 +328,15 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
                   <div className="flex flex-1 flex-col p-4">
                     <p className="truncate text-sm font-extrabold">{r.title}</p>
                     <p className="price mt-1 text-base font-extrabold">
-                      {ksh(r.rent)}
-                      <span className="text-xs font-bold text-quiet">/mo</span>
+                      {ksh(r.listingType === "stay" ? r.nightlyRate ?? 0 : r.rent)}
+                      <span className="text-xs font-bold text-quiet">
+                        {r.listingType === "stay" ? "/night" : "/mo"}
+                      </span>
                     </p>
                     <div className="mt-2 flex items-center gap-3 text-[11px] font-bold text-quiet">
                       <span>{r.bedrooms} bed</span>
                       <span>{r.bathrooms} bath</span>
+                      {r.listingType === "stay" && r.maxGuests ? <span>{r.maxGuests} guests</span> : null}
                     </div>
                   </div>
                 </div>

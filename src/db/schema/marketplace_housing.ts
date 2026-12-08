@@ -118,7 +118,16 @@ export const housing = pgTable("housing", {
   title: text("title").notNull(),
   description: text("description"),
   image: text("image"),
+  /* monthly rent for a long-term home; short stays price by the night */
+  listingType: text("listing_type", { enum: ["rent", "stay"] })
+    .notNull()
+    .default("rent"),
   rent: integer("rent").notNull(),
+  /* short-stay pricing. Null on a monthly rental. */
+  nightlyRate: integer("nightly_rate"),
+  minNights: integer("min_nights").notNull().default(1),
+  cleaningFee: integer("cleaning_fee").notNull().default(0),
+  maxGuests: integer("max_guests"),
   deposit: integer("deposit").notNull(),
   bedrooms: integer("bedrooms").notNull().default(1),
   bathrooms: integer("bathrooms").notNull().default(1),
@@ -137,6 +146,8 @@ export const housing = pgTable("housing", {
   })
     .notNull()
     .default("pending"),
+  /* owner-controlled visibility: pause a let property without deleting it */
+  isActive: boolean("is_active").notNull().default(true),
   /* private magic-link token for the landlord's photo manager */
   manageToken: text("manage_token").unique(),
   createdAt: createdAt(),
@@ -161,9 +172,15 @@ export const viewingRequests = pgTable("viewing_requests", {
   housingId: integer("housing_id")
     .references(() => housing.id, { onDelete: "cascade" })
     .notNull(),
+  /* a viewing for a monthly rental, or a stay request for a short let */
+  kind: text("kind", { enum: ["viewing", "booking"] }).notNull().default("viewing"),
   name: text("name").notNull(),
   phone: text("phone").notNull(),
   preferredDate: text("preferred_date"),
+  /* short-stay request dates, kept as plain ISO dates */
+  checkIn: text("check_in"),
+  checkOut: text("check_out"),
+  guests: integer("guests"),
   message: text("message"),
   status: text("status").notNull().default("new"),
   createdAt: createdAt(),
