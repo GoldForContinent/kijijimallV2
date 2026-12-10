@@ -149,6 +149,14 @@ export function VendorShell({
 }) {
   return (
     <div className="space-y-5">
+      {(!data.store.isVerified || data.store.status !== "approved") && (
+        <div className="rounded-(--radius-md) border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <p className="text-sm font-extrabold">Verification in progress</p>
+          <p className="mt-0.5 text-xs text-quiet">
+            You can finish setting up your store, payment details, and products now. Your store will go live for customers after admin verification.
+          </p>
+        </div>
+      )}
       {data.agreement?.required && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-md) border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/10">
           <div>

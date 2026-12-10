@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { housing, housingPhotos, zones } from "@/db/schema";
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { HousingClient, type House } from "@/components/community/Community";
 import { getSessionUser } from "@/lib/session";
 import { pageMetadata } from "@/lib/seo";
@@ -16,7 +16,7 @@ export const metadata = pageMetadata({
 
 export default async function HousingPage() {
   const [rows, counts, zoneRows, user] = await Promise.all([
-    db.select().from(housing).where(eq(housing.isActive, true)).orderBy(desc(housing.createdAt)).$dynamic(),
+    db.select().from(housing).where(and(eq(housing.isActive, true), eq(housing.status, "verified"))).orderBy(desc(housing.createdAt)).$dynamic(),
     db
       .select({ housingId: housingPhotos.housingId, count: sql<number>`count(*)` })
       .from(housingPhotos)

@@ -42,32 +42,35 @@ export function StoreSettings({ store, storeSlug, act }: StoreSettingsProps) {
     paymentInstructions: store.paymentInstructions || "",
   });
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [photosRes, announcementsRes, hoursRes] = await Promise.all([
-        fetch(`/api/store/${storeSlug}/photos`),
-        fetch(`/api/store/${storeSlug}/announcements`),
-        fetch(`/api/store/${storeSlug}/hours`),
-      ]);
-
-      const photosData = await photosRes.json();
-      const announcementsData = await announcementsRes.json();
-      const hoursData = await hoursRes.json();
-
-      if (photosData.ok) setPhotos(photosData.photos);
-      if (announcementsData.ok) setAnnouncements(announcementsData.announcements);
-      if (hoursData.ok && Array.isArray(hoursData.hours)) setHours(hoursData.hours);
-    } catch (err) {
-      setToast("Failed to load data");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadData();
-  }, []);
+    let active = true;
+    const run = async () => {
+      try {
+        const [photosRes, announcementsRes, hoursRes] = await Promise.all([
+          fetch(`/api/store/${storeSlug}/photos`),
+          fetch(`/api/store/${storeSlug}/announcements`),
+          fetch(`/api/store/${storeSlug}/hours`),
+        ]);
+
+        const photosData = await photosRes.json();
+        const announcementsData = await announcementsRes.json();
+        const hoursData = await hoursRes.json();
+        if (!active) return;
+
+        if (photosData.ok) setPhotos(photosData.photos);
+        if (announcementsData.ok) setAnnouncements(announcementsData.announcements);
+        if (hoursData.ok && Array.isArray(hoursData.hours)) setHours(hoursData.hours);
+      } catch {
+        if (active) setToast("Failed to load data");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [storeSlug]);
 
   const addPhoto = async () => {
     if (!newPhotoUrl) return;
@@ -195,8 +198,15 @@ export function StoreSettings({ store, storeSlug, act }: StoreSettingsProps) {
     }
   };
 
+  const pending = !store.isVerified || store.status !== "approved";
   return (
     <div className="space-y-4">
+      {pending && (
+        <div className="rounded-(--radius-md) border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <p className="text-sm font-extrabold">Store pending verification</p>
+          <p className="mt-0.5 text-xs text-quiet">You can save your details and products now. You can open the store to customers after admin approval.</p>
+        </div>
+      )}
       <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
         <button
           onClick={() => setTab("payment")}

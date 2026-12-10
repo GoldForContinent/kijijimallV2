@@ -89,7 +89,7 @@ export default async function HomePage() {
         .from(stores)
         .innerJoin(businessTypes, eq(stores.businessTypeId, businessTypes.id))
         .innerJoin(zones, eq(stores.zoneId, zones.id))
-        .where(and(eq(stores.isVerified, true), eq(stores.zoneId, zoneId)))
+        .where(and(eq(stores.isVerified, true), eq(stores.status, "approved"), eq(stores.zoneId, zoneId)))
         .$dynamic(),
       db
         .select({

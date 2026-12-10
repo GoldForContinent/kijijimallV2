@@ -143,3 +143,30 @@ export async function handleListingDelete(admin: AdminUser, body: Record<string,
   await auditAdminAction(admin, "listingDelete", "listing", input.id);
   return ok();
 }
+export async function handleListingSetActive(admin: AdminUser, body: Record<string, unknown>) {
+  const input = { id: getInt(body, "id"), isActive: getBoolean(body, "isActive") };
+  const [l] = await db.select().from(listings).where(eq(listings.id, input.id));
+  if (!l) return NextResponse.json({ ok: false, error: "Listing not found" }, { status: 404 });
+  await db.update(listings).set({ isActive: input.isActive }).where(eq(listings.id, l.id));
+  await auditAdminAction(admin, "listingSetActive", "listing", l.id, { isActive: input.isActive, kind: l.kind, sellerUserId: l.sellerUserId ?? null });
+  return ok();
+}
+
+export async function handleListingBanSeller(admin: AdminUser, body: Record<string, unknown>) {
+  const input = { id: getInt(body, "id"), reason: optionalString(body, "reason", { maxLen: 300 }) };
+  const [l] = await db.select().from(listings).where(eq(listings.id, input.id));
+  if (!l) return NextResponse.json({ ok: false, error: "Listing not found" }, { status: 404 });
+  if (!l.sellerUserId) {
+    return NextResponse.json({ ok: false, error: "This listing is not tied to an account" }, { status: 400 });
+  }
+  const { users } = await import("@/db/schema");
+  const [target] = await db.select().from(users).where(eq(users.id, l.sellerUserId));
+  if (!target) return NextResponse.json({ ok: false, error: "Seller account not found" }, { status: 404 });
+  if (target.id === admin.id) return NextResponse.json({ ok: false, error: "You can't ban your own account" }, { status: 400 });
+  if (target.role === "admin") return NextResponse.json({ ok: false, error: "Admin accounts can't be banned from here" }, { status: 400 });
+  await db.update(users).set({ status: "banned", statusReason: input.reason ?? "Banned from listing moderation", statusChangedAt: new Date(), suspendedUntil: null, sessionVersion: target.sessionVersion + 1 }).where(eq(users.id, target.id));
+  // Hide all their listings immediately.
+  await db.update(listings).set({ isActive: false }).where(eq(listings.sellerUserId, target.id));
+  await auditAdminAction(admin, "listingBanSeller", "user", target.id, { listingId: l.id, reason: input.reason ?? null, hiddenListings: true });
+  return ok();
+}

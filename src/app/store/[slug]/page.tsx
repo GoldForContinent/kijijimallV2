@@ -397,7 +397,16 @@ export default async function StorePage({
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-quiet">{store.description}</p>
       )}
 
-      {/* This store's own hot deals — the full list, not the 4-card teaser */}
+      {(!store.isVerified || store.status !== "approved") ? (
+        <div className="mt-8 rounded-(--radius-lg) border border-amber-300 bg-amber-50 p-5 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <p className="font-display text-lg font-extrabold">This store is being verified</p>
+          <p className="mt-1 text-sm text-quiet">
+            Products and ordering will appear here after admin verification. If you own this store, you can continue setup from your vendor dashboard.
+          </p>
+        </div>
+      ) : (
+      <>
+      {/* This store's own hot deals ? the full list, not the 4-card teaser */}
       {storeDeals.length > 0 && (
         <section id="hot-deals" className="mt-7 scroll-mt-28">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-edge pb-3">
@@ -448,7 +457,6 @@ export default async function StorePage({
         />
       )}
 
-      {/* Section navigation removed — ShopFlow category chips handle filtering */}
       <div className="mt-6 pb-4">
         {storeData.flowType === "menu" ? (
           <MenuFlow store={storeData} categories={catList} products={productList} />
@@ -465,12 +473,10 @@ export default async function StorePage({
         )}
       </div>
 
-      {/* Popular items - only for shop/menu/pharmacy flows */}
       {showStoreFeatures && popularItems.length > 0 && (
         <PopularItems items={popularItems} storeSlug={store.slug} />
       )}
 
-      {/* Similar stores - only for shop/menu/pharmacy flows */}
       {showStoreFeatures && similarStoreRows.length > 0 && (
         <SimilarStores
           stores={similarStoreRows.map((s: any) => ({
@@ -490,9 +496,9 @@ export default async function StorePage({
           currentStoreName={store.name}
         />
       )}
+      </>
+      )}
       </div>
     </>
   );
 }
-
-

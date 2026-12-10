@@ -30,7 +30,7 @@ export async function getActiveDeals() {
     .from(deals)
     .innerJoin(products, eq(deals.productId, products.id))
     .innerJoin(stores, eq(deals.storeId, stores.id))
-    .where(and(eq(deals.isApproved, true), gt(deals.endsAt, new Date()), eq(stores.zoneId, zone.id)))
+    .where(and(eq(deals.isApproved, true), gt(deals.endsAt, new Date()), eq(stores.zoneId, zone.id), eq(stores.isVerified, true), eq(stores.status, "approved")))
     .orderBy(desc(deals.endsAt));
 
   return {

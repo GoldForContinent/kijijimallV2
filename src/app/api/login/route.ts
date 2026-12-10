@@ -325,6 +325,18 @@ export async function POST(req: Request) {
           password: body.password ?? "",
         });
         if (error) {
+          const msg = (error.message || "").toLowerCase();
+          if (msg.includes("email not confirmed")) {
+            await recordAuthEvent(throttleKey, ip, false, user.id);
+            return NextResponse.json(
+              {
+                ok: false,
+                code: "email_not_confirmed",
+                error: "Confirm your email first. Enter the 6-digit code we sent you, or request a new one.",
+              },
+              { status: 403, headers: noStore }
+            );
+          }
           await recordAuthEvent(throttleKey, ip, false, user.id);
           await db
             .update(users)
@@ -340,7 +352,14 @@ export async function POST(req: Request) {
           const { data } = await supabase.auth.getUser();
           authUser = data.user ?? authUser;
         }
-      } catch {
+      } catch (e) {
+        const msg = (e as { message?: string })?.message?.toLowerCase() ?? "";
+        if (msg.includes("email not confirmed")) {
+          return NextResponse.json(
+            { ok: false, code: "email_not_confirmed", error: "Confirm your email first. Enter the code we sent you, or request a new one." },
+            { status: 403, headers: noStore }
+          );
+        }
         return bad("Login is temporarily unavailable. Try again shortly.", 503);
       }
 

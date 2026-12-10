@@ -5,7 +5,9 @@ import {
   counties,
   deals,
   housing,
+  products,
   stores,
+  users,
   viewingRequests,
   zones,
   BUSINESS_GROUPS,
@@ -129,14 +131,14 @@ export async function handleResetStore(admin: AdminUser, body: Record<string, un
 
 export async function handleVerifyHouse(admin: AdminUser, body: Record<string, unknown>) {
   const input: IdInput = { id: getInt(body, "id") };
-  await db.update(housing).set({ status: "verified" }).where(eq(housing.id, input.id));
+  await db.update(housing).set({ status: "verified", isActive: true }).where(eq(housing.id, input.id));
   await auditAdminAction(admin, "verifyHouse", "house", input.id);
   return ok();
 }
 
 export async function handleRejectHouse(admin: AdminUser, body: Record<string, unknown>) {
   const input: IdInput = { id: getInt(body, "id") };
-  await db.update(housing).set({ status: "rejected" }).where(eq(housing.id, input.id));
+  await db.update(housing).set({ status: "rejected", isActive: false }).where(eq(housing.id, input.id));
   await auditAdminAction(admin, "rejectHouse", "house", input.id);
   return ok();
 }
@@ -145,6 +147,70 @@ export async function handleResetHouse(admin: AdminUser, body: Record<string, un
   const input: IdInput = { id: getInt(body, "id") };
   await db.update(housing).set({ status: "pending" }).where(eq(housing.id, input.id));
   await auditAdminAction(admin, "resetHouse", "house", input.id);
+  return ok();
+}
+
+export async function handleHouseSetActive(admin: AdminUser, body: Record<string, unknown>) {
+  const input = { id: getInt(body, "id"), isActive: getBoolean(body, "isActive") };
+  const [h] = await db.select().from(housing).where(eq(housing.id, input.id));
+  if (!h) return NextResponse.json({ ok: false, error: "Listing not found" }, { status: 404 });
+  await db.update(housing).set({ isActive: input.isActive }).where(eq(housing.id, input.id));
+  await auditAdminAction(admin, "houseSetActive", "house", input.id, { isActive: input.isActive, landlordUserId: h.landlordUserId });
+  return ok();
+}
+
+export async function handleHouseDelete(admin: AdminUser, body: Record<string, unknown>) {
+  const input: IdInput = { id: getInt(body, "id") };
+  await db.delete(housing).where(eq(housing.id, input.id));
+  await auditAdminAction(admin, "houseDelete", "house", input.id);
+  return ok();
+}
+
+export async function handleHouseBanLandlord(admin: AdminUser, body: Record<string, unknown>) {
+  const input = { id: getInt(body, "id"), reason: optionalString(body, "reason", { maxLen: 300 }) };
+  const [h] = await db.select().from(housing).where(eq(housing.id, input.id));
+  if (!h) return NextResponse.json({ ok: false, error: "Listing not found" }, { status: 404 });
+  if (!h.landlordUserId) return NextResponse.json({ ok: false, error: "This housing listing is not tied to an account" }, { status: 400 });
+  const [target] = await db.select().from(users).where(eq(users.id, h.landlordUserId));
+  if (!target) return NextResponse.json({ ok: false, error: "Landlord account not found" }, { status: 404 });
+  if (target.id === admin.id) return NextResponse.json({ ok: false, error: "You can't ban your own account" }, { status: 400 });
+  if (target.role === "admin") return NextResponse.json({ ok: false, error: "Admin accounts can't be banned from here" }, { status: 400 });
+  await db.update(users).set({ status: "banned", statusReason: input.reason ?? "Banned from housing moderation", statusChangedAt: new Date(), suspendedUntil: null, sessionVersion: target.sessionVersion + 1 }).where(eq(users.id, target.id));
+  await db.update(housing).set({ isActive: false, status: "rejected" }).where(eq(housing.landlordUserId, target.id));
+  await auditAdminAction(admin, "houseBanLandlord", "user", target.id, { housingId: h.id, reason: input.reason ?? null, hiddenHousing: true });
+  return ok();
+}
+
+export async function handleStoreBanOwner(admin: AdminUser, body: Record<string, unknown>) {
+  const input = { id: getInt(body, "id"), reason: optionalString(body, "reason", { maxLen: 300 }) };
+  const [srow] = await db.select().from(stores).where(eq(stores.id, input.id));
+  if (!srow) return NextResponse.json({ ok: false, error: "Store not found" }, { status: 404 });
+  if (!srow.ownerId) return NextResponse.json({ ok: false, error: "This store is not tied to an account" }, { status: 400 });
+  const [target] = await db.select().from(users).where(eq(users.id, srow.ownerId));
+  if (!target) return NextResponse.json({ ok: false, error: "Owner account not found" }, { status: 404 });
+  if (target.id === admin.id) return NextResponse.json({ ok: false, error: "You can't ban your own account" }, { status: 400 });
+  if (target.role === "admin") return NextResponse.json({ ok: false, error: "Admin accounts can't be banned from here" }, { status: 400 });
+  await db.update(users).set({ status: "banned", statusReason: input.reason ?? "Banned from store moderation", statusChangedAt: new Date(), suspendedUntil: null, sessionVersion: target.sessionVersion + 1 }).where(eq(users.id, target.id));
+  await db.update(stores).set({ status: "rejected", isVerified: false, isOpen: false }).where(eq(stores.ownerId, target.id));
+  await auditAdminAction(admin, "storeBanOwner", "user", target.id, { storeId: srow.id, reason: input.reason ?? null, storesHidden: true });
+  return ok();
+}
+
+export async function handleProductSetActive(admin: AdminUser, body: Record<string, unknown>) {
+  const input = { id: getInt(body, "id"), isActive: getBoolean(body, "isActive") };
+  const [p] = await db.select().from(products).where(eq(products.id, input.id));
+  if (!p) return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
+  await db.update(products).set({ isActive: input.isActive }).where(eq(products.id, input.id));
+  await auditAdminAction(admin, "productSetActive", "product", input.id, { storeId: p.storeId, isActive: input.isActive });
+  return ok();
+}
+
+export async function handleProductDelete(admin: AdminUser, body: Record<string, unknown>) {
+  const input: IdInput = { id: getInt(body, "id") };
+  const [p] = await db.select().from(products).where(eq(products.id, input.id));
+  if (!p) return NextResponse.json({ ok: false, error: "Product not found" }, { status: 404 });
+  await db.delete(products).where(eq(products.id, input.id));
+  await auditAdminAction(admin, "productDelete", "product", input.id, { storeId: p.storeId, name: p.name });
   return ok();
 }
 

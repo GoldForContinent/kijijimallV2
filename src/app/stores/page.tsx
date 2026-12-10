@@ -58,6 +58,7 @@ export default async function StoresPage({
       .where(
         and(
           eq(stores.isVerified, true),
+          eq(stores.status, "approved"),
           eq(stores.zoneId, zoneId),
           eq(businessTypes.isActive, true)
         )

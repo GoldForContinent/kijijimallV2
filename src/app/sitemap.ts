@@ -56,12 +56,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       db
         .select({ slug: stores.slug, createdAt: stores.createdAt })
         .from(stores)
-        .where(eq(stores.status, "approved")),
+        .where(and(eq(stores.status, "approved"), eq(stores.isVerified, true))),
       db
         .select({ storeSlug: stores.slug, id: products.id, createdAt: products.createdAt })
         .from(products)
         .innerJoin(stores, eq(products.storeId, stores.id))
-        .where(and(eq(products.isActive, true), eq(stores.status, "approved"))),
+        .where(and(eq(products.isActive, true), eq(stores.status, "approved"), eq(stores.isVerified, true))),
       db
         .select({ id: listings.id, kind: listings.kind, createdAt: listings.createdAt })
         .from(listings)

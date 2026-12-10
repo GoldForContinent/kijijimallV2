@@ -10,6 +10,14 @@ export type VendorAuthResult =
   | { error: "No store linked to this account"; user: NonNullable<Awaited<ReturnType<typeof getSessionUser>>>; store: null }
   | { error: null; user: NonNullable<Awaited<ReturnType<typeof getSessionUser>>>; store: typeof stores.$inferSelect };
 
+
+export function storeCanTrade(store: { isVerified: boolean; status: string }) {
+  return store.isVerified === true && store.status === "approved";
+}
+
+export const STORE_PENDING_MESSAGE =
+  "Your store is pending admin verification. You can finish setup now, but you can't go live or sell until you're approved.";
+
 export async function getMyVendorStore(): Promise<VendorAuthResult> {
   const user = await getSessionUser();
   if (!user) return { error: "Not signed in", user: null, store: null };

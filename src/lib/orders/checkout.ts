@@ -90,6 +90,8 @@ export async function placeCheckoutOrder(params: {
 
   const [store] = await db.select().from(stores).where(eq(stores.slug, slugs[0]));
   if (!store) return { ok: false, status: 400, error: "Store not found." };
+  if (!store.isVerified || store.status !== "approved")
+    return { ok: false, status: 403, error: `${store.name} is being verified and can't take orders yet.` };
   if (!store.isOpen)
     return { ok: false, status: 400, error: `${store.name} is closed right now. Try again when they're open.` };
 

@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   AdminStore as AStore,
   AdminHousing as AHousing,
   AdminViewingRequest as AViewingRequest,
@@ -40,6 +40,18 @@ export interface AConsultation {
   pharmacistNote: string;
   items: unknown[];
   orderId: number | null;
+  createdAt: string;
+}
+
+export interface AProduct {
+  id: number;
+  storeId: number;
+  storeName: string;
+  name: string;
+  category: string;
+  price: number;
+  image: string;
+  isActive: boolean;
   createdAt: string;
 }
 
@@ -167,6 +179,7 @@ export interface AData {
   deals: { id: number; productName: string; storeName: string; price: number; stockLimit: number; sold: number; isFeatured: boolean; endsAt: string }[];
   orders: AOrder[];
   consultations: AConsultation[];
+  products: AProduct[];
   listings: AListing[];
   marketplaceCategories: AMarketplaceCategory[];
   riders: ARider[];

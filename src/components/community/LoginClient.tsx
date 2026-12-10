@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { User2, Store, ShieldCheck, Bike, Home, Loader2, ArrowRight, Sparkles, CheckCircle2, Eye, EyeOff, AtSign, Lock } from "lucide-react";
+import { User2, Store, ShieldCheck, Bike, Home, Loader2, ArrowRight, Sparkles, CheckCircle2, Eye, EyeOff, AtSign, Lock, Mail, Check } from "lucide-react";
 import Link from "next/link";
 import { Button, Notice } from "@/components/ui";
 
@@ -72,6 +72,12 @@ export function LoginClient({
   const [mfaName, setMfaName] = useState(mfaPending?.name ?? "");
   const [mfaCode, setMfaCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
+  const [verifyStep, setVerifyStep] = useState(false);
+  const [verifyEmail, setVerifyEmail] = useState("");
+  const [verifyCode, setVerifyCode] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
 
   const getNext = () => {
     try {
@@ -143,6 +149,7 @@ export function LoginClient({
     }
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const res = await fetch("/api/login", {
         method: "POST",
@@ -151,6 +158,17 @@ export function LoginClient({
       });
       const json = await res.json();
       if (!json.ok) {
+        if (json.code === "email_not_confirmed") {
+          const email = identifier.includes("@") ? identifier.trim().toLowerCase() : "";
+          setVerifyEmail(email);
+          setVerifyStep(true);
+          setVerifyCode("");
+          setResent(false);
+          setNotice(json.error ?? "Confirm your email first. Enter the code we sent you.");
+          setError(null);
+          setBusy(false);
+          return;
+        }
         setError(json.error ?? "Could not sign you in.");
         setBusy(false);
         return;
@@ -172,6 +190,62 @@ export function LoginClient({
       setBusy(false);
     }
   };
+
+  async function submitVerifyCode() {
+    const email = verifyEmail.trim().toLowerCase();
+    const token = verifyCode.replace(/\s+/g, "").trim();
+    if (!email || !email.includes("@")) {
+      setError("Enter the email address you signed up with.");
+      return;
+    }
+    if (!/^\d{6,8}$/.test(token)) {
+      setError("Enter the 6-digit code from your email.");
+      return;
+    }
+    setVerifying(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, token, next: getNext() ?? undefined }),
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        setError(json.error ?? "That code didn't work. Try again.");
+        setVerifying(false);
+        return;
+      }
+      router.push(json.data?.redirect ?? getNext() ?? "/account");
+      router.refresh();
+    } catch {
+      setError("Network problem. Check your connection and try again.");
+      setVerifying(false);
+    }
+  }
+
+  async function resendCode() {
+    const email = verifyEmail.trim().toLowerCase();
+    if (!email || !email.includes("@") || resending) {
+      if (!email || !email.includes("@")) setError("Enter the email address you signed up with.");
+      return;
+    }
+    setResending(true);
+    setResent(false);
+    setError(null);
+    try {
+      await fetch("/api/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, next: getNext() ?? undefined }),
+      });
+      setResent(true);
+    } catch {
+      setError("Network problem. Check your connection and try again.");
+    } finally {
+      setResending(false);
+    }
+  }
 
   const useDifferentAccount = async () => {
     try {
@@ -298,7 +372,53 @@ export function LoginClient({
             </div>
 
             <form className="space-y-4" onSubmit={submit}>
-              {mfaStep ? (
+              {verifyStep ? (
+                <>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-bold text-quiet">Email address</span>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+                      <input
+                        value={verifyEmail}
+                        onChange={(e) => setVerifyEmail(e.target.value)}
+                        className="w-full rounded-(--radius-md) border border-edge bg-surface py-2.5 pl-10 pr-3 text-sm outline-none focus:border-(--km-primary)"
+                        placeholder="you@example.com"
+                        autoComplete="email"
+                      />
+                    </div>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-bold text-quiet">6-digit code</span>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+                      <input
+                        value={verifyCode}
+                        onChange={(e) => setVerifyCode(e.target.value)}
+                        className="w-full rounded-(--radius-md) border border-edge bg-surface py-2.5 pl-10 pr-3 text-sm tracking-[0.2em] outline-none focus:border-(--km-primary)"
+                        placeholder="123456"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={8}
+                      />
+                    </div>
+                  </label>
+                  {notice && <Notice tone="brand" icon={<Mail className="h-4 w-4" />}>{notice}</Notice>}
+                  {resent && <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">A new code was sent.</p>}
+                  {error && <Notice icon={<ShieldCheck className="h-4 w-4" />}>{error}</Notice>}
+                  <Button type="button" size="lg" full disabled={verifying || verifyCode.trim().length < 6} onClick={submitVerifyCode}>
+                    {verifying ? (<><Loader2 className="anim-spin h-4 w-4" /> Verifying...</>) : (<><Check className="h-4 w-4" /> Verify and continue</>)}
+                  </Button>
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <button type="button" onClick={resendCode} disabled={resending} className="font-bold" style={{ color: "var(--km-accent)" }}>
+                      {resending ? "Sending..." : "Resend code"}
+                    </button>
+                    <button type="button" onClick={() => { setVerifyStep(false); setError(null); setNotice(null); }} className="font-bold text-quiet transition hover:text-body">
+                      Back to sign in
+                    </button>
+                  </div>
+                  <p className="text-center text-[11px] text-faint">You can also use the confirmation link in the same email.</p>
+                </>
+              ) : mfaStep ? (
                 <>
                   <label className="block">
                     <span className="mb-1.5 block text-xs font-bold text-quiet">

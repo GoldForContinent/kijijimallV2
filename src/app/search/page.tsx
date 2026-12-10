@@ -50,7 +50,7 @@ export default async function SearchPage({
       .from(stores)
       .innerJoin(businessTypes, eq(stores.businessTypeId, businessTypes.id))
       .innerJoin(zones, eq(stores.zoneId, zones.id))
-      .where(and(eq(stores.zoneId, zoneId), eq(businessTypes.slug, type), eq(businessTypes.isActive, true)))
+      .where(and(eq(stores.zoneId, zoneId), eq(businessTypes.slug, type), eq(businessTypes.isActive, true), eq(stores.isVerified, true), eq(stores.status, "approved")))
       .$dynamic();
 
     const typeName =
@@ -115,7 +115,7 @@ export default async function SearchPage({
       .from(stores)
       .innerJoin(businessTypes, eq(stores.businessTypeId, businessTypes.id))
       .innerJoin(zones, eq(stores.zoneId, zones.id))
-      .where(and(like(stores.name, pattern), eq(stores.zoneId, zoneId)))
+      .where(and(like(stores.name, pattern), eq(stores.zoneId, zoneId), eq(stores.isVerified, true), eq(stores.status, "approved")))
       .limit(8)
       .$dynamic(),
     db
@@ -128,7 +128,7 @@ export default async function SearchPage({
       })
       .from(products)
       .innerJoin(stores, eq(products.storeId, stores.id))
-      .where(and(eq(products.isActive, true), like(products.name, pattern), eq(stores.zoneId, zoneId)))
+      .where(and(eq(products.isActive, true), like(products.name, pattern), eq(stores.zoneId, zoneId), eq(stores.isVerified, true), eq(stores.status, "approved")))
       .limit(8)
       .$dynamic(),
     db

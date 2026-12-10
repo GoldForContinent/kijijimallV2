@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Shared API/request-response contracts (D1.1).
  * Keep runtime behavior unchanged; prefer compile-time alignment across routes and consumers.
  */
@@ -49,6 +49,7 @@ export interface AdminStore {
   reviewCount: number;
   dealWeight: number;
   isOpen: boolean;
+  ownerId?: number | null;
   ownerName: string;
   ownerPhone: string;
   createdAt: string;
@@ -83,7 +84,9 @@ export interface AdminHousing {
   zoneName: string;
   landlordName: string;
   landlordPhone: string;
+  landlordUserId?: number | null;
   status: "pending" | "verified" | "rejected";
+  isActive?: boolean;
   createdAt: string;
 }
 

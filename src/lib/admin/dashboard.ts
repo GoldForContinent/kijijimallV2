@@ -288,6 +288,7 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
         reviewCount: x.reviewCount,
         dealWeight: x.dealWeight ?? 100,
         isOpen: x.isOpen,
+        ownerId: x.ownerId ?? null,
         ownerName: x.ownerId ? (userNameMap.get(x.ownerId) ?? "") : "",
         ownerPhone: x.ownerId ? (userPhoneMap.get(x.ownerId) ?? "") : "",
         createdAt: x.createdAt.toISOString(),
@@ -343,7 +344,9 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
         zoneName: zoneNameMap.get(h.zoneId) ?? "Zone",
         landlordName: h.landlordName,
         landlordPhone: h.landlordPhone,
+        landlordUserId: h.landlordUserId ?? null,
         status: h.status,
+        isActive: h.isActive,
         createdAt: h.createdAt.toISOString(),
       })),
 
@@ -430,6 +433,18 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
         items: c.items ?? [],
         orderId: c.orderId ?? null,
         createdAt: c.createdAt.toISOString(),
+      })),
+
+      products: productRows.map((p) => ({
+        id: p.id,
+        storeId: p.storeId,
+        storeName: storeName.get(p.storeId) ?? "Store",
+        name: p.name,
+        category: "",
+        price: p.price,
+        image: p.image ?? "",
+        isActive: p.isActive,
+        createdAt: p.createdAt.toISOString(),
       })),
 
       listings: listingRows.map((l) => {

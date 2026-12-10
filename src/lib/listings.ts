@@ -331,7 +331,9 @@ export async function createListing(body: Record<string, unknown>, ip: string | 
           sellerPhone: phone,
           sellerUserId: user?.id ?? null,
           isNegotiable: Boolean(body.isNegotiable),
-          isActive: true,
+          // Services are critical: require admin approval before going public.
+          // Regular marketplace items go live immediately.
+          isActive: category.kind !== "service",
           isSold: false,
           boosted: false,
           likeCount: 0,

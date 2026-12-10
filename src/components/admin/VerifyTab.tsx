@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useMemo } from "react";
 import { LayoutDashboard, ClipboardList, Bike, Receipt, BadgeCheck, Stethoscope, Layers, Flame, Boxes, Palette, Home, Search, Check, X, AlertTriangle, Clock, Phone, MessageCircle, Eye, RefreshCw, ShieldCheck, TrendingUp, MapPin, Plus, Trash2, Star, ChevronRight, ChevronDown, DollarSign, Inbox, Store as StoreIcon, CheckCircle2, XCircle, AlertCircle, CreditCard, Building, ChefHat, RotateCcw, CalendarCheck, Timer, Download, FileText, Users, HandCoins } from "lucide-react";
@@ -114,7 +114,21 @@ export function VerifyTab({ data, act }: { data: AData; act: (a: string, p?: Rec
                         Reset to Pending
                       </Button>
                     )}
-                  </div>
+                  
+                    {s.ownerId && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="!text-rose-600 hover:!border-rose-300"
+                        onClick={() => {
+                          const reason = prompt("Ban this store owner account? Optional reason:", "Banned from store moderation");
+                          if (reason === null) return;
+                          void act("storeBanOwner", { id: s.id, reason: reason || "Banned from store moderation" });
+                        }}
+                      >
+                        Ban owner
+                      </Button>
+                    )}</div>
                 </div>
               </div>
             ))}
@@ -233,9 +247,24 @@ export function VerifyTab({ data, act }: { data: AData; act: (a: string, p?: Rec
                         Reject
                       </Button>
                     )}
-                    {h.status !== "pending" && (
+                                      {h.status !== "pending" && (
                       <Button size="sm" variant="outline" onClick={() => act("resetHouse", { id: h.id })}>
                         Reset to Pending
+                      </Button>
+                    )}
+                    <Button size="sm" variant="outline" onClick={() => void act("houseSetActive", { id: h.id, isActive: !(h.isActive ?? true) })}>
+                      {(h.isActive ?? true) ? "Hide" : "Show"}
+                    </Button>
+                    <Button size="sm" variant="outline" className="!text-rose-600 hover:!border-rose-300" onClick={() => { if (confirm("Delete this housing listing permanently?")) void act("houseDelete", { id: h.id }); }}>
+                      Delete
+                    </Button>
+                    {h.landlordUserId && (
+                      <Button size="sm" variant="outline" className="!text-rose-600 hover:!border-rose-300" onClick={() => {
+                        const reason = prompt("Ban this landlord account? Optional reason:", "Banned from housing moderation");
+                        if (reason === null) return;
+                        void act("houseBanLandlord", { id: h.id, reason: reason || "Banned from housing moderation" });
+                      }}>
+                        Ban landlord
                       </Button>
                     )}
                   </div>

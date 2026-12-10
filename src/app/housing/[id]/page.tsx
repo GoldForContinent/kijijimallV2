@@ -69,7 +69,7 @@ export default async function HousingDetailPage({ params }: { params: Promise<{ 
   const { id } = await params;
   const numId = Number(id);
   const [h] = await db.select().from(housing).where(eq(housing.id, numId)).$dynamic();
-  if (!h || !h.isActive) notFound();
+  if (!h || !h.isActive || h.status !== "verified") notFound();
 
   const stay = h.listingType === "stay";
   const price = stay ? h.nightlyRate ?? 0 : h.rent;
