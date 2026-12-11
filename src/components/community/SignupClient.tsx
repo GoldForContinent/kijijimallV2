@@ -115,6 +115,7 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
   })();
 
   async function submit() {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -232,46 +233,57 @@ export function SignupClient({ types, zones }: { types: TypeOpt[]; zones: ZoneOp
             activate your account. You can also use the confirmation link in the same email.
             {returnPath ? " After verification you'll be taken back to where you left off." : ""}
           </p>
-          <label className="mt-5 block">
-            <span className="mb-1.5 block text-xs font-bold text-quiet">Verification code</span>
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              className={inputCls}
-              placeholder="123456"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={8}
-            />
-          </label>
-          {error && (
-            <Notice icon={<ShieldCheck className="h-4 w-4" />} className="mt-4">
-              {error}
-            </Notice>
-          )}
-          {resent && (
-            <p className="mt-4 text-sm font-bold text-emerald-700 dark:text-emerald-300">
-              A new code was sent.
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void verifyCode();
+            }}
+          >
+            <label className="mt-5 block">
+              <span className="mb-1.5 block text-xs font-bold text-quiet">Verification code</span>
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                className={inputCls}
+                placeholder="Enter 6-digit code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={8}
+                autoFocus
+              />
+            </label>
+            <p className="mt-2 text-[11px] text-faint">
+              Didn&apos;t get it? Check spam/junk, then resend. The same email also contains a confirmation link.
             </p>
-          )}
-          <div className="mt-6 flex flex-col gap-3">
-            <Button size="lg" full onClick={verifyCode} disabled={verifying || code.trim().length < 6}>
-              {verifying ? <Loader2 className="anim-spin h-4 w-4" /> : <Check className="h-4 w-4" />}
-              {verifying ? "Verifying..." : "Verify and continue"}
-            </Button>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Button size="lg" full variant="outline" onClick={resendVerification} disabled={resending}>
-                {resending ? <Loader2 className="anim-spin h-4 w-4" /> : <Mail className="h-4 w-4" />}
-                {resending ? "Sending..." : "Resend code"}
+            {error && (
+              <Notice icon={<ShieldCheck className="h-4 w-4" />} className="mt-4">
+                {error}
+              </Notice>
+            )}
+            {resent && (
+              <p className="mt-4 text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                A new code was sent.
+              </p>
+            )}
+            <div className="mt-6 flex flex-col gap-3">
+              <Button size="lg" full type="submit" disabled={verifying || code.trim().length < 6}>
+                {verifying ? <Loader2 className="anim-spin h-4 w-4" /> : <Check className="h-4 w-4" />}
+                {verifying ? "Verifying..." : "Verify and continue"}
               </Button>
-              <Link
-                href={loginHref}
-                className="tap flex min-h-11 items-center justify-center rounded-(--radius-lg) border border-edge px-5 text-sm font-bold text-quiet transition hover:border-line2 hover:text-body"
-              >
-                Back to sign in
-              </Link>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button size="lg" full variant="outline" onClick={resendVerification} disabled={resending}>
+                  {resending ? <Loader2 className="anim-spin h-4 w-4" /> : <Mail className="h-4 w-4" />}
+                  {resending ? "Sending..." : "Resend code"}
+                </Button>
+                <Link
+                  href={loginHref}
+                  className="tap flex min-h-11 items-center justify-center rounded-(--radius-lg) border border-edge px-5 text-sm font-bold text-quiet transition hover:border-line2 hover:text-body"
+                >
+                  Back to sign in
+                </Link>
+              </div>
             </div>
-          </div>
+          </form>
         </div>
       </div>
     );
