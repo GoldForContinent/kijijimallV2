@@ -253,15 +253,19 @@ export function MarketplaceClient({
 
       <Notice icon={<ShieldCheck className="h-4 w-4" />} className="mt-6">
         <strong>Deal safely:</strong> meet in a public place, inspect before paying, and never pay in advance.
-        PataKaribu is not a party to these transactions.
+        PataKaribu is not a party to these transactions. Service posts are reviewed before they go public.
       </Notice>
 
       {showForm && (
         <PostForm
-          onPosted={(l) => {
-            setListings((prev) => [l, ...prev]);
+          onPosted={(l, pendingApproval) => {
+            if (!pendingApproval) setListings((prev) => [l, ...prev]);
             setShowForm(false);
-            flash("Your item is live on the board");
+            flash(
+              pendingApproval
+                ? "Your service was submitted for admin approval. It will go public after review."
+                : "Your item is live on the board"
+            );
           }}
         />
       )}
@@ -315,7 +319,7 @@ export function PostForm({
   onPosted,
   defaultCategoryId,
 }: {
-  onPosted: (l: Listing) => void;
+  onPosted: (l: Listing, pendingApproval: boolean) => void;
   defaultCategoryId?: number;
 }) {
   const [title, setTitle] = useState("");
@@ -461,7 +465,7 @@ export function PostForm({
       sellerPhone: phone.trim(),
       isNegotiable: negotiable,
       createdAt: new Date().toISOString(),
-    });
+    }, data.status === "pending_approval");
     setTitle("");
     setPrice("");
     setDesc("");

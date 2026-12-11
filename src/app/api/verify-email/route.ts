@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { and, count, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
-import { authEvents } from "@/db/schema";
+import { authEvents, users } from "@/db/schema";
 import { rejectCrossSite } from "@/lib/csrf";
 import { clientIp } from "@/lib/clientIp";
 import { isValidEmail, normaliseEmail } from "@/lib/identity";
 import { safeNextPath } from "@/lib/auth-core/redirect";
-import { appOrigin } from "@/lib/auth-core/origin";
+import { isAccountBlocked } from "@/lib/auth-core/session";
 import { createServerClient } from "@supabase/ssr";
 import { hardenedSupabaseCookieFlags } from "@/lib/supabase/cookieFlags";
 
@@ -70,29 +70,81 @@ export async function POST(req: Request) {
     await db.insert(authEvents).values({ identifier: `verify:otp:${email}`, ip, success: false, userId: null });
   } catch {}
 
-  const response = NextResponse.json({ ok: true, data: { redirect: next } }, { headers: noStore });
   try {
+    const capturedCookies: Array<{ name: string; value: string; options?: Record<string, unknown> }> = [];
     const supabase = createServerClient(
       env("NEXT_PUBLIC_SUPABASE_URL"),
       env("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
       {
         cookies: {
           getAll() {
-            // No request cookie adapter needed for verifyOtp; but keep shape.
             return [] as { name: string; value: string }[];
           },
           setAll(cookiesToSet) {
-            for (const { name, value, options } of cookiesToSet) {
-              response.cookies.set({ name, value, ...options, ...hardenedSupabaseCookieFlags() });
-            }
+            capturedCookies.push(...cookiesToSet);
           },
         },
       }
     );
+
     const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "signup" });
     if (error || !data.session) {
       return bad("That code is invalid or has expired. Check the code or request a new one.", 401);
     }
+
+    const authUser = data.user ?? data.session.user;
+    if (!authUser?.id) {
+      await supabase.auth.signOut().catch(() => {});
+      return bad("Verification is temporarily unavailable. Try again shortly.", 503);
+    }
+
+    const [localUser] = await db
+      .select({
+        id: users.id,
+        status: users.status,
+        suspendedUntil: users.suspendedUntil,
+      })
+      .from(users)
+      .where(eq(users.authUserId, authUser.id))
+      .limit(1);
+
+    // Linked local accounts must still pass local moderation state before we establish a session.
+    if (localUser && (await isAccountBlocked(localUser))) {
+      await supabase.auth.signOut().catch(() => {});
+      return bad("This account is disabled. Contact support.", 403);
+    }
+
+    const response = NextResponse.json({ ok: true, data: { redirect: next } }, { headers: noStore });
+    for (const { name, value, options } of capturedCookies) {
+      response.cookies.set({ name, value, ...(options ?? {}), ...hardenedSupabaseCookieFlags() });
+    }
+    // Fallback: ensure the verified session is represented in response cookies.
+    if (capturedCookies.length === 0) {
+      const cookieWriter = createServerClient(
+        env("NEXT_PUBLIC_SUPABASE_URL"),
+        env("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
+        {
+          cookies: {
+            getAll() {
+              return [] as { name: string; value: string }[];
+            },
+            setAll(cookiesToSet) {
+              for (const { name, value, options } of cookiesToSet) {
+                response.cookies.set({ name, value, ...options, ...hardenedSupabaseCookieFlags() });
+              }
+            },
+          },
+        }
+      );
+      await cookieWriter.auth.setSession({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+      });
+    }
+
+    try {
+      await db.insert(authEvents).values({ identifier: `verify:otp:ok:${email}`, ip, success: true, userId: localUser?.id ?? null });
+    } catch {}
     return response;
   } catch (e) {
     const msg = (e as { message?: string })?.message?.toLowerCase() ?? "";

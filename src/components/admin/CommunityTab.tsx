@@ -10,10 +10,17 @@ import { Tile, PanelHead, Input, ColorInput, IconBtn, FilterPills, SearchBar } f
 
 export function CommunityTab({ data, act }: { data: AData; act: (a: string, p?: Record<string, unknown>) => Promise<boolean> }) {
   const [kindFilter, setKindFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "needs_approval" | "hidden" | "live">("all");
   const [search, setSearch] = useState("");
 
   const list = data.listings.filter((l) => {
     if (kindFilter !== "all" && l.kind !== kindFilter) return false;
+    const needsApproval = !l.isActive && l.kind === "service";
+    const isHidden = !l.isActive && l.kind !== "service";
+    const isLive = l.isActive;
+    if (statusFilter === "needs_approval" && !needsApproval) return false;
+    if (statusFilter === "hidden" && !isHidden) return false;
+    if (statusFilter === "live" && !isLive) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       if (!l.title.toLowerCase().includes(q) && !l.sellerPhone.includes(q)) return false;
@@ -29,7 +36,10 @@ export function CommunityTab({ data, act }: { data: AData; act: (a: string, p?: 
             title="Community Marketplace & Services Moderation Desk"
             sub="See every post. Regular items can go live immediately; services need approval. You can hide, delete, or ban the account tied to a post."
           />
-          <FilterPills value={kindFilter} options={["all", "item", "service"] as const} onChange={setKindFilter} />
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterPills value={kindFilter} options={["all", "item", "service"] as const} onChange={setKindFilter} />
+            <FilterPills value={statusFilter} options={["all", "needs_approval", "hidden", "live"] as const} onChange={setStatusFilter} />
+          </div>
         </div>
         <SearchBar
           value={search}
@@ -134,7 +144,9 @@ export function CommunityTab({ data, act }: { data: AData; act: (a: string, p?: 
             <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-(--radius-md) border border-edge p-3">
               <div className="min-w-0">
                 <p className="font-bold text-sm truncate">{p.name}</p>
-                <p className="text-xs text-quiet">{p.storeName} ? Store #{p.storeId} ? {ksh(p.price)}</p>
+                <p className="text-xs text-quiet">
+                  {p.storeName} ? Store #{p.storeId}{p.category ? ` ? ${p.category}` : ""} ? {ksh(p.price)}
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <button

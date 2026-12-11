@@ -19,6 +19,7 @@ import {
   products,
   riders,
   settings,
+  storeCategories,
   stores,
   users,
   vendorFeeLedger,
@@ -59,6 +60,7 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
     settlementRows,
     payoutRows,
     marketplaceCategoryRows,
+    categoryRows,
   ] = await Promise.all([
     db.select().from(stores).$dynamic(),
     db.select().from(orders).orderBy(desc(orders.createdAt)).$dynamic(),
@@ -94,6 +96,7 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
       .from(marketplaceCategories)
       .orderBy(asc(marketplaceCategories.sortOrder), asc(marketplaceCategories.name))
       .$dynamic(),
+    db.select().from(storeCategories).$dynamic(),
   ]);
 
   let filteredOrderRows = orderRows;
@@ -113,6 +116,7 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
   const storeMap = new Map(storeRows.map((s) => [s.id, s]));
   const storeName = new Map(storeRows.map((s) => [s.id, s.name]));
   const prodName = new Map(productRows.map((p) => [p.id, p.name]));
+  const categoryName = new Map(categoryRows.map((c) => [c.id, c.name]));
   const zoneNameMap = new Map(zoneRows.map((z) => [z.id, z.name]));
   const riderNameMap = new Map(riderRows.map((r) => [r.id, r.name]));
   const riderPhoneMap = new Map(riderRows.map((r) => [r.id, r.phone]));
@@ -440,7 +444,7 @@ export async function getAdminDashboard(req: Request): Promise<Response> {
         storeId: p.storeId,
         storeName: storeName.get(p.storeId) ?? "Store",
         name: p.name,
-        category: "",
+        category: p.categoryId ? (categoryName.get(p.categoryId) ?? "") : "",
         price: p.price,
         image: p.image ?? "",
         isActive: p.isActive,
